@@ -20,6 +20,17 @@ from .brief import Problem, decode, encoded, phrase, require
 from .workspace import read_local
 
 STAGES = ("analysis", "synthesis", "challenge", "production", "verification")
+# The ledger decides business criteria. Only defects in the evidence, claims
+# or deliverables can hold a draft. Never let a model set the gate directly.
+CONCERN_SEVERITY = {
+    "clarification": "minor",
+    "missing_evidence": "major",
+    "unsupported_claim": "major",
+    "material_omission": "major",
+    "contradiction": "critical",
+    "scope_violation": "critical",
+}
+SEVERITY_ORDER = ("none", "minor", "major", "critical")
 DIRECTIONS = {
     "analysis": "Independently assess the decision using the evidence. Identify alternatives and uncertainties.",
     "synthesis": "Integrate every assessment. Preserve dissent and identify its cause and impact. Do not vote.",
@@ -33,7 +44,24 @@ Do not use tools, delegate, change files, authorize anything or send messages. D
 Cite only supplied evidence refs (including their versions). Clearly distinguish facts from assumptions.
 Include at least one relevant versioned ref in basis_refs. Use empty arrays when there are no
 assumptions, counterevidence or open questions. State any limits on what you could verify.
-Report material unresolved issues as major or critical. Use minor for non-blocking issues or none.
+Review whether it is responsible to report the supplied result. Keep the business outcome in finding.
+An unfavorable result, failed criterion, budget overrun or recommendation to defer is not a defect.
+A favorable result does not excuse a false claim. Report only unresolved reporting defects in concerns.
+Use [] when there is no defect. State hypothetical risks and future decisions in the other fields.
+For each concern give the affected claim, a relevant evidence ref from basis_refs, why it matters
+and a concrete remedy. Use at most five, with each field on one line and at most 500 characters.
+Choose the kind by its effect on the stated question, not the size of the business impact:
+- clarification: wording, presentation or a limitation that leaves the answer supportable.
+- missing_evidence: a specific missing fact prevents answering the question on its stated basis.
+- unsupported_claim: an asserted fact or recommended action goes beyond the evidence.
+- material_omission: an omitted qualification would materially mislead the reader.
+- contradiction: the actual claim, calculation or deliverable conflicts with evidence.
+- scope_violation: a concrete confidentiality, authorization or disclosure violation.
+Treat supplied exercise definitions as premises for that exercise. A missing original document alone
+is a verification limit, unless the claim requires independent authentication. A condition that
+could reverse the result if inputs changed is counterevidence, not a present contradiction.
+Assess the actual supplied claims, including the recommendation when present. Do not invent a
+stronger claim to critique or silently replace a misleading recommendation with a correct one.
 Use concise, single-line strings. Write the assessment in the language of the decision question.
 Return only the requested JSON object. Copy the supplied run_id and input_digest exactly."""
 
@@ -86,6 +114,8 @@ def inputs(state, task_ref, report, files=None):
         "alternative": spec["alternative"],
         "process": spec["flow"],
         "evidence": list(report["rows"].values()),
+        "business_verdict": report["verdict"],
+        "criteria": report["criteria"],
         "outputs": state["outputs"],
     }
     if phase != "analysis":
@@ -108,6 +138,7 @@ def inputs(state, task_ref, report, files=None):
                     "finding",
                     "basis_refs",
                     "severity",
+                    "concerns",
                     "assumptions",
                     "counterevidence",
                     "open_questions",
@@ -130,13 +161,35 @@ def inputs(state, task_ref, report, files=None):
     return packet
 
 
-def output_schema(packet):
+def output_schema(packet, *, enumerate_refs=False):
+    # Codex reads the schema from a private file. Claude receives it on the
+    # command line, where project-specific evidence IDs must not appear.
+    reference = {"type": "string"}
+    if enumerate_refs:
+        reference["enum"] = [row["ref"] for row in packet["evidence"]]
+    else:
+        reference["description"] = "An evidence row's ref. Never a task ID or an artifact ID."
+    concern_fields = {
+        "kind": {"type": "string", "enum": list(CONCERN_SEVERITY)},
+        "ref": reference,
+        "claim": {"type": "string"},
+        "reason": {"type": "string"},
+        "remedy": {"type": "string"},
+    }
     fields = {
         "run_id": {"type": "string", "enum": [packet["run_id"]]},
         "input_digest": {"type": "string", "enum": [packet["input_digest"]]},
         "finding": {"type": "string"},
-        "severity": {"type": "string", "enum": ["none", "minor", "major", "critical"]},
-        "basis_refs": {"type": "array", "items": {"type": "string"}},
+        "concerns": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": concern_fields,
+                "required": list(concern_fields),
+                "additionalProperties": False,
+            },
+        },
+        "basis_refs": {"type": "array", "items": reference},
         **{
             k: {"type": "array", "items": {"type": "string"}}
             for k in ("assumptions", "counterevidence", "open_questions")
@@ -155,12 +208,27 @@ def validated(packet, output):
         "INVALID_REFERENCE",
     )
     require(phrase(output["finding"], 4000), "INVALID_SPECIALIST_RESULT")
+    require(len(output["concerns"]) <= 5, "INVALID_SPECIALIST_RESULT")
+    for issue in output["concerns"]:
+        require(issue["ref"] in refs, "INVALID_REFERENCE")
+        require(
+            all(phrase(issue[field], 500) for field in ("claim", "reason", "remedy")),
+            "INVALID_SPECIALIST_RESULT",
+        )
     for name in ("assumptions", "counterevidence", "open_questions"):
         require(
             len(output[name]) <= 10 and all(phrase(entry, 500) for entry in output[name]),
             "INVALID_SPECIALIST_RESULT",
         )
     return output
+
+
+def assess(packet, output):
+    """Validate the wire result before deriving any persistent gate fields."""
+    answer = validated(packet, output)
+    concerns = [dict(issue, severity=CONCERN_SEVERITY[issue["kind"]]) for issue in answer["concerns"]]
+    severity = max((c["severity"] for c in concerns), key=SEVERITY_ORDER.index, default="none")
+    return dict(answer, concerns=concerns, severity=severity)
 
 
 def environment(host):
@@ -286,8 +354,25 @@ def read_response(host, directory, stdout):
         output = decode(read_local(directory, "answer.json", 100_000))
     else:
         envelope = decode(stdout.read())
+        # Some Claude Code runs include the whole event stream in the JSON
+        # response. Only a single terminal result can supply the assessment.
+        if isinstance(envelope, list):
+            require(
+                envelope
+                and all(isinstance(event, dict) for event in envelope)
+                and envelope[-1].get("type") == "result"
+                and not any(event.get("type") == "result" for event in envelope[:-1])
+                and envelope[-1].get("subtype") == "success"
+                and envelope[-1].get("is_error") is False,
+                "INVALID_SPECIALIST_RESULT",
+            )
+            envelope = envelope[-1]
         require(
-            not envelope.get("is_error") and envelope.get("subtype", "success") == "success", "HOST_FAILED"
+            isinstance(envelope, dict)
+            and envelope.get("type", "result") == "result"
+            and not envelope.get("is_error")
+            and envelope.get("subtype", "success") == "success",
+            "HOST_FAILED",
         )
         usage = envelope.get("usage") or {}
         output = envelope.get("structured_output")
@@ -296,7 +381,16 @@ def read_response(host, directory, stdout):
     tokens = {
         k: v
         for k, v in usage.items()
-        if k in ("input_tokens", "output_tokens", "cached_input_tokens") and type(v) is int and v >= 0
+        if k
+        in (
+            "input_tokens",
+            "output_tokens",
+            "cached_input_tokens",
+            "cache_creation_input_tokens",
+            "cache_read_input_tokens",
+        )
+        and type(v) is int
+        and v >= 0
     }
     return output, tokens
 
@@ -322,11 +416,24 @@ class Host:
     def run(self, packet, cancelled):
         binary = shutil.which(self.name)
         require(binary, "HOST_UNAVAILABLE", self.name, "unsupported")
-        prompt = SYSTEM + "\n" + DIRECTIONS[packet["stage"]] + "\n" + encoded(packet).decode()
+        instructions = [SYSTEM, DIRECTIONS[packet["stage"]]]
+        if self.name == "claude":
+            # Supply the same list as the Codex schema over private stdin.
+            allowed = [row["ref"] for row in packet["evidence"]]
+            instructions.append(
+                "Choose basis_refs and concern refs ONLY from this list. Exclude all TSK- and ART- IDs, even when "
+                "reviewing extracts. Mention artifact identifiers in finding if useful. "
+                + encoded(allowed).decode()
+            )
+        prompt = "\n".join([*instructions, encoded(packet).decode()])
         with TemporaryDirectory(prefix="nexusmith-") as tmp, TemporaryFile() as src, TemporaryFile() as out:
             directory = Path(tmp)
             args = command(
-                self.name, str(Path(binary).absolute()), output_schema(packet), directory, self.model
+                self.name,
+                str(Path(binary).absolute()),
+                output_schema(packet, enumerate_refs=self.name == "codex"),
+                directory,
+                self.model,
             )
             src.write(prompt.encode())
             src.seek(0)

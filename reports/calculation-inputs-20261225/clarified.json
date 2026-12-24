@@ -1,0 +1,182 @@
+{
+  "title": "Bakery preorder investment",
+  "question": "Is downside payback within target?",
+  "owner": "Store manager",
+  "topics": [
+    "strategy",
+    "finance",
+    "ux"
+  ],
+  "alternative": "Keep taking orders by phone and track order volumes and pickup workload.",
+  "challenge": "Exclude shifted sales. Below the minimum net new daily volume, payback exceeds the target.",
+  "pass": "Yes, if orders are incremental. Pilot only. Verify net demand and full costs before rollout.",
+  "fail": "No. Reassess net new demand and full costs before funding a pilot.",
+  "next": "The manager should track new orders, waste and labor, then recalculate downside payback.",
+  "flow": [
+    "Take preorders",
+    "Bake in store",
+    "Collect at the counter"
+  ],
+  "metrics": [
+    "E-001",
+    "E-002",
+    "CALC-009"
+  ],
+  "nodes": {
+    "F-001": {
+      "label": "Upfront investment",
+      "unit": "JPY",
+      "value": "9000000",
+      "source": "Sample implementation quote, total"
+    },
+    "F-002": {
+      "label": "Average order value",
+      "unit": "JPY/order",
+      "value": "1850",
+      "source": "Sample sales ledger, last year"
+    },
+    "AS-001": {
+      "label": "Operating days per year",
+      "unit": "day/year",
+      "value": "360",
+      "source": "Operating plan"
+    },
+    "AS-002": {
+      "label": "Contribution margin",
+      "unit": "ratio",
+      "value": "0.30",
+      "source": "Assumed after fees. This simple payback excludes additional labor, waste and ongoing fixed costs. Verify all three in the pilot."
+    },
+    "AS-003": {
+      "label": "Base net new orders",
+      "unit": "order/day",
+      "value": "40",
+      "source": "Hypothetical base case. Exclude orders shifted from counter or phone sales."
+    },
+    "AS-004": {
+      "label": "Downside net new orders",
+      "unit": "order/day",
+      "value": "25",
+      "source": "Hypothetical pilot threshold. Only additional paid orders count. Exclude orders shifted from counter or phone sales."
+    },
+    "AS-005": {
+      "label": "Payback target",
+      "unit": "month",
+      "value": "24",
+      "source": "Investment policy"
+    },
+    "AS-006": {
+      "label": "Months per year",
+      "unit": "month/year",
+      "value": "12",
+      "source": "Calendar year"
+    },
+    "CALC-001": {
+      "label": "Contribution per order",
+      "unit": "JPY/order",
+      "op": "multiply",
+      "inputs": [
+        "F-002",
+        "AS-002"
+      ]
+    },
+    "CALC-002": {
+      "label": "Annualized contribution",
+      "unit": "JPY*day/order/year",
+      "op": "multiply",
+      "inputs": [
+        "CALC-001",
+        "AS-001"
+      ]
+    },
+    "CALC-003": {
+      "label": "Payback numerator",
+      "unit": "JPY*month/year",
+      "op": "multiply",
+      "inputs": [
+        "F-001",
+        "AS-006"
+      ]
+    },
+    "CALC-004": {
+      "label": "Base annual contribution",
+      "unit": "JPY/year",
+      "op": "multiply",
+      "inputs": [
+        "CALC-002",
+        "AS-003"
+      ]
+    },
+    "CALC-005": {
+      "label": "Downside annual contribution",
+      "unit": "JPY/year",
+      "op": "multiply",
+      "inputs": [
+        "CALC-002",
+        "AS-004"
+      ]
+    },
+    "E-001": {
+      "label": "Base payback",
+      "unit": "month",
+      "op": "divide",
+      "inputs": [
+        "CALC-003",
+        "CALC-004"
+      ]
+    },
+    "E-002": {
+      "label": "Downside payback",
+      "unit": "month",
+      "op": "divide",
+      "inputs": [
+        "CALC-003",
+        "CALC-005"
+      ]
+    },
+    "CALC-007": {
+      "label": "Target period factor",
+      "unit": "JPY*day*month/order/year",
+      "op": "multiply",
+      "inputs": [
+        "CALC-002",
+        "AS-005"
+      ]
+    },
+    "CALC-008": {
+      "label": "Break-even order volume",
+      "unit": "order/day",
+      "op": "divide",
+      "inputs": [
+        "CALC-003",
+        "CALC-007"
+      ]
+    },
+    "CALC-009": {
+      "label": "Net daily minimum for target",
+      "unit": "order/day",
+      "op": "ceil",
+      "inputs": [
+        "CALC-008"
+      ]
+    },
+    "CR-001": {
+      "label": "Base payback target",
+      "unit": "verdict",
+      "op": "le",
+      "inputs": [
+        "E-001",
+        "AS-005"
+      ]
+    },
+    "CR-002": {
+      "label": "Downside payback target",
+      "unit": "verdict",
+      "op": "le",
+      "inputs": [
+        "E-002",
+        "AS-005"
+      ]
+    }
+  }
+}

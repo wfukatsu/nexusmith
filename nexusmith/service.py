@@ -72,12 +72,24 @@ def verify(workspace, state):
         bundle["media"],
         bundle["hashes"],
         legacy="template" not in bundle,
+        prior_template=bundle.get("template") == "en-v1",
     )
     if bundle["rev"] != state["content_rev"]:
         problems.append({"code": "STALE_REVISION"})
     if source_holds(workspace, state):
         problems.append({"code": "SOURCE_UNVERIFIED"})
     return problems
+
+
+def require_verified_draft(workspace, state):
+    bundle = state.get("bundle")
+    require(bundle and bundle["rev"] == state["content_rev"], "VERIFIED_DRAFT_REQUIRED")
+    problems = verify(workspace, state)
+    if problems:
+        item = next((p for p in problems if "ref" in p), None)
+        if item:
+            raise Problem("VERIFIED_DRAFT_REQUIRED", item["file"] + "#" + item["path"], refs=[item["ref"]])
+        raise Problem("VERIFIED_DRAFT_REQUIRED")
 
 
 def challenge(state, key):
@@ -145,6 +157,22 @@ def gate(state, *keys):
 
 def blockers(state):
     return [k for k, v in state["submissions"].items() if v["severity"] in ("major", "critical")]
+
+
+def blocking_issues(state):
+    """Preserve manual and older decisions that have no structured concerns."""
+    issues = []
+    for key in sorted(blockers(state)):
+        note = state["submissions"][key]
+        material = [c for c in note.get("concerns", []) if c["severity"] in ("major", "critical")]
+        if not material:
+            material = [
+                dict(severity=note["severity"], reason=note["finding"], basis_refs=note["basis_refs"])
+            ]
+        issues.extend(
+            dict(issue, task_ref=key, role=note["role"], run_ref=note["run_ref"]) for issue in material
+        )
+    return issues
 
 
 def start(s, r):
@@ -252,10 +280,7 @@ def task(workspace, s, r):
     require(refs and refs <= {v["ref"] for v in report["rows"].values()}, "INVALID_REFERENCE")
     ticket = s["tasks"][key]
     if ticket["role"] in ("Q03", "Q04"):
-        require(
-            s.get("bundle") and s["bundle"]["rev"] == s["content_rev"] and not verify(workspace, s),
-            "VERIFIED_DRAFT_REQUIRED",
-        )
+        require_verified_draft(workspace, s)
     suffix = "-" + s["bundle"]["directory"] if ticket["role"] in ("Q03", "Q04") else ""
     filename = key.replace("@", "-") + f"-r{s['content_rev']}{suffix}.json"
     if not (workspace.inbox / filename).exists():
@@ -286,6 +311,14 @@ def task(workspace, s, r):
     return register_note(s, key, note)
 
 
+def require_readback(issues):
+    if issues:
+        first = issues[0]
+        if "ref" in first:
+            raise Problem(first["code"], first["file"] + "#" + first["path"], "failed", [first["ref"]])
+        raise Problem("READBACK_FAILED", status="failed")
+
+
 def produce(workspace, s, r):
     report = result(s)
     require(
@@ -313,8 +346,7 @@ def produce(workspace, s, r):
     media = bool({"model", "video"}.intersection(s["outputs"])) or r["production_spec"].get("media", False)
     rev = s["content_rev"]
     data = render(s["brief"], report, rev, media)
-    issues = inspect(data, s["brief"], report, rev, media)
-    require(not issues, "READBACK_FAILED", status="failed")
+    require_readback(inspect(data, s["brief"], report, rev, media))
     previous = s.get("bundle")
     manual = []
     if previous:
@@ -327,7 +359,7 @@ def produce(workspace, s, r):
     directory = workspace.write_files(data, rev)
     bundle = dict(
         directory=directory,
-        template="en-v1",
+        template="en-v2",
         rev=rev,
         hashes={f: digest(b) for f, b in data.items()},
         media=media,
@@ -337,11 +369,7 @@ def produce(workspace, s, r):
         },
         manual_edits=manual,
     )
-    require(
-        not inspect(workspace.files(bundle), s["brief"], report, rev, media, bundle["hashes"]),
-        "READBACK_FAILED",
-        status="failed",
-    )
+    require_readback(inspect(workspace.files(bundle), s["brief"], report, rev, media, bundle["hashes"]))
     s["submissions"] = {k: v for k, v in s["submissions"].items() if v["role"] not in ("Q03", "Q04")}
     s["executions"] = {
         k: v for k, v in s.get("executions", {}).items() if s["tasks"][k]["role"] not in ("Q03", "Q04")
@@ -479,6 +507,7 @@ def status(workspace, s):
         pending=sorted(s["tasks"].keys() - s["submissions"].keys()),
         confirmations={k: v["ref"] for k, v in s["confirmations"].items()},
         executions=s.get("executions", {}),
+        blocking_issues=blocking_issues(s),
     )
     if s["brief"]:
         report = result(s)

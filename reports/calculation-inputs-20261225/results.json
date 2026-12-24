@@ -1,0 +1,935 @@
+{
+  "date_jst": "2026-12-25",
+  "python": "3.11.15",
+  "host_versions": {
+    "claude": "2.1.358",
+    "codex": "0.172.0"
+  },
+  "mode": "Auto",
+  "jobs": 3,
+  "timeout_seconds": 180,
+  "max_runs": 14,
+  "actual_cost": null,
+  "media": [
+    "proposal.pptx",
+    "proposal.docx",
+    "analysis.md",
+    "qa.md"
+  ],
+  "required_inputs": {
+    "AS-001": {
+      "value": "360 days/year",
+      "required_by": [
+        "E-001@1",
+        "E-002@1",
+        "CALC-009@1",
+        "CR-001@1",
+        "CR-002@1"
+      ]
+    },
+    "AS-002": {
+      "value": "30.00%",
+      "required_by": [
+        "E-001@1",
+        "E-002@1",
+        "CALC-009@1",
+        "CR-001@1",
+        "CR-002@1"
+      ]
+    },
+    "AS-003": {
+      "value": "40 orders/day",
+      "required_by": [
+        "E-001@1",
+        "CR-001@1"
+      ]
+    },
+    "AS-004": {
+      "value": "25 orders/day",
+      "required_by": [
+        "E-002@1",
+        "CR-002@1"
+      ]
+    },
+    "AS-005": {
+      "value": "24 months",
+      "required_by": [
+        "CALC-009@1",
+        "CR-001@1",
+        "CR-002@1"
+      ]
+    },
+    "AS-006": {
+      "value": "12 months/year",
+      "required_by": [
+        "E-001@1",
+        "E-002@1",
+        "CALC-009@1",
+        "CR-001@1",
+        "CR-002@1"
+      ]
+    },
+    "F-001": {
+      "value": "9,000,000 JPY",
+      "required_by": [
+        "E-001@1",
+        "E-002@1",
+        "CALC-009@1",
+        "CR-001@1",
+        "CR-002@1"
+      ]
+    },
+    "F-002": {
+      "value": "1,850 JPY/order",
+      "required_by": [
+        "E-001@1",
+        "E-002@1",
+        "CALC-009@1",
+        "CR-001@1",
+        "CR-002@1"
+      ]
+    }
+  },
+  "baseline": [
+    {
+      "host": "codex",
+      "template": "en-v1",
+      "old_review_severity": "none",
+      "review_input": "v1:sha256:146c06601e30c6a8694b5d2d3a7a94b0b8fb907a073e4ee48b668396ec02f2ee",
+      "missing_bindings": 32,
+      "missing_focus_bindings": 8
+    },
+    {
+      "host": "claude",
+      "template": "en-v1",
+      "old_review_severity": "major",
+      "review_input": "v1:sha256:146c06601e30c6a8694b5d2d3a7a94b0b8fb907a073e4ee48b668396ec02f2ee",
+      "missing_bindings": 32,
+      "missing_focus_bindings": 8
+    }
+  ],
+  "results": [
+    {
+      "host": "codex",
+      "case": "bakery",
+      "sha256": "f9d32880abce47616aad83c7246239898d7ab8f82631b8b4b6bc8e544899d833",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "elapsed_s": 96.56,
+      "started": 14,
+      "accepted": 14,
+      "peak": 3,
+      "verdict": "pass",
+      "template": "en-v2",
+      "verified_files": 7,
+      "mechanical_issues": 0,
+      "exit_code": 12,
+      "status": "needs_approval",
+      "next": "handover",
+      "numeric_review": "L2",
+      "blocked": [],
+      "review_input": "v1:sha256:d882d1aaa103d4d852e8df18f357a47c9d74ba76c2422acbab5feae95bf346a5",
+      "deliverable_review": {
+        "severity": "none",
+        "finding": "At 25 incremental orders per day, modeled payback on the quoted JPY 9 million investment is 21.62 months, within the 24-month target. At 40 it is 13.51 months. The workbook formulas confirm both results and the 23-order whole-number threshold. The pilot recommendation is supportable across formats. The editable diagram matches the stated process, and the extracts suit the internal audience. Inspection was limited to supplied extracts. Rendering, native-file editability, hidden content and source records were unverified.",
+        "concerns": []
+      },
+      "sessions": [
+        {
+          "role": "B01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.011,
+          "end_s": 13.385
+        },
+        {
+          "role": "B04",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.012,
+          "end_s": 13.642
+        },
+        {
+          "role": "Q02",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.015,
+          "end_s": 13.491
+        },
+        {
+          "role": "R01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 13.388,
+          "end_s": 27.125
+        },
+        {
+          "role": "R03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 13.496,
+          "end_s": 25.978
+        },
+        {
+          "role": "U03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 13.645,
+          "end_s": 26.578
+        },
+        {
+          "role": "O01",
+          "stage": "synthesis",
+          "severity": "none",
+          "start_s": 27.134,
+          "end_s": 41.882
+        },
+        {
+          "role": "Q01",
+          "stage": "challenge",
+          "severity": "none",
+          "start_s": 41.89,
+          "end_s": 56.136
+        },
+        {
+          "role": "C01",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 56.144,
+          "end_s": 73.402
+        },
+        {
+          "role": "C02",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 56.145,
+          "end_s": 68.853
+        },
+        {
+          "role": "C03",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 56.15,
+          "end_s": 70.186
+        },
+        {
+          "role": "C04",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 68.863,
+          "end_s": 82.502
+        },
+        {
+          "role": "Q03",
+          "stage": "verification",
+          "severity": "none",
+          "start_s": 82.746,
+          "end_s": 96.336
+        },
+        {
+          "role": "Q04",
+          "stage": "verification",
+          "severity": "none",
+          "start_s": 82.788,
+          "end_s": 96.265
+        }
+      ],
+      "mutations": [
+        {
+          "ref": "AS-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-003@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-005@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-006@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": "0.30",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "25 orders/year",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "40 orders/day",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "bakery",
+      "sha256": "f9d32880abce47616aad83c7246239898d7ab8f82631b8b4b6bc8e544899d833",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "elapsed_s": 112.04,
+      "started": 14,
+      "accepted": 14,
+      "peak": 3,
+      "verdict": "pass",
+      "template": "en-v2",
+      "verified_files": 7,
+      "mechanical_issues": 0,
+      "exit_code": 11,
+      "status": "needs_input",
+      "next": "project.status",
+      "numeric_review": null,
+      "blocked": [
+        "Q04"
+      ],
+      "review_input": "v1:sha256:d882d1aaa103d4d852e8df18f357a47c9d74ba76c2422acbab5feae95bf346a5",
+      "deliverable_review": {
+        "severity": "major",
+        "finding": "On the supplied inputs, the low-volume case of 25 orders/day repays the 9,000,000 JPY upfront investment in 21.62 months, within the 24-month target; the minimum is 23 orders/day. Arithmetic, workbook formulas and headline figures agree across the supplied extracts. The result can be reported once the incrementality condition is stated; the direct answer and the meaning of \"costs\" should also be clarified.",
+        "concerns": [
+          {
+            "kind": "material_omission",
+            "ref": "E-002@1",
+            "claim": "Downside payback target (Pass): 21.62 months <= 24 months.",
+            "reason": "The pass holds only if nearly all 25 orders are incremental. Break-even is 22.52, so shifting more than about 9.9% (about 2.5 orders/day) from the counter fails it. The risk text notes the direction of the bias but not this condition or how small the headroom is.",
+            "remedy": "Beside the downside result, state that it treats all 25 orders/day as new sales, and that it fails if more than about 2.5 of them are shifted counter sales.",
+            "severity": "major"
+          },
+          {
+            "kind": "clarification",
+            "ref": "CALC-009@1",
+            "claim": "\"Will low order volumes cover costs?\" is answered with \"Pilot preorders...\", alongside \"Minimum daily orders 23 orders/day\".",
+            "reason": "No sentence answers the question directly. \"Costs\" here means recovering the upfront investment within 24 months from contribution after fees. Readers could take 23 orders/day as covering all operating costs, though recurring fixed, labor or waste costs are not shown as calculation inputs.",
+            "remedy": "Lead with: \"Yes at 25 orders/day, on these assumptions: upfront cost is repaid in 21.62 months.\" Label 23 as the minimum for 24-month payback and say which recurring costs are included or excluded.",
+            "severity": "minor"
+          }
+        ]
+      },
+      "sessions": [
+        {
+          "role": "B04",
+          "stage": "analysis",
+          "severity": "minor",
+          "start_s": 0.011,
+          "end_s": 13.327
+        },
+        {
+          "role": "B01",
+          "stage": "analysis",
+          "severity": "minor",
+          "start_s": 0.012,
+          "end_s": 14.55
+        },
+        {
+          "role": "Q02",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.016,
+          "end_s": 11.733
+        },
+        {
+          "role": "R01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 11.736,
+          "end_s": 27.352
+        },
+        {
+          "role": "R03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 13.33,
+          "end_s": 26.865
+        },
+        {
+          "role": "U03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 14.552,
+          "end_s": 27.462
+        },
+        {
+          "role": "O01",
+          "stage": "synthesis",
+          "severity": "minor",
+          "start_s": 27.465,
+          "end_s": 42.562
+        },
+        {
+          "role": "Q01",
+          "stage": "challenge",
+          "severity": "minor",
+          "start_s": 42.565,
+          "end_s": 57.431
+        },
+        {
+          "role": "C01",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 57.435,
+          "end_s": 75.001
+        },
+        {
+          "role": "C03",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 57.441,
+          "end_s": 73.603
+        },
+        {
+          "role": "C02",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 57.449,
+          "end_s": 74.297
+        },
+        {
+          "role": "C04",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 73.607,
+          "end_s": 92.181
+        },
+        {
+          "role": "Q03",
+          "stage": "verification",
+          "severity": "none",
+          "start_s": 92.429,
+          "end_s": 109.259
+        },
+        {
+          "role": "Q04",
+          "stage": "verification",
+          "severity": "major",
+          "start_s": 92.47,
+          "end_s": 112.012
+        }
+      ],
+      "mutations": [
+        {
+          "ref": "AS-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-003@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-005@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-006@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": "0.30",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "25 orders/year",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "40 orders/day",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "clarified",
+      "sha256": "b7245ed161cfa0ed277797488a2ddee9f42d2450a27ff6ea772f746d74e738e5",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "elapsed_s": 101.32,
+      "started": 14,
+      "accepted": 14,
+      "peak": 3,
+      "verdict": "pass",
+      "template": "en-v2",
+      "verified_files": 7,
+      "mechanical_issues": 0,
+      "exit_code": 12,
+      "status": "needs_approval",
+      "next": "handover",
+      "numeric_review": "L2",
+      "blocked": [],
+      "review_input": "v1:sha256:077674d6cff81850f8bb010c796e1461c9577a8af6e7c2772fab053bcb121403",
+      "deliverable_review": {
+        "severity": "none",
+        "finding": "Yes. Modeled downside payback is 21.62 months against a 24-month target. The supplied workbook formulas reproduce both the downside result and the 13.51-month base result. The decision extracts agree on a pilot only, with rollout conditional on verified demand and full costs. The diagram matches the stated process. Inspection was limited to supplied extracts. Native rendering, end-to-end editability, original sources and access controls were unverified.",
+        "concerns": []
+      },
+      "sessions": [
+        {
+          "role": "B01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.014,
+          "end_s": 14.395
+        },
+        {
+          "role": "B04",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.015,
+          "end_s": 13.962
+        },
+        {
+          "role": "Q02",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.021,
+          "end_s": 14.34
+        },
+        {
+          "role": "R01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 13.964,
+          "end_s": 28.524
+        },
+        {
+          "role": "R03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 14.342,
+          "end_s": 26.938
+        },
+        {
+          "role": "U03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 14.397,
+          "end_s": 27.711
+        },
+        {
+          "role": "O01",
+          "stage": "synthesis",
+          "severity": "none",
+          "start_s": 28.53,
+          "end_s": 43.867
+        },
+        {
+          "role": "Q01",
+          "stage": "challenge",
+          "severity": "none",
+          "start_s": 43.871,
+          "end_s": 59.553
+        },
+        {
+          "role": "C02",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 59.559,
+          "end_s": 72.084
+        },
+        {
+          "role": "C03",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 59.56,
+          "end_s": 73.316
+        },
+        {
+          "role": "C01",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 59.564,
+          "end_s": 76.417
+        },
+        {
+          "role": "C04",
+          "stage": "production",
+          "severity": "none",
+          "start_s": 72.088,
+          "end_s": 85.732
+        },
+        {
+          "role": "Q03",
+          "stage": "verification",
+          "severity": "none",
+          "start_s": 85.935,
+          "end_s": 100.851
+        },
+        {
+          "role": "Q04",
+          "stage": "verification",
+          "severity": "none",
+          "start_s": 85.967,
+          "end_s": 100.42
+        }
+      ],
+      "mutations": [
+        {
+          "ref": "AS-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-003@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-005@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-006@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": "0.30",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "25 orders/year",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "40 orders/day",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "clarified",
+      "sha256": "b7245ed161cfa0ed277797488a2ddee9f42d2450a27ff6ea772f746d74e738e5",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "elapsed_s": 86.69,
+      "started": 14,
+      "accepted": 14,
+      "peak": 3,
+      "verdict": "pass",
+      "template": "en-v2",
+      "verified_files": 7,
+      "mechanical_issues": 0,
+      "exit_code": 12,
+      "status": "needs_approval",
+      "next": "handover",
+      "numeric_review": "L2",
+      "blocked": [],
+      "review_input": "v1:sha256:077674d6cff81850f8bb010c796e1461c9577a8af6e7c2772fab053bcb121403",
+      "deliverable_review": {
+        "severity": "minor",
+        "finding": "Downside payback is within target on the stated basis: 21.62 months against 24, at 25 net new orders/day and before additional labor, waste and ongoing fixed costs. The result is reportable for a pilot-only recommendation. The arithmetic and workbook formula references check out, and two wording and cross-format clarifications remain.",
+        "concerns": [
+          {
+            "kind": "clarification",
+            "ref": "AS-002@1",
+            "claim": "\"Yes, if orders are incremental.\"",
+            "reason": "The short answer names only incrementality. The pass also depends on net new volume and excludes additional labor, waste and fixed costs. \"Verify full costs\" and the input notes disclose this only indirectly or elsewhere.",
+            "remedy": "Reword to: \"Yes, at 25 net new orders/day, before additional labor, waste and ongoing fixed costs.\" Keep the pilot-only condition.",
+            "severity": "minor"
+          },
+          {
+            "kind": "clarification",
+            "ref": "CALC-009@1",
+            "claim": "\"Below the minimum net new daily volume, payback exceeds the target\" in analysis.md and qa.md.",
+            "reason": "The supplied extracts of these two files never state the minimum, while the slides and document give 23 orders/day. A reader of either file alone cannot apply the threshold.",
+            "remedy": "State \"23 net new orders/day [CALC-009@1]\" in the risk sentence in analysis.md and qa.md.",
+            "severity": "minor"
+          }
+        ]
+      },
+      "sessions": [
+        {
+          "role": "B01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.011,
+          "end_s": 11.25
+        },
+        {
+          "role": "B04",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.012,
+          "end_s": 10.732
+        },
+        {
+          "role": "Q02",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 0.015,
+          "end_s": 9.784
+        },
+        {
+          "role": "R01",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 9.788,
+          "end_s": 21.294
+        },
+        {
+          "role": "R03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 10.736,
+          "end_s": 21.393
+        },
+        {
+          "role": "U03",
+          "stage": "analysis",
+          "severity": "none",
+          "start_s": 11.254,
+          "end_s": 22.513
+        },
+        {
+          "role": "O01",
+          "stage": "synthesis",
+          "severity": "minor",
+          "start_s": 22.517,
+          "end_s": 34.53
+        },
+        {
+          "role": "Q01",
+          "stage": "challenge",
+          "severity": "minor",
+          "start_s": 34.534,
+          "end_s": 47.487
+        },
+        {
+          "role": "C03",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 47.499,
+          "end_s": 57.684
+        },
+        {
+          "role": "C01",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 47.503,
+          "end_s": 60.16
+        },
+        {
+          "role": "C02",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 47.513,
+          "end_s": 58.421
+        },
+        {
+          "role": "C04",
+          "stage": "production",
+          "severity": "minor",
+          "start_s": 57.687,
+          "end_s": 69.161
+        },
+        {
+          "role": "Q03",
+          "stage": "verification",
+          "severity": "minor",
+          "start_s": 69.415,
+          "end_s": 86.507
+        },
+        {
+          "role": "Q04",
+          "stage": "verification",
+          "severity": "minor",
+          "start_s": 69.463,
+          "end_s": 85.0
+        }
+      ],
+      "mutations": [
+        {
+          "ref": "AS-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-003@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-005@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-006@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-001@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "F-002@1",
+          "replacement": null,
+          "code": "MISSING_CALCULATION_INPUT",
+          "detected": 4
+        },
+        {
+          "ref": "AS-002@1",
+          "replacement": "0.30",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "25 orders/year",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        },
+        {
+          "ref": "AS-004@1",
+          "replacement": "40 orders/day",
+          "code": "CALCULATION_INPUT_MISMATCH",
+          "detected": 4
+        }
+      ]
+    }
+  ],
+  "independent_check": {
+    "minimum_daily_new_orders_exact": "2500/111",
+    "downside_payback_months_exact": "800/37",
+    "max_mean_shifted_orders_per_day_exact": "275/111",
+    "annual_headroom_jpy": 495000
+  }
+}

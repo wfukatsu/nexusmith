@@ -5,6 +5,7 @@ from xml.etree import ElementTree as ET
 import json
 
 from docx import Document
+from docx.oxml import OxmlElement
 from docx.shared import Pt as WordPt, RGBColor as WordColor
 from docx.oxml.ns import qn
 from pptx import Presentation
@@ -15,6 +16,7 @@ from pptx.enum.text import MSO_ANCHOR
 from xlsxwriter import Workbook
 
 from .brief import RATIO_UNITS, SYMBOLS, formula
+from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
 from fractions import Fraction
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
@@ -43,6 +45,11 @@ def criteria(report):
         )
 
 
+def input_rows(spec, report):
+    for key in required_inputs(spec, report):
+        yield input_fields(report["rows"][key])
+
+
 def pages(spec, report):
     yield (
         "Decision summary",
@@ -60,6 +67,12 @@ def pages(spec, report):
     tests = list(criteria(report))
     for i in range(0, len(tests), 3):
         yield "Decision criteria", "Does the proposal meet the requirements?", tests[i : i + 3]
+    inputs = [
+        ("input." + ref.split("@")[0], f"{title}  [{ref}]", value)
+        for ref, title, value, _ in input_rows(spec, report)
+    ]
+    for i in range(0, len(inputs), 3):
+        yield SECTION, "What the estimates depend on", inputs[i : i + 3]
     yield (
         "Next steps",
         "When to reconsider the recommendation",
@@ -108,6 +121,24 @@ def deck(path, spec, report):
             y = 2.12 + i * 1.51
             box(prefix + key + ".panel", 0.75, y, 11.82, 1.34, PALE if i else INK)
             fg = INK if i else WHITE
+            if section == SECTION:
+                basis = report["rows"][key.removeprefix("input.")]["source"]
+                label(key + ".title", title, 1.02, y + 0.04, 7.25, 0.57, 14, fg, True)
+                label(
+                    key,
+                    body,
+                    8.35,
+                    y + 0.04,
+                    3.97,
+                    0.57,
+                    17 if len(body) <= 21 else 12,
+                    TEAL if i else "6DE0C8",
+                    True,
+                )
+                label(
+                    key + ".basis", basis, 1.02, y + 0.62, 11.25, 0.62, 14 if len(basis) <= 95 else 11, fg
+                )
+                continue
             label(key + ".title", title, 1.02, y + 0.10, 11.25, 0.37, 14, TEAL if i else "6DE0C8", True)
             size = 24 if len(body) <= 30 else 16 if len(body) <= 80 else 13
             label(key, body, 1.02, y + 0.47, 11.25, 0.76, size, fg, len(body) <= 30)
@@ -149,6 +180,17 @@ def document(path, spec, report):
             cell.text = value
     for _, title, body in criteria(report):
         doc.add_paragraph(title + "\n" + body)
+    doc.add_heading(SECTION, 1).paragraph_format.page_break_before = True
+    inputs = doc.add_table(rows=0, cols=4)
+    inputs.style = "Light Shading Accent 1"
+    for i, fields in enumerate([HEADINGS, *input_rows(spec, report)]):
+        row = inputs.add_row()
+        props = row._tr.get_or_add_trPr()
+        props.append(OxmlElement("w:cantSplit"))
+        if not i:
+            props.append(OxmlElement("w:tblHeader"))
+        for cell, value in zip(row.cells, fields):
+            cell.text = value
     doc.add_heading("Risks and follow-up", 1)
     doc.add_paragraph(spec["challenge"])
     doc.add_paragraph(spec["next"])
@@ -203,7 +245,7 @@ def workbook(path, report):
             sheet.write_string(
                 i,
                 4,
-                {None: "—", "excluding": "Excluding tax", "including": "Including tax"}[node["tax"]],
+                TAX[node["tax"]] or "—",
                 base,
             )
             sheet.write_string(i, 5, node.get("source", ", ".join(node["basis_refs"])), base)
@@ -246,28 +288,41 @@ def diagram(spec):
 
 def narrative(spec, report):
     tests = "\n".join(f"- {t}  \n  {b}" for _, t, b in criteria(report))
+    table = ["| " + " | ".join(HEADINGS) + " |", "|---|---|---|---|"]
+    for fields in input_rows(spec, report):
+        table.append("| " + " | ".join(map(markdown_cell, fields)) + " |")
+    inputs = f"## {SECTION}\n\n" + "\n".join(table) + "\n\n"
     analysis = (
         f"# {spec['title']}\n\n## Decision question\n\n{spec['question']}\n\n"
         f"## Hypothesis and alternative\n\n{spec['pass']}\n\n{spec['alternative']}\n\n"
         f"## Assessment and recommendation\n\n{tests}\n\n{report['recommendation']}\n\n"
+        f"{inputs}"
         f"## Counterargument\n\n{spec['challenge']}\n\n## Owner and next steps\n\n{spec['owner']}  {spec['next']}\n"
     )
     qa = (
         f"# Questions and answers for {spec['title']}\n\n## {spec['question']}\n\n{report['recommendation']}\n\n"
-        f"## What supports this decision?\n\n{tests}\n\n## Which alternative did we consider?\n\n{spec['alternative']}\n\n"
+        f"## What supports this decision?\n\n{tests}\n\n{inputs}## Which alternative did we consider?\n\n{spec['alternative']}\n\n"
         f"## What would change the decision?\n\n{spec['challenge']}\n\n{spec['next']}\n"
     )
     return {"analysis.md": analysis.encode(), "qa.md": qa.encode()}
 
 
-def ledger(spec, report, revision, media=False):
+def ledger(spec, report, revision, media=False, *, include_inputs=True):
     entries = {}
+    required = required_inputs(spec, report) if include_inputs else {}
     for i, (key, row) in enumerate(report["rows"].items(), 2):
         uses = [f"estimate.xlsx#Cost!C{i}"]
         if key in spec["metrics"] or key in report["criteria"]:
             uses += [f"proposal.pptx#{key}", f"proposal.docx#table/{row['ref']}"]
         if key in report["criteria"]:
             uses += ["qa.md#what-supports-this-decision", "analysis.md#assessment-and-recommendation"]
+        if key in required:
+            uses += [
+                f"proposal.pptx#input.{key}",
+                f"proposal.docx#inputs/{row['ref']}",
+                "analysis.md#calculation-inputs",
+                "qa.md#calculation-inputs",
+            ]
         if media and key in spec["metrics"]:
             uses += [f"scene.json#{key}", f"model.obj#{key}", "comparison.mp4"]
         entries[key] = dict(row, used_in=uses)
