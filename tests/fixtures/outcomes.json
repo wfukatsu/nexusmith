@@ -1,0 +1,144 @@
+{
+  "fictional": true,
+  "as_of": "2026-12-25",
+  "policy": {
+    "minimum": 3,
+    "scope": "One internal proposal, estimate, process map and review. Exclude customer wait and count each person's active minute once.",
+    "quality": "Up to 25 points each for accuracy, traceability, alternatives and editability. Count material omissions separately.",
+    "qualified": "A sales owner accepts a distinct qualified opportunity with a primary proposal within 90 days of presentation."
+  },
+  "cases": [
+    {
+      "id": "fictional-1",
+      "comparable": true,
+      "before": {
+        "research": 90,
+        "production": 120,
+        "review": 60,
+        "correction": 30
+      },
+      "after": {
+        "research": 60,
+        "production": 65,
+        "review": 45,
+        "correction": 10
+      },
+      "model_minutes": 15,
+      "wait_minutes": 8,
+      "yen": 240,
+      "major": 0,
+      "quality_before": 76,
+      "quality_after": 80
+    },
+    {
+      "id": "fictional-2",
+      "comparable": true,
+      "before": {
+        "research": 120,
+        "production": 160,
+        "review": 80,
+        "correction": 40
+      },
+      "after": {
+        "research": 85,
+        "production": 95,
+        "review": 55,
+        "correction": 25
+      },
+      "model_minutes": 16,
+      "wait_minutes": 9,
+      "yen": 290,
+      "major": 1,
+      "quality_before": 77,
+      "quality_after": 81
+    },
+    {
+      "id": "fictional-3",
+      "comparable": true,
+      "before": {
+        "research": 60,
+        "production": 80,
+        "review": 40,
+        "correction": 20
+      },
+      "after": {
+        "research": 30,
+        "production": 45,
+        "review": 20,
+        "correction": 5
+      },
+      "model_minutes": 17,
+      "wait_minutes": 10,
+      "yen": null,
+      "major": 0,
+      "quality_before": 78,
+      "quality_after": 82
+    }
+  ],
+  "cohorts": [
+    {
+      "start": "2025-01-01",
+      "end": "2025-07-01",
+      "proposals": [
+        {
+          "id": "P1",
+          "date": "2025-01-10"
+        },
+        {
+          "id": "P2",
+          "date": "2025-02-10"
+        },
+        {
+          "id": "P3",
+          "date": "2025-03-10"
+        }
+      ],
+      "deals": [
+        {
+          "id": "D1",
+          "proposal": "P1",
+          "date": "2025-01-21",
+          "qualified": true
+        }
+      ]
+    },
+    {
+      "start": "2026-01-01",
+      "end": "2026-07-01",
+      "proposals": [
+        {
+          "id": "P1",
+          "date": "2026-01-10"
+        },
+        {
+          "id": "P2",
+          "date": "2026-02-10"
+        },
+        {
+          "id": "P3",
+          "date": "2026-03-10"
+        }
+      ],
+      "deals": [
+        {
+          "id": "D1",
+          "proposal": "P1",
+          "date": "2026-01-21",
+          "qualified": true
+        },
+        {
+          "id": "D1",
+          "proposal": "P1",
+          "date": "2026-01-21",
+          "qualified": true
+        },
+        {
+          "id": "D2",
+          "proposal": "P2",
+          "date": "2026-02-21",
+          "qualified": true
+        }
+      ]
+    }
+  ]
+}

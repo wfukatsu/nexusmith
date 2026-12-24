@@ -15,6 +15,9 @@ dependencies = [
     "XlsxWriter>=3.2,<4",
     "Pillow>=11,<14",
     "defusedxml>=0.7.1,<1",
+    "lxml>=5",
+    "cryptography>=44",
+    "packaging>=24",
 ]
 
 [project.scripts]

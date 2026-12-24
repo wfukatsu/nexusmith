@@ -7,7 +7,6 @@ from secrets import randbits
 
 from .brief import Problem, compute, decode, digest, numeric, phrase, require
 from .ledger import parse_patch
-from .workspace import read_local
 
 
 def next_op():
@@ -16,13 +15,20 @@ def next_op():
 
 def result(state):
     require(state.get("brief"), "BRIEF_REQUIRED")
-    return compute(state["brief"], state["versions"])
+    report = compute(state["brief"], state["versions"])
+    if state.get("template"):
+        report["template"] = state["template"]
+    if state.get("imports"):
+        from .resources import citations
+
+        report["citations"] = citations(state)
+    return report
 
 
 def observe(workspace, state, item):
     """Only named local extracts in this project's inbox can be resolved."""
     key = item["key"]
-    data = decode(read_local(workspace.inbox, key["resource_id"], 2_000_000))
+    data = decode(workspace.read_file(workspace.inbox, key["resource_id"], 2_000_000))
     require(
         isinstance(data, dict)
         and set(data) == {"project_uid", "version", "quotes"}
@@ -109,7 +115,10 @@ def current(item):
 
 
 def source_holds(workspace, state):
-    held = set()
+    from .resources import holds
+    from .organization import invalid_knowledge
+
+    held = set(holds(workspace, state)) | set(invalid_knowledge(state))
     for item in state["sources"].values():
         try:
             known = current(item)
@@ -170,6 +179,7 @@ def preview(workspace, state, req):
         ]
         nodes[key]["source"] = candidate["ref"] + " " + quote["locator"]
     parse_patch(changes)
+    cid = f"CHG-{len(state['changes']) + 1:03}"
     changed, assigned = set(), {}
     for change in changes:
         if change["op"] == "add":
@@ -204,6 +214,10 @@ def preview(workspace, state, req):
                 del nodes[key]
             else:
                 nodes[key]["value"] = change["fields"]["value"]
+                if req.get("changes") and nodes[key].get("source"):
+                    # Do not cite the original quote as the source of a manual correction.
+                    reason = " ".join(change["reason"].split())
+                    nodes[key]["source"] = f"{cid} / correction of {ref} / {reason}"[:140]
                 versions[key] += 1
         changed.add(key)
     for key, row in old["rows"].items():
@@ -211,7 +225,6 @@ def preview(workspace, state, req):
             changed.add(key)
             versions[key] += 1
     new = compute(spec, versions)
-    cid = f"CHG-{len(state['changes']) + 1:03}"
     operation = next_op()
     criterion = next((k for k in old["criteria"] if k in changed), next(iter(old["criteria"])))
     impacts = {k: [old["criteria"][k], new["criteria"][k]] for k in old["criteria"] if k in changed}
@@ -244,6 +257,55 @@ def preview(workspace, state, req):
     ), False
 
 
+def revise(workspace, state, patch, reason):
+    """Preview prose changes without granting the model permission to edit ledger values."""
+    from .service import request
+
+    require(
+        isinstance(patch, dict)
+        and patch
+        and patch.keys() <= {"title", "flow", "pass", "fail", "challenge", "alternative", "next"},
+        "INVALID_REVISION",
+    )
+    require(phrase(reason, 500) and state.get("workflow_id"), "INVALID_REVISION")
+
+    def prepare(s, r):
+        require(
+            not any(a["status"] == "running" for a in s.get("executions", {}).values()),
+            "SPECIALIST_RUNNING",
+        )
+        spec = deepcopy(s["brief"])
+        edits = {k: {"before": spec[k], "after": v} for k, v in patch.items() if spec[k] != v}
+        require(edits, "UNCHANGED")
+        spec.update(patch)
+        compute(spec, s["versions"])
+        cid = f"CHG-{len(s['changes']) + 1:03}"
+        changes = dict(
+            reason=reason,
+            edits=edits,
+            objections=[o["id"] for o in s.get("objections", []) if not o.get("resolved")],
+        )
+        payload = dict(
+            id=cid,
+            base=s["content_rev"],
+            scope=digest(s["sources"]),
+            spec=spec,
+            workflow=s["workflow_id"],
+            versions=s["versions"],
+            operation=next_op(),
+            affected=[],
+            changes=changes,
+            notes=digest(s["submissions"]),
+        )
+        response = dict(change_id=cid, **changes, review_required=["Q01", "Q04"])
+        s["changes"][cid] = dict(payload, intent=digest(payload), response=response)
+        return dict(
+            response, intent_digest=digest(payload), proposed_operation_id=payload["operation"]
+        ), False
+
+    return workspace.transact(request(state, "prose.preview", patch=patch, reason=reason), prepare)
+
+
 def apply(workspace, state, req):
     plan = state["changes"].get(req["change_id"])
     require(
@@ -267,9 +329,35 @@ def apply(workspace, state, req):
         "needs_approval",
     )
     prev = result(state)
+    if "notes" in plan:
+        require(plan["notes"] == digest(state["submissions"]), "STALE_REVIEW", status="conflict")
+        require(
+            not any(a["status"] == "running" for a in state.get("executions", {}).values()),
+            "SPECIALIST_RUNNING",
+        )
     state.update(brief=plan["spec"], versions=plan["versions"], content_rev=state["content_rev"] + 1)
     require(not source_holds(workspace, state), "SOURCE_UNVERIFIED", status="conflict")
     new = result(state)
+    if new.get("comparison") and prev["rows"] != new["rows"]:
+        state["comparison_review"] = dict(
+            change=plan["id"],
+            before=prev["comparison"],
+            after=new["comparison"],
+            review=["decision", "option ranking", "benefits", "risks", "title", "process", "next step"],
+        )
+    elif "notes" in plan:
+        state.pop("comparison_review", None)
+    if new["rows"] != prev["rows"] or "notes" in plan:
+        for item in state.get("objections", []):
+            if not item.get("resolved"):
+                item.setdefault("corrections", []).append(
+                    dict(
+                        change=plan["id"],
+                        revision=state["content_rev"],
+                        approval=proof["ref"],
+                        changes=plan["changes"],
+                    )
+                )
     invalidate(state)
     state["last_change"] = plan["id"]
     return dict(

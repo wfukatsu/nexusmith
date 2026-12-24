@@ -1,0 +1,87 @@
+{
+  "title": "Choose Plan C for next year",
+  "question": "Which eligible plan costs least?",
+  "owner": "Operations director",
+  "topics": [
+    "strategy",
+    "finance",
+    "research",
+    "recommendation"
+  ],
+  "metrics": [
+    "F-001",
+    "F-002",
+    "F-003"
+  ],
+  "nodes": {
+    "F-001": {
+      "label": "Incumbent renewal",
+      "value": "600000",
+      "unit": "JPY",
+      "source": "S002-2 terms.txt line-2 ae31f2ba37d6",
+      "tax": "excluding"
+    },
+    "F-002": {
+      "label": "Plan B",
+      "value": "525000",
+      "unit": "JPY",
+      "source": "S003-2 quotes.txt line-2 211ea529a732",
+      "tax": "excluding"
+    },
+    "F-003": {
+      "label": "Plan C",
+      "value": "510000",
+      "unit": "JPY",
+      "source": "S003-3 quotes.txt line-3 211ea529a732",
+      "tax": "excluding"
+    },
+    "F-004": {
+      "label": "All-in annual cost",
+      "value": "550000",
+      "unit": "JPY",
+      "source": "S001-4 meeting.md line-4 504f9ae71f5d",
+      "tax": "excluding"
+    },
+    "CR-001": {
+      "label": "All-in annual cost",
+      "unit": "verdict",
+      "op": "le",
+      "inputs": [
+        "F-003",
+        "F-004"
+      ]
+    }
+  },
+  "alternative": "Plan B is the strongest fallback. It meets the budget but costs more for identical service.",
+  "challenge": "Switching may require staff training. Both Plan B and Plan C include it in their quotes.",
+  "flow": [
+    "Compare service terms",
+    "Check costs against cap",
+    "Select Plan C",
+    "Schedule transition"
+  ],
+  "next": "The operations director should approve Plan C and schedule the transition and any staff training.",
+  "comparison": {
+    "period": "Coming contract year",
+    "selected": "F-003",
+    "options": [
+      {
+        "ref": "F-001",
+        "benefit": "Keeps the current provider.",
+        "risk": "Exceeds the annual budget."
+      },
+      {
+        "ref": "F-002",
+        "benefit": "Preserves service within budget.",
+        "risk": "Costs more than Plan C for identical service terms."
+      },
+      {
+        "ref": "F-003",
+        "benefit": "Lowest eligible cost for the same service.",
+        "risk": "Switching may require staff training, included in the quote."
+      }
+    ]
+  },
+  "pass": "Choose Plan C for the coming contract year.",
+  "fail": "Defer signing if revised terms put Plan C over budget or change the required service."
+}

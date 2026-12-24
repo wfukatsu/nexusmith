@@ -19,11 +19,43 @@ def parser():
         prog="nexusmith", description="Manage project evidence and proposal files together."
     )
     commands = root.add_subparsers(dest="command", required=True)
+    from . import bridge, discovery, distribution, evaluation, finance, organization, outcomes
+    from . import protection, prototype, resources, telemetry
+    from .refresh import refresh
+
+    for module in (
+        discovery,
+        protection,
+        resources,
+        finance,
+        bridge,
+        telemetry,
+        evaluation,
+        outcomes,
+        prototype,
+        distribution,
+    ):
+        module.configure(commands)
+
+    cmd = commands.add_parser(
+        "refresh", help="Preview or apply a selective update of the previous editable generation"
+    )
+    cmd.add_argument("workspace", type=Path)
+    cmd.add_argument("--apply", metavar="INTENT")
+    cmd.set_defaults(handler=refresh)
     for name in ("demo", "run"):
         cmd = commands.add_parser(
             name, help="Build a sample proposal" if name == "demo" else "Create a project"
         )
         if name == "run":
+            organization.configure(cmd)
+            cmd.add_argument("--profile", choices=("executive", "technical"))
+            cmd.add_argument(
+                "--sealed",
+                action="store_true",
+                help="Encrypt the case with a pre-provisioned 1Password key",
+            )
+            cmd.add_argument("--model-policy", type=Path, help="Explicit allowlist for all model sessions")
             cmd.add_argument("input", type=Path)
             cmd.add_argument("--customer", required=True)
             cmd.add_argument("--project", required=True)
@@ -43,12 +75,18 @@ def parser():
     cmd.add_argument("case", choices=("maintenance", "bakery"))
     cmd = commands.add_parser("roles")
     cmd.add_argument("topics", nargs="*")
+    cmd.add_argument("--guides", action="store_true")
     cmd = commands.add_parser("evaluate")
     cmd.add_argument("input", type=Path)
+    cmd = commands.add_parser("revise", help="Propose a versioned prose correction for human review")
+    cmd.add_argument("workspace", type=Path)
+    cmd.add_argument("patch", type=Path)
+    cmd.add_argument("--reason", required=True)
     cmd = commands.add_parser("extract")
     cmd.add_argument("workspace", type=Path)
     cmd.add_argument("file")
     cmd.add_argument("--offset", type=int, default=0)
+    cmd.add_argument("--language", default="eng", help="Installed OCR languages, e.g. jpn+eng")
     cmd = commands.add_parser("parallel", help="Run independent specialists and advance to the next gate")
     cmd.add_argument("workspace", type=Path)
     cmd.add_argument(
@@ -135,6 +173,8 @@ def create(args, ws, service):
     demo = args.command == "demo"
     path = ROOT / "examples" / (args.case + ".json") if demo else args.input
     spec = decode(path.read_bytes())
+    if not demo and args.profile:
+        spec["profile"] = args.profile
     compute(spec)
     budget = 0 if demo else args.budget
     require(0 <= budget <= 10**12)
@@ -156,6 +196,14 @@ def create(args, ws, service):
         initial_policy={"brief": spec, "startup": startup},
         mode="Auto" if demo else args.mode,
     )
+    if not demo:
+        from .organization import attach
+
+        attach(args, req)
+    if not demo and (args.sealed or args.model_policy or args.authority):
+        req["initial_policy"]["model_policy"] = (
+            decode(args.model_policy.read_bytes()) if args.model_policy else []
+        )
     response = service.invoke(req)
     if response["status"] != "ok":
         return response
@@ -181,13 +229,22 @@ def produce(service, state):
 
 def execute(args):
     name = args.command
+    if hasattr(args, "handler"):
+        return args.handler(args)
     if name == "roles":
+        if args.guides:
+            from .playbooks import catalogue
+
+            guides = catalogue()
+            return {k: guides[k] for k in team(args.topics)} if args.topics else guides
         return team(args.topics) if args.topics else ROSTER
     if name == "example":
         return decode((ROOT / "examples" / (args.case + ".json")).read_bytes())
     if name == "evaluate":
         return compute(decode(args.input.read_bytes()))
-    ws = Workspace(args.out if name in ("demo", "run") else args.workspace)
+    ws = Workspace(
+        args.out if name in ("demo", "run") else args.workspace, sealed=getattr(args, "sealed", False)
+    )
     service = Service(ws)
     if name in ("demo", "run"):
         return create(args, ws, service)
@@ -208,7 +265,7 @@ def execute(args):
     if name == "extract":
         from .intake import extract
 
-        return extract(ws, args.file, args.offset)
+        return extract(ws, args.file, args.offset, args.language)
     if name == "invoke":
         req = decode(sys.stdin.buffer.read(2_000_001))
         if (
@@ -219,6 +276,10 @@ def execute(args):
             service.confirm = human(ws, req)
         return service.invoke(req)
     state = ws.read(args.revision if name == "history" else None)
+    if name == "revise":
+        from .changes import revise
+
+        return revise(ws, state, decode(args.patch.read_bytes()), args.reason)
     if name == "history":
         if args.revision:
             return dict(
@@ -234,6 +295,9 @@ def execute(args):
                 ]
             }
     if name == "verify":
+        from .organization import access
+
+        access(state, "verify")
         issues = verify(ws, state)
         return dict(
             status="failed" if issues else "ok",

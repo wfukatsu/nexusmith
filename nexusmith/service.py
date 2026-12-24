@@ -20,7 +20,6 @@ from .edits import edit
 from .exchange import generate
 from .inspection import inspect
 from .render import FILES, VIDEO, render
-from .workspace import read_local
 
 EXIT = {
     "ok": 0,
@@ -108,7 +107,9 @@ def challenge(state, key):
         question=state["question"],
         revision=state["content_rev"],
         confirmation=key,
-        scope=digest(state["sources"]),
+        scope=digest([state["sources"], state["imports"]])
+        if state.get("imports")
+        else digest(state["sources"]),
     )
     if key != "question":
         report = result(state)
@@ -255,11 +256,19 @@ def register_note(s, key, note):
     s["run_count"] = s.get("run_count", len(s["submissions"])) + 1
     note.update(role=s["tasks"][key]["role"], run_ref=f"RUN-{s['run_count']:03}@{s['workflow_count']}")
     s["submissions"][key] = note
+    if note["severity"] in ("major", "critical"):
+        for issue in blocking_issues(s):
+            if issue["task_ref"] == key:
+                history = s.setdefault("objections", [])
+                history.append(dict(id=f"OBJ-{len(history) + 1:03}", opened=s["content_rev"], issue=issue))
     s.update(package=None, review=None)
     return {"reused": False, "run": note, "remaining": s["balance"]}, True
 
 
 def task(workspace, s, r):
+    from .playbooks import playbook
+
+    require(not source_holds(workspace, s), "SOURCE_UNVERIFIED")
     if s["mode"] == "Strict":
         gate(s, "plan")
     key = r["task_ref"]
@@ -286,13 +295,14 @@ def task(workspace, s, r):
     if not (workspace.inbox / filename).exists():
         return dict(
             task=ticket,
+            guide=playbook(ticket["role"]),
             return_file=filename,
             content_rev=s["content_rev"],
             project_uid=s["project_uid"],
             inputs=[row for row in report["rows"].values() if row["ref"] in refs],
             state="awaiting_specialist",
         ), False
-    note = decode(read_local(workspace.inbox, filename, 100_000))
+    note = decode(workspace.read_file(workspace.inbox, filename, 100_000))
     require(
         note.keys()
         == {"task_ref", "basis_refs", "finding", "severity", "usage", "project_uid", "content_rev"}
@@ -323,7 +333,7 @@ def produce(workspace, s, r):
     report = result(s)
     require(
         r["new_destination"] == "draft"
-        and r["production_spec"].keys() <= {"media"}
+        and r["production_spec"].keys() <= {"media", "refresh"}
         and type(r["production_spec"].get("media", False)) is bool,
         "SCOPE_DENIED",
         status="denied",
@@ -333,6 +343,12 @@ def produce(workspace, s, r):
     if s["mode"] == "Strict":
         gate(s, "plan", "production")
     require(not s.get("missing") and not blockers(s), "REBUTTAL_REQUIRED")
+    if any(not o.get("resolved") for o in s.get("objections", [])):
+        require(
+            all(o.get("resolved") or o.get("corrections") for o in s["objections"])
+            and any(n["role"] == "Q01" for n in s["submissions"].values()),
+            "REBUTTAL_REQUIRED",
+        )
     pending = [
         k
         for k, t in s["tasks"].items()
@@ -346,6 +362,11 @@ def produce(workspace, s, r):
     media = bool({"model", "video"}.intersection(s["outputs"])) or r["production_spec"].get("media", False)
     rev = s["content_rev"]
     data = render(s["brief"], report, rev, media)
+    if "refresh" in r["production_spec"]:
+        from .refresh import update
+
+        expected = update(workspace, s, data, report)
+        require(expected["intent"] == r["production_spec"]["refresh"], "STALE_ARTIFACT", status="conflict")
     require_readback(inspect(data, s["brief"], report, rev, media))
     previous = s.get("bundle")
     manual = []
@@ -375,6 +396,7 @@ def produce(workspace, s, r):
         k: v for k, v in s.get("executions", {}).items() if s["tasks"][k]["role"] not in ("Q03", "Q04")
     }
     s.update(bundle=bundle, review=None, package=None)
+    s["baseline"] = dict(spec=s["brief"], versions=s["versions"])
     return dict(
         bundle, verdict=report["verdict"], recommendation=report["recommendation"], status="draft"
     ), True
@@ -429,6 +451,13 @@ def review(workspace, s, r):
         hashes=s["bundle"]["hashes"],
     )
     s.update(review=record, package=None)
+    reviewers = {v["role"]: v["run_ref"] for v in s["submissions"].values() if v["role"] in ("Q01", "Q04")}
+    if level == "L2" and not issues and not blockers(s) and len(reviewers) == 2:
+        for item in s.get("objections", []):
+            if not item.get("resolved") and item.get("corrections") and item["opened"] < s["content_rev"]:
+                item["resolved"] = dict(
+                    revision=s["content_rev"], review=record["ref"], reviewers=reviewers
+                )
     return record, True
 
 
@@ -436,6 +465,8 @@ def package(workspace, s, r):
     require(s.get("bundle") and s["audience"] == r["audience"], "INVALID_REFERENCE")
     bundle = s["bundle"]
     reasons = verify(workspace, s)
+    if any(not obj.get("resolved") for obj in s.get("objections", [])):
+        reasons.append({"code": "REBUTTAL_REQUIRED"})
     if s["mode"] != "Auto":
         gate(s, "question", "recommendation")
     if s["mode"] == "Strict":
@@ -449,6 +480,7 @@ def package(workspace, s, r):
         reasons.append({"code": "INCOMPLETE_PACKAGE"})
     if r["audience"] != "internal" and (
         s["brief"].get("scope") != "customer"
+        or any(i["scope"] != "customer" for i in s.get("imports", {}).values())
         or any(v["scope"] != "customer" for v in result(s)["rows"].values())
     ):
         reasons.append({"code": "SCOPE_DENIED"})
@@ -502,7 +534,16 @@ def status(workspace, s):
         )
     }
     info.update(
+        template=s.get("template"),
+        knowledge_refs=sorted(s.get("knowledge", {})),
+        comparison_review=s.get("comparison_review"),
+        actors=s.get("actors", []),
         held_sources=held,
+        imports=[
+            {k: i[k] for k in ("ref", "provider", "version", "bindings", "scope", "revoked")}
+            for i in s.get("imports", {}).values()
+        ],
+        objections=s.get("objections", []),
         completed=sorted(s["submissions"]),
         pending=sorted(s["tasks"].keys() - s["submissions"].keys()),
         confirmations={k: v["ref"] for k, v in s["confirmations"].items()},
@@ -565,7 +606,21 @@ class Service:
         a, w = Action(r["action"]), self.workspace
         if a == Action.CREATE:
             policy = r["initial_policy"]
-            require(policy.keys() <= {"brief", "startup"}, "INVALID_REQUEST")
+            require(
+                policy.keys() <= {"brief", "startup", "model_policy", "authority", "knowledge", "template"},
+                "INVALID_REQUEST",
+            )
+            if "model_policy" in policy:
+                require(
+                    isinstance(policy["model_policy"], list)
+                    and all(
+                        isinstance(rule, dict)
+                        and isinstance(rule.get("roles"), list)
+                        and isinstance(rule.get("scopes"), list)
+                        for rule in policy["model_policy"]
+                    )
+                )
+                s["model_policy"] = policy["model_policy"]
             if "startup" in policy:
                 require(
                     isinstance(policy["startup"], dict)
@@ -650,6 +705,7 @@ class Service:
         if key in ("recommendation", "production", "review", "handover"):
             require(not source_holds(self.workspace, s) and not blockers(s), "RECHECK_REQUIRED")
         if key == "handover":
+            require(all(obj.get("resolved") for obj in s.get("objections", [])), "REBUTTAL_REQUIRED")
             require(not verify(self.workspace, s), "RECHECK_REQUIRED")
         require(
             self.confirm and self.confirm(key, dict(info, response=r["response"])),

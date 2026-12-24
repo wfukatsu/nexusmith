@@ -53,6 +53,8 @@ case_dir="$(mktemp -d)/maintenance"
 
 | 文書 | 読みどころ |
 |---|---|
+| [商談資料からの提案と導入検証](./docs/implementation.md) | 調査、提言案、修正履歴、権限管理、配布前検査 |
+| [N01〜N26 の実装と検証記録](./reports/implementation-20261225/README.md) | 架空案件と両ホストで確認した範囲、未検証の項目、ライセンスと商標の保留事項 |
 | [利用ガイド](./docs/guide.md) | 実行例、案件入力、専門家の回答、訂正と検証、運用上の制限 |
 | [コンセプト文書](./CONCEPT.md) | 解決したい課題、顧客提案の進め方、専門家と人の役割、開発ロードマップ |
 | [基本設計書](./BASIC_DESIGN.md) | システムの全体構成、根拠台帳のデータモデル、変更の影響範囲、承認と案件分離 |
@@ -133,7 +135,7 @@ case_dir="$(mktemp -d)/maintenance"
 | [#19](https://github.com/wfukatsu/nexusmith/issues/19) | [編成と導入効果](./DETAILED_DESIGN.md#outcomes) | [AT57](./tests/test_comparison.py) |
 | [#20](https://github.com/wfukatsu/nexusmith/issues/20) | [交換仕様の整合性](./DETAILED_DESIGN.md#contract-check) | [AT58](./checks/test_contracts.py) |
 
-[比較と集計](./nexusmith/comparison.py)では、架空の計測値で手法の選定と商談化率を検算します。[知識共有](./nexusmith/knowledge.py)では、審査と承認を終えた手順だけを許可範囲で公開します。[配布検査](./nexusmith/release.py)は模擬 ZIP と検査記録から SBOM と判定結果を一時保存します。実サービスの測定や配布は行いません。
+[比較と集計](./nexusmith/comparison.py)では、架空の計測値で手法の選定と商談化率を検算します。[知識共有](./nexusmith/knowledge.py)では、審査と承認を終えた手順だけを許可範囲で公開します。[配布検査](./nexusmith/release.py)は `candidate` で実際のプラグイン ZIP と依存関係の一覧、SBOM、保留理由を保存します。社外への配布は行いません。
 
 <a id="verify"></a>
 

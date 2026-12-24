@@ -11,7 +11,7 @@ from pptx import Presentation
 
 from .brief import decode, digest, formula, require
 from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
-from .render import FILES, VIDEO, criteria, ledger, narrative, pages
+from .render import FILES, VIDEO, criteria, derivations, ledger, narrative, option_rows, pages
 
 
 def safe_office(data):
@@ -227,6 +227,13 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
             spec["next"],
             "Process — " + " → ".join(spec["flow"]),
         ]
+        if report.get("comparison"):
+            index = 6 + len(report["criteria"])
+            expected[index:index] = [
+                "Option comparison — " + spec["comparison"]["period"],
+                *(t + "\n" + b for _, t, b in option_rows(report)),
+            ]
+        expected[2:2] = [t + "\n" + b for _, t, b in derivations(spec, report)]
         require(actual == expected and len(doc.tables) == 2, "UNBOUND_CLAIM")
         require(len(doc.tables[1].rows) == len(required_inputs(spec, report)) + 1, "UNBOUND_CLAIM")
         cells = [[c.text for c in row.cells] for row in doc.tables[0].rows]

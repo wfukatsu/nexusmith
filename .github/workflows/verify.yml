@@ -23,3 +23,11 @@ jobs:
       - run: cd "$RUNNER_TEMP" && nexusmith demo --out example && nexusmith verify example
       - run: python -m checks
       - run: python -m unittest discover -s checks -v
+      - run: |
+          nexusmith candidate . --out "$RUNNER_TEMP/candidate"
+          nexusmith candidate . --check "$RUNNER_TEMP/candidate"
+          unzip -q "$RUNNER_TEMP/candidate/plugin.zip" -d "$RUNNER_TEMP/plugin"
+          cd "$RUNNER_TEMP/plugin"
+          sh scripts/nexusmith setup
+          sh scripts/nexusmith resume "$RUNNER_TEMP/example"
+          sh scripts/nexusmith verify "$RUNNER_TEMP/example"

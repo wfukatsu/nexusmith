@@ -1,4 +1,5 @@
 """Evaluate trusted release evidence offline. This module does not publish builds."""
+
 from dataclasses import asdict, dataclass
 from datetime import date
 from hashlib import sha256
@@ -63,18 +64,46 @@ class Run:
     proof: str
 
 
+PLUGIN_FILES = frozenset(
+    (
+        "pyproject.toml",
+        "nexusmith/roles.json",
+        "scripts/nexusmith",
+        "skills/proposal/SKILL.md",
+        "docs/guide.md",
+        "docs/implementation.md",
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        ".codex-plugin/plugin.json",
+        ".agents/plugins/marketplace.json",
+        "nexusmith/examples/bakery.json",
+        "nexusmith/examples/maintenance.json",
+        "nexusmith/examples/cash-flows.json",
+        "schemas/exchange-1.0.schema.json",
+    )
+)
+
+
 def _contents_match(bundle, files):
     # No extraction. Require both a separately approved inventory and a
     # narrow list of paths for the Python reference distribution.
     try:
         with ZipFile(BytesIO(bundle)) as archive:
             names = archive.namelist()
-            return (bool(names) and len(names) == len(set(names))
-                    and sorted(names) == sorted(files)
-                    and all(re.fullmatch(r"nexusmith/[a-z_]+\.py|schemas/[\w.-]+\.json", name)
-                            for name in names)
-                    and not any((f.external_attr >> 16) & 0o170000 == 0o120000 or f.flag_bits & 1
-                                for f in archive.infolist()))
+            return (
+                bool(names)
+                and len(names) == len(set(names))
+                and sorted(names) == sorted(files)
+                and all(
+                    name in PLUGIN_FILES
+                    or re.fullmatch(r"nexusmith/[a-z_]+\.py|schemas/[\w.-]+\.json", name)
+                    for name in names
+                )
+                and not any(
+                    (f.external_attr >> 16) & 0o170000 == 0o120000 or f.flag_bits & 1
+                    for f in archive.infolist()
+                )
+            )
     except BadZipFile:
         return False
 
@@ -96,14 +125,26 @@ def assess(release, bundle, scan, runs, today):
             errors.append(check)
     for finding in scan.findings:
         exception = finding.exception
-        if not (finding.identifier and finding.remediation and exception and exception.approver
-                and exception.reason and date.fromisoformat(exception.recheck) > date.fromisoformat(today)):
+        if not (
+            finding.identifier
+            and finding.remediation
+            and exception
+            and exception.approver
+            and exception.reason
+            and date.fromisoformat(exception.recheck) > date.fromisoformat(today)
+        ):
             errors.append(f"unresolved: {finding.identifier}")
     expected = set(product(release.hosts, release.old_cases, ("install", "upgrade", "recover", "rollback")))
-    observed = {(r.host, r.old_case, r.action) for r in runs
-                if r.sha256 == digest and r.passed is True and r.proof}
-    if (not expected or observed != expected or len(runs) != len(expected)
-            or any("@" not in host for host in release.hosts) or not all(release.old_cases)):
+    observed = {
+        (r.host, r.old_case, r.action) for r in runs if r.sha256 == digest and r.passed is True and r.proof
+    }
+    if (
+        not expected
+        or observed != expected
+        or len(runs) != len(expected)
+        or any("@" not in host for host in release.hosts)
+        or not all(release.old_cases)
+    ):
         errors.append("incomplete compatibility matrix")
     return tuple(errors)
 
@@ -112,20 +153,39 @@ def evidence(folder, release, bundle, scan, runs, today):
     """Save both blocked and successful verification runs in fresh directories."""
     errors = assess(release, bundle, scan, runs, today)
     bom = {
-        "bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
-        "metadata": {"component": {
-            "type": "application", "name": "nexusmith", "version": release.version,
-            "hashes": [{"alg": "SHA-256", "content": sha256(bundle).hexdigest()}],
-        }},
-        "components": [{"type": "library", "name": c.name, "version": c.version,
-                        "licenses": [{"license": {"name": c.license}}]} for c in release.components],
+        "bomFormat": "CycloneDX",
+        "specVersion": "1.6",
+        "version": 1,
+        "metadata": {
+            "component": {
+                "type": "application",
+                "name": "nexusmith",
+                "version": release.version,
+                "hashes": [{"alg": "SHA-256", "content": sha256(bundle).hexdigest()}],
+            }
+        },
+        "components": [
+            {
+                "type": "library",
+                "name": c.name,
+                "version": c.version,
+                "licenses": [{"license": {"name": c.license}}],
+            }
+            for c in release.components
+        ],
     }
-    folder.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     data = (json.dumps(bom, ensure_ascii=False, indent=2) + "\n").encode()
     with (folder / "sbom.cdx.json").open("xb") as stream:
         stream.write(data)
-    record = dict(release=asdict(release), scan=asdict(scan), runs=[asdict(r) for r in runs],
-                  checked_at=today, sbom_sha256=sha256(data).hexdigest(), blockers=errors)
+    record = dict(
+        release=asdict(release),
+        scan=asdict(scan),
+        runs=[asdict(r) for r in runs],
+        checked_at=today,
+        sbom_sha256=sha256(data).hexdigest(),
+        blockers=errors,
+    )
     with (folder / "verification.json").open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, indent=2)
     return errors

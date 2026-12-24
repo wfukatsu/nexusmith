@@ -10,7 +10,6 @@ from docx import Document
 from .brief import decode, digest, require
 from .changes import next_op, result
 from .inspection import safe_office
-from .workspace import read_local
 
 
 def elements(name, raw, updates=None):
@@ -106,7 +105,7 @@ def edit(workspace, state, req):
             status="denied",
         )
         name = resource["name"]
-        raw = read_local(workspace.inbox, name)
+        raw = workspace.read_file(workspace.inbox, name)
         require(digest(raw) == req["current_version"], "STALE_ARTIFACT", status="conflict")
         baseline, _ = elements(name, raw)
         mapped = bound(state, req["proposed_bindings"], name)
@@ -118,7 +117,7 @@ def edit(workspace, state, req):
         ref = req["artifact_ref"]
         require(ref in attachments and req.get("baseline_ref", ref) == ref, "INVALID_REFERENCE")
         item = attachments[ref]
-        raw = read_local(workspace.inbox, item["name"])
+        raw = workspace.read_file(workspace.inbox, item["name"])
         require(digest(raw) == req["expected_version"], "STALE_ARTIFACT", status="conflict")
         seen, _ = elements(item["name"], raw)
         desired = bound(state, req["bindings"], item["name"])
@@ -157,7 +156,7 @@ def edit(workspace, state, req):
     )
     ref = plan["ref"]
     item = attachments[ref]
-    raw = read_local(workspace.inbox, item["name"])
+    raw = workspace.read_file(workspace.inbox, item["name"])
     proof = state["confirmations"].get(key)
     require(
         proof and proof["ref"] in req["approval_refs"] and proof["intent"] == plan["intent"],

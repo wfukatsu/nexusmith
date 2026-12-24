@@ -73,6 +73,40 @@ class RecordingHost:
 
 
 class ParallelTests(unittest.TestCase):
+    def test_fix_review_and_recheck_material_issue(self):
+        from nexusmith.changes import revise
+
+        self.init()
+
+        def dissent(role, note):
+            if role == "Q04":
+                note["concerns"] = [concern("material_omission", note["basis_refs"][0])]
+
+        self.host.hook = dissent
+        self.assertEqual(self.run_team()["result"]["blocked"], ["Q04"])
+        draft = revise(self.ws, self.ws.read(), {"fail": "Recheck the contract term."}, "Clarify term")[
+            "result"
+        ]
+        change = draft["change_id"]
+        self.assertIn("before", draft["edits"]["fail"])
+        self.assertEqual(len(draft["objections"]), 1)
+        approval = self.call("approval.record", challenge_id=change, response="approve")
+        self.call(
+            "change.apply",
+            change_id=change,
+            operation_id=draft["proposed_operation_id"],
+            intent_digest=draft["intent_digest"],
+            approval_refs=[approval["approval_ref"]],
+        )
+        self.assertNotIn("resolved", self.ws.read()["objections"][0])
+        self.host.hook = None
+        reply = self.run_team()
+        self.assertEqual(reply["result"]["next"], "handover")
+        item = self.ws.read()["objections"][0]
+        self.assertEqual(item["resolved"]["revision"], 2)
+        self.assertEqual(set(item["resolved"]["reviewers"]), {"Q01", "Q04"})
+        self.assertEqual({p["role"]["role"] for p in self.host.calls if p.get("recheck")}, {"Q01", "Q04"})
+
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)

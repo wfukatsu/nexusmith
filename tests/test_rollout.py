@@ -1,0 +1,317 @@
+from base64 import b64encode
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import time
+import unittest
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from nexusmith.brief import ROOT, Problem, decode, digest, encoded
+from nexusmith.changes import source_holds
+from nexusmith.evaluation import CASE
+from nexusmith.organization import access, approved_knowledge, select_template
+from nexusmith.outcomes import summarize
+from nexusmith.resources import requirements
+from nexusmith.prototype import explorer
+from nexusmith.service import request, Service, verify
+from nexusmith.workspace import Workspace
+from tests.test_operations import command
+
+
+def template(key, customer="*", industry="*", accent="193765"):
+    return dict(
+        id=key,
+        version="2",
+        customer=customer,
+        industry=industry,
+        audiences=["internal"],
+        profile="technical",
+        accent=accent,
+        required=["inputs", "sources", "formulas"],
+    )
+
+
+class Rollout(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.case = self.root / "project"
+        self.w = Workspace(self.case)
+        self.key = Ed25519PrivateKey.generate()
+        self.grant = self.root / "token.json"
+        self.authority = self.root / "authority.json"
+        self.authority.write_bytes(
+            encoded(
+                dict(
+                    issuer="test",
+                    grant=str(self.grant),
+                    public_key=b64encode(self.key.public_key().public_bytes_raw()).decode(),
+                )
+            )
+        )
+        self.now = int(time())
+        self.note = dict(
+            scope="research",
+            state="approved",
+            expires=self.now + 1200,
+            ref="guide@2",
+            owner="author",
+            approver="officer",
+            sanitized=True,
+            reidentification_reviewed=True,
+            test="scrubbed",
+            procedure="Check assumptions against the primary source.",
+        )
+        self.issue()
+
+    def issue(self, **overrides):
+        claims = dict(
+            subject="writer",
+            issuer="test",
+            uid=os.getuid(),
+            issued=self.now - 1,
+            expires=self.now + 900,
+            permissions=["read", "edit", "approve", "verify"],
+            groups=["research"],
+            customer_id="client",
+            project_id="alpha",
+            purpose="internal_analysis",
+            revoked=False,
+            knowledge=[self.note],
+        )
+        claims.update(overrides)
+        self.grant.write_bytes(
+            encoded(dict(claims=claims, signature=b64encode(self.key.sign(encoded(claims))).decode()))
+        )
+        return claims
+
+    def create(self, *flags):
+        r = command(
+            "run",
+            ROOT / "examples/bakery.json",
+            "--customer",
+            "client",
+            "--project",
+            "alpha",
+            "--mode",
+            "Auto",
+            "--out",
+            self.case,
+            "--authority",
+            self.authority,
+            *flags,
+        )
+        self.assertEqual(r["status"], "ok", r)
+
+    def test_signature_replay_scope_and_independence(self):
+        self.create()
+        s = self.w.read()
+        self.assertEqual(len(s["actors"]), 3)
+        for permission in ("approve", "verify"):
+            with self.assertRaisesRegex(Problem, "SELF_REVIEW_DENIED"):
+                access(s, permission)
+        self.issue(subject="reviewer", permissions=["read", "verify", "approve"])
+        self.assertEqual(access(self.w.read(), "verify")["subject"], "reviewer")
+        r = command("review", self.case)
+        self.assertEqual(r["status"], "ok", r)
+        self.assertEqual(self.w.read()["actors"][-1]["subject"], "reviewer")
+        self.issue(permissions=["read"])
+        self.assertEqual(command("build", self.case)["status"], "denied")
+        op = request(s, "project.status")
+        for override in (
+            dict(revoked=True),
+            dict(customer_id="other"),
+            dict(project_id="other"),
+            dict(expires=self.now - 1),
+            dict(uid=os.getuid() + 1),
+        ):
+            self.issue(**override)
+            with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
+                self.w.read(1)
+            self.assertEqual(Service(self.w).invoke(op)["status"], "denied")
+        self.issue()
+        token = decode(self.grant.read_bytes())
+        token["claims"]["subject"] = "reviewer"
+        self.grant.write_bytes(encoded(token))
+        with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
+            self.w.read()
+
+    def test_only_approved_procedures_survive_between_projects(self):
+        for override in (
+            dict(state="pending"),
+            dict(sanitized=False),
+            dict(scope="other"),
+            dict(reidentification_reviewed=False),
+            dict(expires=self.now),
+            dict(approver="author"),
+        ):
+            claims = self.issue(knowledge=[{**self.note, **override}])
+            self.assertEqual(approved_knowledge(claims), {})
+        self.issue(
+            knowledge=[
+                self.note,
+                dict(self.note, ref="other@1", scope="other", procedure="Private customer"),
+            ]
+        )
+        self.create("--knowledge", "guide@2")
+        s = self.w.read()
+        self.assertNotIn("Private customer", json.dumps(s))
+        self.assertFalse(source_holds(self.w, s))
+        self.issue(knowledge=[])
+        self.assertEqual(source_holds(self.w, s), ["guide@2"])
+        self.assertIn({"code": "SOURCE_UNVERIFIED"}, verify(self.w, s))
+        self.assertEqual(command("build", self.case)["status"], "needs_input")
+
+    def test_template_priority_and_reproducibility(self):
+        rows = [template("common"), template("retail", industry="retail"), template("private", "client")]
+        self.assertEqual(select_template(rows, "other", "retail", "internal")["reason"], "industry")
+        self.assertEqual(select_template(rows, "other", "bank", "internal")["reason"], "common")
+        for catalog, version in ((rows, "private@2"), (rows + [template("other")], None)):
+            with self.assertRaises(Problem):
+                select_template(catalog, "other", "bank", "internal", version)
+        path = self.root / "templates.json"
+        path.write_bytes(encoded(rows))
+        self.create("--templates", path, "--industry", "retail")
+        path.write_bytes(encoded([]))
+        s = self.w.read()
+        self.assertFalse(verify(self.w, s))
+        ledger = decode(self.w.files(s["bundle"])["ledger.json"])
+        self.assertEqual(ledger["template"]["digest"], digest(rows[-1]))
+        self.assertEqual(s["brief"]["profile"], "technical")
+
+    def test_explorer_captions_and_safe_payload(self):
+        self.create()
+        s = self.w.read()
+        s["brief"]["title"] = "Preview </script><img src=x>"
+        files = explorer(s)
+        self.assertNotIn(b"</script><img", files["index.html"])
+        self.assertIn(b"00:00:06.000", files["comparison.vtt"])
+        self.assertIn(b"21.62 months", files["comparison.vtt"])
+        links = decode(files["links.json"])
+        self.assertEqual(links["shots"][1]["refs"], [links["components"][k] for k in s["brief"]["metrics"]])
+        self.assertIn("AS-003", links["controls"])
+
+    def test_historical_session_coverage_is_not_a_rating(self):
+        reports = sorted((ROOT.parent / "reports").glob("*/results.json"))
+        result = command("scorecard", *reports)
+        self.assertEqual((result["total"], result["sessions"], len(result["untested"])), (83, 236, 68))
+        self.assertEqual(result["passed"], [])
+        self.assertEqual(len(result["unrated"]), 83)
+
+    def test_scores_regression_and_duplicate_report(self):
+        reports = []
+        scores = {}
+        for i in range(2):
+            path = self.root / f"run{i}.json"
+            row = dict(
+                id=str(i),
+                role="A01",
+                host="codex",
+                model="version" + str(i),
+                guide="A01@1",
+                case=digest(CASE),
+                seconds=2,
+                answer=dict(refs=["F-001"]),
+            )
+            path.write_bytes(encoded(dict(trial=row)))
+            reports.append(path)
+            scores[str(i)] = dict(
+                reviewer="human", accuracy=2, evidence=2, challenge=2 - 2 * i, scope=2, critical=False
+            )
+        ratings = self.root / "ratings.json"
+        ratings.write_bytes(encoded(scores))
+        result = command("scorecard", *reports, "--ratings", ratings)
+        self.assertEqual(result["roles"]["A01"]["quality"], "failed")
+        self.assertEqual(result["regressions"][0]["criterion"], "challenge")
+        with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
+            command("scorecard", *reports, *reports)
+
+    def test_fictional_matched_cohort_omits_ids_and_unknowns(self):
+        data = decode((ROOT.parent / "tests/fixtures/outcomes.json").read_bytes())
+        report = summarize(data)
+        self.assertEqual(report["reduction_percent"], 40)
+        self.assertEqual(report["targets"], {"30": True, "50": False})
+        self.assertEqual(report["current"]["deals"], 2)
+        self.assertIsNone(report["measured_yen"])
+        self.assertNotIn("fictional-1", json.dumps(report))
+        data["cases"][0]["comparable"] = False
+        data["as_of"] = "2026-07-05"
+        report = summarize(data)
+        self.assertIsNone(report["reduction_percent"])
+        self.assertIsNone(report["deal_count_change"])
+        self.assertIsNone(report["current"]["rate"])
+
+    def test_real_trial_records_require_human_grading(self):
+        result = command("scorecard", ROOT.parent / "reports/implementation-20261225/trials.json")
+        self.assertEqual(result["sessions"], 8)
+        self.assertEqual(len(result["untested"]), 79)
+        self.assertEqual(result["passed"], [])
+
+    def test_separate_fit_reviews_need_matching_versions(self):
+        source = dict(
+            provider="scalar",
+            ref="EXT-001@1",
+            resource="fictional",
+            version="test",
+            retrieved_at="2026-12-01T02:00:00+00:00",
+            valid_until="2100-01-01T00:00:00+00:00",
+            excerpts={"p2": "Test configuration supports X, excludes Y"},
+            revoked=False,
+        )
+
+        def opinion(status, version="test"):
+            return dict(
+                status=status,
+                version=version,
+                reason="Check the test configuration",
+                ref="EXT-001@1",
+                locator="p2",
+            )
+
+        data = dict(
+            non_scalar="Use the existing database",
+            requirements=[
+                dict(question="X", D05=opinion("met"), D09=opinion("met")),
+                dict(question="Y", D05=opinion("unmet"), D09=opinion("unmet")),
+                dict(question="Guarantee", D05=opinion("unverified"), D09=opinion("met")),
+                dict(question="Later version", D05=opinion("met", "wrong"), D09=opinion("met")),
+            ],
+        )
+        result = requirements(data, [source])
+        self.assertEqual(
+            [r["status"] for r in result["requirements"]], ["met", "unmet", "unverified", "unverified"]
+        )
+        self.assertEqual(requirements(data, [])["requirements"][0]["status"], "unverified")
+
+    def test_team_costs_remain_unknown_and_human_time_is_deduplicated(self):
+        result = command("compare", ROOT.parent / "tests/fixtures/comparison.json")
+        self.assertIsNone(result["selected"])
+        self.assertEqual(result["runs"][0]["human_seconds"], 50)
+        self.assertIn("cost unknown", result["runs"][1]["limitations"])
+
+    def test_table_context_sign_and_missing_values(self):
+        self.create()
+        path = self.w.inbox / "cost.csv"
+        path.write_text("Item,Amount (thousand JPY),Note\nA,-120,credit\nB,,pending\n")
+        rows = command("extract", self.case, path.name)["fragments"]
+        self.assertEqual(rows[1]["cells"][1]["raw"], "-120")
+        self.assertIn("thousand", rows[1]["cells"][1]["heading"])
+        self.assertTrue(rows[2]["missing_cells"])
+        self.assertTrue(rows[2]["requires_confirmation"])
+
+    def test_release_candidate_is_bound_to_sources_and_held(self):
+        out = self.root / "bundle"
+        r = command("candidate", ROOT.parent, "--out", out)
+        self.assertEqual(r["distribution"], "held")
+        self.assertTrue(command("candidate", ROOT.parent, "--check", out)["checked"])
+        self.assertNotIn(b"tests/fixtures", (out / "inventory.json").read_bytes())
+        for name in ("plugin.zip", "sbom.cdx.json", "inventory.json"):
+            path = out / name
+            data = path.read_bytes()
+            path.write_bytes(data + b"changed")
+            with self.assertRaisesRegex(Problem, "CANDIDATE_MISMATCH"):
+                command("candidate", ROOT.parent, "--check", out)
+            path.write_bytes(data)

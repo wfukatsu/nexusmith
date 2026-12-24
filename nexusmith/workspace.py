@@ -35,10 +35,36 @@ def dump(value):
 
 
 class Workspace:
-    def __init__(self, root):
+    def __init__(self, root, sealed=False):
+        self.sealed = sealed
         self.root = Path(root).absolute()
         self.db = self.root / "history.sqlite"
         self.inbox = self.root / "inbox"
+
+    def protect(self, data):
+        if not self.sealed:
+            return data
+        from .protection import cipher
+
+        return cipher().encrypt(data)
+
+    def reveal(self, data):
+        if not self.sealed:
+            return data
+        from .protection import open_bytes
+
+        return open_bytes(data)
+
+    def pack(self, data):
+        return self.protect(dump(data).encode()).decode()
+
+    def unpack(self, data):
+        return json.loads(self.reveal(data.encode()))
+
+    def read_file(self, directory, name, limit=32_000_000):
+        data = self.reveal(read_local(directory, name, 2 * limit + 256 if self.sealed else limit))
+        require(len(data) <= limit, "UNSAFE_FILE")
+        return data
 
     @contextmanager
     def connect(self, create=False):
@@ -77,13 +103,15 @@ class Workspace:
                     "CREATE TABLE IF NOT EXISTS log(seq INTEGER PRIMARY KEY, rev INTEGER, op TEXT UNIQUE,"
                     "intent TEXT, snapshot TEXT, receipt TEXT)"
                 )
-                db.execute("PRAGMA user_version=1")
+                db.execute("PRAGMA user_version=2" if self.sealed else "PRAGMA user_version=1")
                 self.inbox.mkdir(mode=0o700, exist_ok=True)
+            version = db.execute("PRAGMA user_version").fetchone()[0]
             require(
-                db.execute("PRAGMA user_version").fetchone()[0] == 1,
+                version in (1, 2),
                 "UNSUPPORTED_VERSION",
                 status="unsupported",
             )
+            self.sealed = version == 2
             try:
                 yield db
                 db.commit()
@@ -92,15 +120,20 @@ class Workspace:
                 raise
 
     def read(self, rev=None):
+        from .organization import access
+
         with self.connect() as db:
+            latest = db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()
+            require(latest, "INVALID_REFERENCE")
+            current = self.unpack(latest[0])
+            access(current)
             if rev is None:
-                row = db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()
-            else:
-                row = db.execute(
-                    "SELECT snapshot FROM log WHERE rev=? ORDER BY seq DESC LIMIT 1", (rev,)
-                ).fetchone()
+                return current
+            row = db.execute(
+                "SELECT snapshot FROM log WHERE rev=? ORDER BY seq DESC LIMIT 1", (rev,)
+            ).fetchone()
             require(row, "INVALID_REFERENCE")
-            return json.loads(row[0])
+            return self.unpack(row[0])
 
     def write_files(self, files, version):
         # New directories only. Interruption can leave an unreferenced draft but
@@ -111,7 +144,7 @@ class Workspace:
         for filename, data in files.items():
             require(Path(filename).name == filename and filename not in ("", ".", ".."))
             with (path / filename).open("xb") as file:
-                file.write(data)
+                file.write(self.protect(data))
                 file.flush()
                 os.fsync(file.fileno())
         for directory in (path, self.root):
@@ -126,41 +159,51 @@ class Workspace:
         result = {}
         for name in bundle["hashes"]:
             try:
-                result[name] = read_local(self.root / bundle["directory"], name)
+                result[name] = self.read_file(self.root / bundle["directory"], name)
             except (OSError, Problem):
                 continue
         return result
 
     def transact(self, req, operation):
+        from .organization import access, enroll, operation_permission
+
         create = req["action"] == "project.create"
         intent = digest(req)
         with self.connect(create) as db:
             identity = db.execute("SELECT * FROM identity").fetchone()
+            identify = digest if self.sealed else lambda value: value
             if identity:
                 require(
-                    req["customer_id"] == identity["customer"]
-                    and req["project_id"] == identity["project"]
+                    identify(req["customer_id"]) == identity["customer"]
+                    and identify(req["project_id"]) == identity["project"]
                     and req.get("project_uid", identity["uid"]) == identity["uid"]
-                    and req["purpose"] == identity["purpose"],
+                    and identify(req["purpose"]) == identity["purpose"],
                     "SCOPE_DENIED",
                     status="denied",
                 )
+                state = self.unpack(
+                    db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()[0]
+                )
+                permission = operation_permission(state, req)
+                actor = access(state, permission)
                 previous = db.execute(
                     "SELECT intent,receipt FROM log WHERE op=?", (req["operation_id"],)
                 ).fetchone()
                 if previous:
                     require(previous["intent"] == intent, "OPERATION_CONFLICT", status="conflict")
-                    return json.loads(previous["receipt"])
+                    return self.unpack(previous["receipt"])
                 require(not create, "PROJECT_EXISTS", status="conflict")
-                state = json.loads(
-                    db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()[0]
-                )
             else:
                 require(create, "STORE_UNAVAILABLE", status="failed")
                 uid = str(uuid4())
                 db.execute(
                     "INSERT INTO identity VALUES(?,?,?,?)",
-                    (uid, req["customer_id"], req["project_id"], req["purpose"]),
+                    (
+                        uid,
+                        identify(req["customer_id"]),
+                        identify(req["project_id"]),
+                        identify(req["purpose"]),
+                    ),
                 )
                 state = {
                     "project_uid": uid,
@@ -171,6 +214,8 @@ class Workspace:
                     "workflow_rev": 0,
                     "policy_ref": "POL-001@1",
                 }
+                permission = "edit"
+                actor = enroll(state, req["initial_policy"])
             require(
                 req.get("policy_ref", state["policy_ref"]) == state["policy_ref"],
                 "SCOPE_DENIED",
@@ -187,6 +232,20 @@ class Workspace:
             readonly = req["action"] in ("project.status", "project.open", "project.resume")
             if not readonly:
                 state["workflow_rev"] += 1
+                if actor:
+                    require(actor == access(state, permission), "GRANT_CHANGED", status="denied")
+                    subject = actor["subject"]
+                    if permission == "edit" and subject not in state["authors"]:
+                        state["authors"].append(subject)
+                    state["actors"].append(
+                        dict(
+                            subject=subject,
+                            action=req["action"],
+                            permission=permission,
+                            operation=req["operation_id"],
+                            decision="allowed",
+                        )
+                    )
             response = dict(
                 operation_id=req["operation_id"],
                 status="ok",
@@ -199,6 +258,12 @@ class Workspace:
             if not readonly:
                 db.execute(
                     "INSERT INTO log(rev,op,intent,snapshot,receipt) VALUES(?,?,?,?,?)",
-                    (state["content_rev"], req["operation_id"], intent, dump(state), dump(response)),
+                    (
+                        state["content_rev"],
+                        req["operation_id"],
+                        intent,
+                        self.pack(state),
+                        self.pack(response),
+                    ),
                 )
             return response

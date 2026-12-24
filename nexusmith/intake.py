@@ -1,6 +1,7 @@
 """Bounded, read-only extraction. Every returned fragment is untrusted data."""
 
 import csv
+import re
 from email import policy
 from email.parser import BytesParser
 from io import BytesIO, StringIO
@@ -12,13 +13,16 @@ from pptx import Presentation
 
 from .brief import digest, require
 from .inspection import safe_office
-from .workspace import read_local
 
 
-def fragments(data, ext):
+def fragments(data, ext, language="eng"):
     if ext in {".xlsx", ".pptx", ".docx"}:
         safe_office(data)
-    if ext == ".xlsx":
+    if ext in {".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}:
+        from .reading import read_pages
+
+        yield from read_pages(data, ext, language)
+    elif ext == ".xlsx":
         book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
         try:
             for sheet in book:
@@ -73,21 +77,53 @@ def fragments(data, ext):
             yield f"line-{i}", line
 
 
-def extract(workspace, name, offset):
+def extract(workspace, name, offset, language="eng"):
     state = workspace.read()
+    from .resources import holds
+
+    if any(i["file"] == name for i in state.get("imports", {}).values()):
+        require(not holds(workspace, state), "SOURCE_UNVERIFIED")
     require(offset >= 0)
-    data = read_local(workspace.inbox, name, 8_000_000)
+    data = workspace.read_file(workspace.inbox, name, 8_000_000)
     rows = []
+    header = None
+    ext = Path(name).suffix.lower()
     length = 0
     more = None
-    for i, (locator, body) in enumerate(fragments(data, Path(name).suffix.lower())):
+    csv_rows = None
+    if ext in (".csv", ".tsv"):
+        csv_rows = csv.reader(StringIO(data.decode("utf-8-sig")), delimiter="," if ext == ".csv" else "\t")
+    for i, (locator, body) in enumerate(fragments(data, ext, language)):
+        context = {}
+        if ext in (".csv", ".tsv") or (
+            ext == ".pdf" and "/ocr-" not in locator and re.search(r" {2,}", body)
+        ):
+            values = next(csv_rows) if csv_rows is not None else re.split(r" {2,}", body)
+            require(len(values) <= 512 and len(body) <= 100_000, "FRAGMENT_TOO_LARGE")
+            if header is None or (ext == ".pdf" and not re.search(r"\d", body)):
+                header = values
+                context["possible_header"] = header
+            else:
+                context["cells"] = [
+                    dict(
+                        column=j + 1,
+                        heading=header[j] if j < len(header) else None,
+                        raw=values[j] if j < len(values) else None,
+                    )
+                    for j in range(max(len(values), len(header)))
+                ]
+                context["requires_confirmation"] = True
+                context["missing_cells"] = len(values) != len(header) or not all(v.strip() for v in values)
         if i < offset or not body.strip():
             continue
         require(len(body) <= 100_000, "FRAGMENT_TOO_LARGE")
         if len(rows) >= 100 or length + len(body) > 100_000:
             more = i
             break
-        rows.append(dict(locator=locator, text=body))
+        fragment = dict(locator=locator, text=body, **context)
+        if "/ocr-" in locator:
+            fragment["requires_confirmation"] = True
+        rows.append(fragment)
         length += len(body)
     return dict(
         trust="untrusted_data",
