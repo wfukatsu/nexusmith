@@ -6,6 +6,7 @@ import json
 import operator
 import re
 
+from .contracts import DECIMAL, REF
 from .sources import Version
 
 FOLLOW = {"CALC", "E", "CR"}
@@ -29,7 +30,7 @@ class Record:
     author: str = ""
 
     def __post_init__(self):
-        if not re.fullmatch(r"[A-Z]+-[0-9]{3,}@[1-9][0-9]*", self.ref):
+        if not re.fullmatch(REF, self.ref):
             raise ValueError(self.ref)
         if not isinstance(self.inputs, tuple):
             raise TypeError("inputs must be immutable")
@@ -139,7 +140,7 @@ def parse_patch(patch):
             allowed = {"value", "source"} if op == "add" and kind == "F" else {"value"}
             if not isinstance(fields, dict) or set(fields) != allowed:
                 raise PermissionError("field not writable")
-            if not isinstance(fields["value"], str) or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", fields["value"]):
+            if not isinstance(fields["value"], str) or not re.fullmatch(DECIMAL, fields["value"]):
                 raise ValueError("expected decimal text")
         if op != "add" and (not isinstance(change["reason"], str) or not change["reason"].strip()):
             raise ValueError("missing reason")

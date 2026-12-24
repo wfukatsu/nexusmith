@@ -5,7 +5,7 @@
 
 nexusmith は、顧客の課題分析から提案資料の制作・検証までを支援する、Claude Code・Codex 向けの AI エージェントプラグインです。提言の理由、試算表の数値、スライドの説明を共通の「根拠台帳」に結び付け、前提が変わったときに何を直し、どの判断を見直すべきかを追跡します。
 
-**開発状況**　設計文書と調査資料に加え、[P0 の訂正・保留・送信制御](#p0)と[P1 の専門家編成・資料制作・承認・復旧](#p1)を試せる Python 参照実装を公開しています。インストール可能なプラグインはまだ提供していません。
+**開発状況**　設計文書と調査資料に加え、[P0 の訂正・保留・送信制御](#p0)、[P1 の専門家編成・資料制作・承認・復旧](#p1)、[P2 の評価・共有・配布検査](#p2)を試せる Python 参照実装を公開しています。インストール可能なプラグインはまだ提供していません。
 
 ## 文書ガイド
 
@@ -41,7 +41,7 @@ nexusmith は、顧客の課題分析から提案資料の制作・検証まで�
 
 ## 参照実装を試す
 
-リポジトリのルートで次のコマンドを実行します。Python 3.11 以降の標準ライブラリと `flock` が使える macOS または Linux を想定しています。外部サービスへの送信や認証情報の設定はありません。
+リポジトリのルートで次のコマンドを実行すると、P0〜P2 の中核処理を試験できます。文書と交換仕様の検査は[別途実行](#verify)します。Python 3.11 以降の標準ライブラリと `flock` が使える macOS または Linux を想定しています。外部サービスへの送信や認証情報の設定はありません。
 
 ```sh
 python3 -m unittest discover -s tests -v
@@ -77,6 +77,35 @@ python3 -m unittest discover -s tests -v
 | [#15](https://github.com/wfukatsu/nexusmith/issues/15) | [権限取消・訂正・手編集・中断・移行を組み合わせた復旧](./DETAILED_DESIGN.md#combined) | [AT50](./tests/test_runtime.py) |
 
 [専門家と提言](./nexusmith/advisory.py)は構造化した入力、[原本と法務](./nexusmith/sources.py)は架空の契約と回答、[制作と承認](./nexusmith/artifacts.py)は編集可能な JSON と共通テキスト表示を使います。[予算と復旧](./nexusmith/runtime.py)は SQLite の独立した接続で競合を再現します。AT50 は[手編集と承認待ち](./tests/test_artifacts.py)および[同額の訂正](./tests/test_sources.py)も含みます。実際のホスト画面と Office 形式の検証は今後行います。
+
+<a id="p2"></a>
+
+### P2 の確認項目
+
+| 課題 | 設計と確認内容 | 試験 |
+|---|---|---|
+| [#16](https://github.com/wfukatsu/nexusmith/issues/16) | [処理別のモデル比較](./DETAILED_DESIGN.md#model-evaluation) | [AT54](./tests/test_comparison.py) |
+| [#17](https://github.com/wfukatsu/nexusmith/issues/17) | [配布前検査](./DETAILED_DESIGN.md#release-check) | [AT55](./tests/test_release.py) |
+| [#18](https://github.com/wfukatsu/nexusmith/issues/18) | [共通知識の発行](./DETAILED_DESIGN.md#reuse) | [AT56](./tests/test_knowledge.py) |
+| [#19](https://github.com/wfukatsu/nexusmith/issues/19) | [編成と導入効果](./DETAILED_DESIGN.md#outcomes) | [AT57](./tests/test_comparison.py) |
+| [#20](https://github.com/wfukatsu/nexusmith/issues/20) | [交換仕様の整合性](./DETAILED_DESIGN.md#contract-check) | [AT58](./checks/test_contracts.py) |
+
+[比較と集計](./nexusmith/comparison.py)では、架空の計測値で手法の選定と商談化率を検算します。[知識共有](./nexusmith/knowledge.py)では、審査と承認を終えた手順だけを許可範囲で公開します。[配布検査](./nexusmith/release.py)は模擬 ZIP と検査記録から SBOM と判定結果を一時保存します。実サービスの測定や配布は行いません。
+
+<a id="verify"></a>
+
+### 文書と交換仕様を検査する
+
+隔離した環境に検査用の依存物を導入し、共通操作20件とコンセプト・両設計書の JSON / YAML 例を検査します。依存物の導入時はパッケージの取得が必要です。
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: -r checks/requirements.txt
+.venv/bin/python -m checks
+.venv/bin/python -m unittest discover -s checks -v
+```
+
+[操作の型](./nexusmith/contracts.py)や[生成規則](./checks/schema.py)を変更した場合は、`.venv/bin/python -m checks --write-schema` で [JSON Schema](./schemas/exchange-1.0.schema.json) を再生成し、差分を確認します。[GitHub Actions](./.github/workflows/verify.yml) でも Python 3.11 と 3.14 で中核処理と交換仕様の両方を検査します。
 
 ## 開発計画と課題
 

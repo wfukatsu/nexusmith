@@ -1,0 +1,116 @@
+from dataclasses import replace
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+from nexusmith.release import Component, ExceptionReview, Finding, Release, Scan, Run, assess, evidence
+from nexusmith.artifacts import Artifact, Confirmation
+from nexusmith.project import Project
+from tests.test_project import example, SESSIONS, CHANGE, HUMAN, EDITOR, SOURCE
+
+
+def archive(name="nexusmith/example.py", data=b"ok"):
+    out = BytesIO()
+    with ZipFile(out, "w") as z:
+        z.writestr(name, data)
+    return out.getvalue()
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.bundle = archive()
+        digest = sha256(self.bundle).hexdigest()
+        hosts = ("claude-code@fixture-1", "codex@fixture-1")
+        self.release = Release("fixture-1", "commit-1", digest, ("nexusmith/example.py",),
+                               (Component("test-lib", "1.2", "MIT"),), hosts, ("case-v1",))
+        self.scan = Scan(digest, "db@1", "scan@1", True, True, True, True)
+        self.runs = tuple(Run(digest, host, "case-v1", action, True, "proof-" + action)
+                          for host in hosts for action in ("install", "upgrade", "recover", "rollback"))
+
+    def gate(self, **changes):
+        args = dict(release=self.release, bundle=self.bundle, scan=self.scan,
+                    runs=self.runs, today="2026-12-24")
+        return assess(**dict(args, **changes))
+
+    def test_at55_sbom_and_evidence_are_bound_to_the_artifact(self):
+        self.assertFalse(self.gate())
+        with tempfile.TemporaryDirectory() as tmp:
+            evidence(Path(tmp), self.release, self.bundle, self.scan, self.runs, "2026-12-24")
+            bom = json.loads((Path(tmp) / "sbom.cdx.json").read_text())
+            record = json.loads((Path(tmp) / "verification.json").read_text())
+            self.assertEqual(bom["components"][0]["licenses"][0]["license"]["name"], "MIT")
+            self.assertEqual(bom["components"][0]["version"], "1.2")
+            self.assertEqual(bom["metadata"]["component"]["hashes"][0]["content"], self.release.sha256)
+            self.assertEqual(record["release"]["revision"], "commit-1")
+            self.assertEqual(len(record["runs"]), 8)
+            self.assertFalse(record["blockers"])
+            with self.assertRaises(FileExistsError):
+                evidence(Path(tmp), self.release, self.bundle, self.scan, self.runs, "2026-12-24")
+
+    def test_at55_tampering_mixing_and_missing_inspection(self):
+        self.assertTrue(self.gate(bundle=archive(data=b"changed")))
+        for name in (".env", "cases/customer.json", "internal/lessons.json", "../unsafe"):
+            data = archive(name)
+            h = sha256(data).hexdigest()
+            errors = self.gate(bundle=data, release=replace(self.release, sha256=h, files=(name,)),
+                               scan=replace(self.scan, sha256=h))
+            self.assertIn("unexpected files", errors)
+        for key in ("licenses_ok", "scan_complete", "origin_verified", "content_clean"):
+            self.assertTrue(self.gate(scan=replace(self.scan, **{key: False})))
+        self.assertTrue(self.gate(scan=replace(self.scan, sha256="other")))
+        self.assertTrue(self.gate(release=replace(self.release, components=(Component("x","1",""),))))
+
+    def test_at55_vulnerability_exception_has_a_deadline(self):
+        defect = Finding("example-id", "no fix", None)
+        scan = replace(self.scan, findings=(defect,))
+        self.assertTrue(self.gate(scan=scan))
+        approval = ExceptionReview("reviewer", "2026-12-25", "isolated test build")
+        approved = replace(scan, findings=(replace(defect, exception=approval),))
+        self.assertFalse(self.gate(scan=approved))
+        self.assertTrue(self.gate(scan=approved, today="2026-12-25"))
+        self.assertTrue(self.gate(scan=replace(scan, findings=(
+            replace(defect, exception=replace(approval, approver="")),))))
+
+    def test_at55_every_host_and_old_case_requires_all_four_checks(self):
+        for i, run in enumerate(self.runs):
+            for bad in (replace(run, passed=False), replace(run, sha256="other"), replace(run, proof="")):
+                self.assertTrue(self.gate(runs=(*self.runs[:i], bad, *self.runs[i+1:])))
+        self.assertTrue(self.gate(release=replace(self.release, old_cases=("case-v1", "case-v2"))))
+        self.assertTrue(self.gate(runs=self.runs[:-1]))
+
+    def test_at55_host_adapter_fixture_upgrade_resume_and_rollback(self):
+        # Exercise the shared adapter and old case on disk, without launching either host.
+        for target in self.release.hosts:
+            host = target.split("@")[0]
+            with self.subTest(host=host), tempfile.TemporaryDirectory() as root:
+                old = Path(root) / "old.json"
+                candidate = Path(root) / "new.json"
+                original = {"amount": "600000000", "notes": "human"}
+                Artifact.create(old, original, {"amount": "E-003@1"})
+                saved = old.read_bytes()
+                candidate.write_bytes(saved)
+                doc = Artifact.attach(candidate, {"amount": "E-003@1"})
+                project = Project(example(), actors=SESSIONS)
+                project.detect(SOURCE, "F-012@1", "SRC-0042@2", "change_detected", value=100000000)
+                plan = project.preview(EDITOR, [CHANGE])
+                edits = {"amount": ("500000000", "E-003@2")}
+                panel = Confirmation(project, plan, doc, edits)
+                panel.respond(HUMAN, panel.show(host), "hold")
+                # Re-open the staged copy and review again after the interruption.
+                resumed = Artifact.attach(candidate, {"amount": "E-003@1"})
+                panel = Confirmation(project, plan, resumed, edits)
+                panel.respond(HUMAN, panel.show(host), "approve")
+                project.apply(EDITOR, plan)
+                merge = resumed.preview(edits)
+                candidate.write_text(json.dumps(dict(original, amount="500000000")))
+                resumed.confirm_merge(merge, keep=())
+                self.assertEqual(dict(resumed.base.elements)["notes"], "human")
+                self.assertEqual(dict(resumed.base.bindings)["amount"], "E-003@2")
+                self.assertEqual(sum(e.action == "applied" for e in project.events), 1)
+                restored = Artifact.attach(old, {"amount": "E-003@1"})
+                self.assertEqual(old.read_bytes(), saved)
+                self.assertEqual(dict(restored.base.elements), original)
