@@ -2,12 +2,12 @@
 
 | 項目 | 内容 |
 |---|---|
-| 文書 ID・版 | DD-001 / 0.1（初版案） |
+| 文書 ID・版 | DD-001 / 0.2（P0 レビュー反映版） |
 | 作成日 | 2026-12-24 |
-| 設計の根拠 | [基本設計書 BD-001 第0.2版](./BASIC_DESIGN.md) ・ [コンセプト文書](./CONCEPT.md) |
+| 設計の根拠 | [基本設計書 BD-001 第0.3版](./BASIC_DESIGN.md) ・ [コンセプト文書](./CONCEPT.md) |
 | 対象 | Phase 0a〜0d の中核処理、1a〜1c の顧客提案、2 の外部連携。Phase 3・4 は拡張時の契約まで |
 | 利用者 | 共通処理・ホスト連携・スキル・媒体別処理の実装担当、試験担当、案件管理者 |
-| 状態 | 実装前。操作名・データ例は設計仕様。保存方式と実行技術は Phase 0a、各ホストの能力は Phase 1a で検証する |
+| 状態 | 設計と P0 の参照実装。保存方式・実行技術は Phase 0a、ホストの能力は Phase 1a で検証する |
 
 **最初に通す処理**は、年間保守費の訂正を受け、変更案を人が承認し、必要な箇所だけを更新候補にするところまでです。1.2億円を1億円に訂正すると、5年間の総額は6億円から5億円になり、上限5.5億円の判定が変わります。予算上限の出典は再確認し、予算超過を前提とした提言を反証工程に戻します。人が編集した想定問答は上書きしません。
 
@@ -102,7 +102,7 @@ flowchart LR
 | `project.open` | `requested_mode?` | 対応版、権限、未照合操作の有無。指定モードで権限を拡大しない |
 | `workflow.start` | `audience, required_outputs, deadline, budget` | 新しい `WFL` と開始条件。前回の成果は参照だけを引き継ぐ |
 | `source.register` | `provider, account_ref, resource_id, source_policy_ref` | 原本版、引用可能範囲、取得漏れ、候補 ID |
-| `source.refresh` | `source_ref, locators?` | 現行版との差分、照合候補、確認できなかった範囲 |
+| `source.refresh` | `source_ref, locators?` | 位置ごとの照合結果、利用状態、即時保留した対象と理由、確認できなかった範囲 |
 | `plan.build` | `goal, stage_names, capability_requirements` | 工程、タスク、依存順、必要な人の確認 |
 | `task.run` | `task_ref, input_refs, budget_request` | 実行 ID、結果候補、使用量、次の状態 |
 | `change.preview` | `target_ref, candidate` または `changes[]` | `CHG`、適用用の操作 ID、識別値、判定差分、更新先、競合 |
@@ -113,7 +113,7 @@ flowchart LR
 | `artifact.apply` | `edit_plan_ref, expected_version, intent_digest, approval_refs[]` | 読み戻した版、更新した要素、保留箇所、比較基準 |
 | `review.run` | `target_refs, checks, min_independence` | `REV`、`FND`、検査不能箇所、差し戻し先 |
 | `package.prepare` | `audience, required_files, artifact_refs, review_refs, approval_refs[]` | 読者別の `PKG`、`ready` または `held`、未充足理由 |
-| `project.status` | `workflow_id?` | 現行版、待機理由、残予算、未照合操作。許可された範囲に限定 |
+| `project.status` | `workflow_id?` | 現行版、待機理由、再確認対象と失効理由、残予算、未照合操作。許可範囲に限定 |
 | `project.resume` | `workflow_id, task_ref?` | 復旧結果、再利用できる結果、再実行対象、待機条件 |
 
 新規登録は `changes[]` 内の `add` と作業内の一時 ID で表します。既存の訂正は `replace` と版付き参照、廃止は `retire` と理由を指定します。一時 ID は同じ変更案の中だけで解決し、確定前に正式 ID との対応を固定します。既存の ID と過去の版は再利用しません。
@@ -124,7 +124,7 @@ flowchart LR
 | `replace` | `target_ref, fields, reason` | 許可された業務項目だけを置換。ID、版、案件 UID、作成者は指定不可 |
 | `retire` | `target_ref, reason` | 現行参照からの除外。過去の参照は保持し、依存先が残れば同じ案で差替えまたは保留を指定 |
 
-単一項目の `target_ref, candidate` は原本照合後に同じ変更形式へ展開します。一つの変更案に同一レコードへの複数の更新が含まれる場合は、順序に依存しない一つの差分にまとめられなければ拒否します。
+単一項目の `target_ref, candidate` は原本照合後に同じ変更形式へ展開します。一つの変更案に同一レコードへの複数の更新が含まれる場合は、順序に依存しない一つの差分にまとめられなければ拒否します。 [書き込み経路の検査](#write-rules)は展開後の全項目に適用します。
 
 ### 2.3 応答とエラー
 
@@ -204,6 +204,26 @@ flowchart LR
 
 厳しい案件条件を追加できます。例示する保守費案件では訂正の採用にも個別承認を設定します。進捗の保存や承認応答の記録は開始時に許可した管理領域内で行い、承認を保存するための再帰的な承認要求を作りません。
 
+<a id="write-rules"></a>
+
+### 3.4 型別の書き込み経路（DD-R03）
+
+共通処理が本人と役割を解決します。`add` は登録する型、`replace / retire` は案件内の現行版から取得した型を用います。以下は最初の保守費案件で許可する経路です。
+
+| 対象 | 経路・主体 | 許可する内容・必要な検査 |
+|---|---|---|
+| `F, AS` | `change.preview → change.apply`、案件の編集者 | `add` は基本設計第5章の業務項目だけ。事実は原本と位置、仮定は責任者と根拠を確認。`replace` は数値の `value`、出典版は照合結果から確定。`retire` は理由と依存先の解消が必須 |
+| `SCN, CALC, E, CR` | 検証済み定義の登録処理と第7章の評価処理 | 定義版・単位・入力・循環を検査。結果や判定の直接指定を禁止 |
+| `HYP, OPN, CLM, ALT, CST, RSK, OQ, REC` | 担当者が提出し統括が審査する工程処理 | 根拠・反証・担当範囲を照合。提案から決定や承認を作らない |
+| `APR, DEC` | `approval.record`、`decision.record` | 資格のある本人の応答、対象版と証跡。承認は期限・一回限りの確認 ID、決定は選択と理由が必須 |
+| `POL, KNW` | 案件管理者・知識管理者の専用登録 | 管理権限、取得元の上限、承認済みの適用範囲と有効期間。権限の自己付与を禁止 |
+| `SRC, VER, CHG` | 原本取得・照合・変更案生成処理 | 許可された取得結果、照合対象、基準版から生成。採否は元の照合を参照して追記 |
+| `REV, FND` | `review.run`、検証担当 | 対象版、作成者との独立性、必須検査と結果を照合。依頼の最低水準で案件規則を緩めない |
+| `WFL, STG, TASK, RUN, OP` | 工程管理・実行管理・外部接続処理 | 親、状態遷移、予算、実行権、承認と実行結果を検査 |
+| `ART, BASE, PKG` | 制作処理、`artifact.apply`、`package.prepare` | 現物の版・読戻し・検証証跡を照合。`ready` は第11章で導出 |
+
+汎用変更で許可するのは先頭行だけです。`preview` と `apply` で同じ検査を行い、操作・型・主体・項目の組が未定義なら拒否します。拡張項目や入れ子経由でも管理項目を指定できません。適用直前は保存済み変更案から再構成し、検査と確定の間に版が変われば中止します。禁止された1件があれば全件を拒否し、対象版・権限・承認・納品可否を保持します。拒否の監査記録は業務更新から分離します。
+
 <a id="records"></a>
 
 ## 4. データ構造と参照制約
@@ -239,7 +259,16 @@ flowchart LR
 | 媒体管理 | `ART, BASE` | `(artifact_id, rev, element_id)` は一意。比較基準は検証済みの現物版と管理対象の内容に結び付ける |
 | 検査・納品 | `REV, FND, PKG` | 検査対象版、作成者・検証者、指摘位置、読者別の構成を記録。承認履歴は構成内容と分けて保持 |
 
-版付き参照を3種類に区別します。`depends_on` は計算・判断の有向非巡回グラフの辺、`uses` は作業・成果物・承認が参照した版の履歴、`verified_against` は照合原本の履歴です。履歴の逆引きは計算グラフの辺に含めません。`DEC` は変更の影響を受けても当時の版を固定し、再確認タスクを発行します。
+各参照に実際に用いた版と、訂正時の扱いを記録します。型と項目から共通処理が方針を決めます。依頼側は指定できません。
+
+| 方針 | 主な参照 | 新版を採用したとき |
+|---|---|---|
+| `follow` 追従 | `depends_on` の計算入力、推定の式、判断規則の指標・閾値 | 新版に結び直し、依存順に再計算。採用済みの版は不変 |
+| `review` 再評価 | 提言・主張の根拠、現行の作業・成果物要素・承認が使う版 | 当時の参照を残して見直し先を列挙。反証・制作・検証・再承認の必要性を判定 |
+| `pinned` 固定 | 人の決定、過去の検証・承認・納品の `uses` | 当時の版を参照し続ける。決定の再確認事項は別途発行 |
+| `verify` 再照合 | 根拠と原本の `verified_against` | 同じ位置・文脈・条件か再確認し `VER` を追加。原本の改版だけで根拠を改版しない |
+
+過去の判定を再現するときは常に固定版を使います。現行の影響検索には案件内の論理 ID とシナリオも使い、再評価待ちの間に2回目の訂正が来ても対象を取りこぼしません。履歴・照合・有効性の逆引きは数式の評価順に含めません。
 
 ### 4.3 具体例
 
@@ -324,12 +353,14 @@ projects/<customer-id>/<project-id>/
 | `sequence` | `prefix` | `last_issued`。発行済み値を減らさない |
 | `record_history` | `(id, rev)` | `type, payload, actor_ref, created_at, workflow_rev`。内容を上書きしない |
 | `record_head` | `id` | `rev` が履歴の同じ ID に存在。比較対象の版を条件に更新 |
-| `operation` | `operation_id` | `action, intent_digest, principal, status, expected_version?, receipt_ref?`。同じ ID に異なる意図は不可 |
+| `operation` | `operation_id`。外部操作は案件内の `purpose_key` も一意 | `action, intent_digest, principal, status, expected_version?, receipt_ref?, run_id?, generation?, attempt?, lease_until?, idempotency_key?, lookup_method?`。同じ ID に異なる意図は不可 |
 | `approval_use` | `approval_ref`、操作承認の `operation_id` も一意 | `status, commit_id?, used_at?`。予約解除、使用、取消を履歴に残す |
 | `recovery` | `commit_id`、同時に未処理の確定は案件ごとに最大1件 | `operation_id, old_head, new_head, delta_ref, approval_ref?, phase` |
 | `run_attempt` | `run_id`、`(task_id, attempt)` も一意 | `role_id, input_digest, state, lease_until, generation, result_ref?` |
 | `budget_reservation` | `(run_id, dimension)` | `scope_id, reserved, actual?, unit, status`。負数と単位混在は拒否 |
 | `verification_index` | `(evidence_ref, checked_source_ref, locator_key, verification_ref)` | `result, checked_at`。検索用。照合結果の正本は `VER` |
+| `evidence_use` | `(evidence_ref, locator_key)` | `observation_ref, checked_source_ref, state, reason, resolution_ref?`。第6章の現行利用状態。採否と照合の履歴を保持 |
+| `validity_check` | `(check_id, condition_ref, target_ref)` | `kind, checked_at, result, reason, required_action`。失効の根拠と再評価先を追記 |
 | `reverse_edge` | `(snapshot_key, edge_type, from_ref, to_ref, element_key)` | 入力から依存先を検索。要素なしは空のキー。再生成可能 |
 
 履歴のペイロードと同じ項目を検索用に持つ場合は、履歴から作った索引として扱います。外部操作記録、承認の使用、復旧記録は再生成可能な索引から推測しません。進捗の更新は一つのトランザクション、または進捗目録の一回の切替で確定します。
@@ -393,7 +424,7 @@ sequenceDiagram
 
 1. 対象の `resource_id` から現在使用している根拠を逆引きします。過去に一致確認を行った根拠も、採用時の `source_ref` の版をまたいで取得します。
 2. 原本の最新版と実権限を確認します。新しい原本版は候補として登録し、引用位置、原文、値、単位、期間、税区分、意味、確信度、許可条件を比較します。
-3. 下表に従って根拠ごとの照合結果と再計算の起点を作ります。位置が移動しただけなら、業務キーと文脈の一致を確認して新しい位置を `VER` に記録します。
+3. 下表に従って根拠ごとの照合結果と再計算の起点を作ります。位置が移動しただけなら、業務キーと文脈の一致を確認して新しい位置を `VER` に記録します。 判断に影響する変更または影響不明の箇所は、照合結果と同時に利用を止めます。
 4. 新版採用時に `SRC` と必要な根拠の新版を一括確定し、対応する `VER` を進捗へ反映します。権限取消や未確認の検出は、訂正の採用待ちでも利用制限に即時反映します。
 
 | 比較結果 | `VER.result` | 根拠と下流の扱い |
@@ -404,11 +435,29 @@ sequenceDiagram
 | 位置不明、取得不能、文脈が不足 | `unverified` | 元の履歴を保持。現在の判定は `unknown` とし、確認先を提示 |
 | 利用条件が変化 | `restricted` | 許可を再計算し、禁止された目的・媒体の利用を止める。数値の一致で解除しない |
 
-複数の差分がある場合は `checks` にすべて記録します。使用の可否を先に判定し、禁止された内容は追加取得しません。照合の有効性は根拠版、現行原本版、位置、許可範囲の組で確認します。確認日時だけで別版に流用しません。 原本の読取権限を失った場合、利用判定は `restricted` となり、原本を読めなかった引用箇所の照合状態は `checks.evidence = unverified` となります。
+複数の差分がある場合は `checks` にすべて記録します。使用の可否を先に判定し、禁止された内容は追加取得しません。照合の有効性は根拠版、現行原本版、位置、許可範囲の組で確認します。確認日時だけで別版に流用しません。原本の読取権限を失った場合、利用判定は `restricted` となり、原本を読めなかった引用箇所の照合状態は `checks.evidence = unverified` となります。
+
+<a id="source-hold"></a>
+
+#### 訂正の採用を待つ間の保留（DD-R02）
+
+`VER.result` は観測した事実です。現在の利用可否は、根拠版と引用箇所ごとに次の状態から判定します。
+
+| `evidence_use.state` | 遷移条件と処理 |
+|---|---|
+| `current` 現行 | 一致確認済みで未解消の差分なし。未使用セルだけの変更なら必要な `VER` を追記して終了 |
+| `change_detected` 変更検知 | 判断に関わる差分を発見。直ちに依存先を保留し、変更案を作成 |
+| `pending_confirmation` 確認待ち | 差分の影響が不明、または人の回答待ち。保留を継続 |
+| `disputed` 矛盾 | 相反する根拠を両方保持。解消するまで自動採用を禁止 |
+| `unavailable` 確認不能 | 位置・原文・実権限を確認できない。再取得または代替根拠の検証まで利用不可 |
+
+`current` 以外に移るときは、変更箇所から現行の判断・提言・要素・納品候補を逆引きし、関連する `PKG` の `held`、保留理由、再検証対象を一括で進捗に確定します。採用済み金額と業務版を維持したまま、旧検証と納品承認の再利用を止めます。変更範囲を特定できなければ当該原本の全使用箇所を対象とします。索引や保存の整合を確認できない間は引き渡しを止めます。
+
+採用は第8章の確定処理、差し戻し・旧版維持は権限のある人の回答と根拠の再照合で処理します。対象の観測 ID、原本版、根拠版、判断者、理由、時刻、再照合結果を残します。差し戻しても回答待ちなら保留を続けます。古い回答や別の位置の一致では解除しません。根拠が `current` に戻っても、該当版の再検証と再承認がそろうまで `PKG` は `held` です。
 
 ### 6.3 知識の更新
 
-`KNW` は公開・社内・案件限定の配布範囲に分け、`source_ref, version, product?, edition?, valid_from, expires_at, checked_at, owner, permitted_use, status, successor_ref?` を保持します。新規採用前に出典、利用条件、適用対象、回帰試験を確認します。期限切れ、廃止、対象版の不一致は新規選定から除外します。既存案件の影響は案件内で `RUN.knowledge_refs` から逆引きします。後継版があっても提言に自動で差し替えません。
+`KNW` は公開・社内・案件限定の配布範囲に分け、`source_ref, version, product?, edition?, valid_from, expires_at, checked_at, owner, permitted_use, status, successor_ref?` を保持します。新規採用前に出典、利用条件、適用対象、回帰試験を確認します。期限切れ、廃止、対象版の不一致は新規選定から除外します。既存案件の影響は案件内で `RUN.knowledge_refs` と判断に採用した知識版から逆引きします。後継版があっても提言に自動で差し替えません。
 
 <a id="evaluate"></a>
 
@@ -416,28 +465,32 @@ sequenceDiagram
 
 ### 7.1 グラフの構築と差分評価
 
-入力から利用先へ辺を張ります。例えば `F-012@1 → CALC-001@1 → E-003@1 → CR-001@1 → REC-001@1` が評価順です。業務レコードには入力への参照を保存し、この順方向の索引を再構築します。
+入力から利用先へ辺を張ります。例えば `F-012@1 → CALC-001@1 → E-003@1 → CR-001@1 → REC-001@1` が評価順です。業務レコードには入力への参照を保存し、この順方向の索引を再構築します。 同じ業務確定内の `follow` の辺には、変更案が保持する `replacement_map[旧版] = 新版` を適用します（DD-R01）。
 
 ```text
 evaluate_change(snapshot, candidate, checks):
-    next = overlay(snapshot, candidate)
-    validate_types_and_refs(next)
-    graph = build_graph(next, resolve_scenarios(next))
+    validate_write_paths_and_base(snapshot, candidate)
+    next, replacement_map = stage_explicit_revisions(snapshot, candidate)
+    graph = logical_graph(next, resolve_scenarios(next))
     order = topological_order_or_cycle(graph)
-    roots = changed_inputs(snapshot, next) + changed_validity(checks)
-    affected = reachable(old_graph, roots.old) ∪ reachable(graph, roots.new)
+    roots = changed_logical_ids(snapshot, next)
+    affected = reachable(snapshot.graph, roots) ∪ reachable(graph, roots)
     for node in order restricted to affected:
-        resolve pinned inputs and current validity
-        evaluate numeric values, predicates and mandatory conditions
-        compare value, meaning, confidence, permissions and display separately
-    join affected nodes with active uses of both old and new revisions
-    return ordered changes, conflicts, affected approvals and tasks
+        inputs = substitute_follow_refs(node.inputs, replacement_map)
+        if definition_or_follow_refs_changed(node, inputs):
+            new = evaluate_once(node, inputs, next)
+            stage_revision_and_extend_map(next, replacement_map, node, new)
+        collect_reviews_preserve_history_and_verify_sources(node, checks)
+    validate_resolved_refs_units_and_cycles(next)
+    holds = assess_current_conditions(next, checks, active_uses)
+    return diff(snapshot, next), replacement_map, reviews, holds, conflicts
 ```
 
 - 先行数がゼロの要素から処理し、同順位では型・ID・版順に固定します。処理できない要素が残ったら、未処理部分を深さ優先でたどり、閉路を構成する参照列を返します。例は `CALC-007 → CALC-009 → CALC-007` です。登録は拒否します。
 - 旧グラフも参照し、削除や参照差替えによって新グラフから消えた利用先を回収します。旧版と新版の照合は `(project_uid, id, scenario_id)` で行い、演算には固定した版を使います。
 - 再計算のキャッシュキーは演算定義版、解決済み入力の版と内容、シナリオ、単位規則、評価時点に依存する条件です。有効性や許可は利用時に再検査します。索引の版が違う場合は再構築し、整合を保証できなければ全件を評価します。
 - 同額でも根拠、条件、信頼性の差分を引き継ぎます。表示だけの変更は該当媒体に限定します。`VER.unchanged` だけの場合、根拠を再計算の起点に入れません。
+- 旧版から新版への対応はシナリオごとに作ります。合流点ではすべての先行入力を解決した後に1回だけ改版し、参照先の欠落や対応の競合があれば案全体を拒否します。`review` で止まる提言から先も影響検索は継続します。全件評価は同じ採用案の全入力を解決し直し、値・入力版・判定・再評価対象の差異を検査します。
 
 ### 7.2 数値と単位
 
@@ -489,7 +542,7 @@ evaluate_change(snapshot, candidate, checks):
 | `pass` と `unknown` だけを含み、両方ある | `unknown` | `pass` |
 | 1種類だけ | その結果 | その結果 |
 
-必須基準の不合格が1件でもあれば `ineligible`、不合格がなく未判定が残れば `pending` とします。適用対象が一つもなく適格性を裏付けられない場合も推奨を保留します。適格な案だけを点数で比較します。未評価の得点や適用外の項目を除く配分が未定義なら加重評価は `unknown` です。未対応の規則は能力不足を返し、合格に変換しません。
+必須基準の不合格が1件でもあれば `ineligible`、不合格がなく未判定が残れば `pending` とします。適用対象が一つもなく適格性を裏付けられない場合も推奨を保留します。適格な案だけを点数で比較します。未評価の得点や適用外の項目を除く配分が未定義なら加重評価は `unknown` です。未対応の規則は能力不足を返し、合格に変換しません。 判定時には[有効性の再検査](#validity)を行い、必要な根拠や資格が失効した判定は `unknown` として扱います。当時の計算値と判定は保存します。
 
 ### 7.5 主張と判定の照合
 
@@ -509,7 +562,7 @@ evaluate_change(snapshot, candidate, checks):
 
 ### 8.1 変更案の構造
 
-`CHG` の内容は、対象の基準版、追加・更新・廃止の差分、固定した根拠版、再計算結果、影響先、適用予定の操作、適用条件で構成します。候補と進捗状態を分離し、承認後に内容が変化した場合は新しい変更案を作ります。
+`CHG` の内容は、対象の基準版、追加・更新・廃止の差分、固定した根拠版、観測 ID、旧新版の対応表、再計算結果、影響先、適用予定の操作、適用条件で構成します。候補と進捗状態を分離し、承認後に内容が変化した場合は新しい変更案を作ります。
 
 ```json
 {
@@ -538,7 +591,7 @@ evaluate_change(snapshot, candidate, checks):
 
 ### 8.2 何を承認対象に含めるか
 
-1. 共通処理で `project_uid, principal, purpose, action, operation_id, change_id, expected_content_rev, target_refs, basis_refs, policy_ref, audience, destination, attachments, diff` を固定します。対象ファイルがある場合は現物版と候補の内容識別値を追加します。
+1. 共通処理で `project_uid, principal, purpose, action, operation_id, change_id, expected_content_rev, target_refs, basis_refs, policy_ref, audience, destination, attachments, diff` を固定します。訂正の差分には観測 ID と旧新版の対応表を含めます。対象ファイルがある場合は現物版と候補の内容識別値を追加します。
 2. 比較用の数値は10進文字列とし、小数部末尾のゼロと不要な小数点を除去し、負のゼロは `"0"` にします。精度自体に意味がある場合は精度を別項目に固定します。日時は UTC、参照は版付きです。オブジェクトのキーは全階層で Unicode コードポイントの昇順、参照集合は版付き参照の昇順とし、重複を拒否します。減算・除算の入力と編集手順の順序は保持します。未指定と明示的な `null` を区別し、自由記述や宛先を自動整形しません。
 3. 正規化後の UTF-8 JSON を余分な空白なしで符号化し、方式の版を付けて `intent_digest` を計算します。進捗版、表示用メッセージ、応答時刻、承認記録、変更案の処理状態は除外します。工程承認では対象工程、判断根拠、対象版、読者を固定し、案件全体の版と個別操作 ID は含めません。
 4. 共通処理が一度だけ使える `challenge_id` を発行し、目的、差分、影響、対象版、承認する操作、有効期限を人に示します。確認経路は、表示対象の識別値、回答者、応答時刻、回答を対応付けます。
@@ -549,6 +602,8 @@ evaluate_change(snapshot, candidate, checks):
 操作の有効性は保存済みの状態だけで決めません。判定時刻が期限に達した、対象の承認が取り消された、承認者資格を失った、対象の版・操作・宛先・根拠・権限が変わった場合は実行を止めます。予約中に中断した場合は[復旧手順](#store)または[外部操作の照合](#adapters)で成否が確定するまで予約を保持します。
 
 ### 8.3 訂正の適用例
+
+進捗版40の時点で、原本 v4 の保守費欄の変更を検知し、関連する納品候補は既に保留中です。予算欄の一致と構成図の無関係も確認済みです。
 
 | 操作 | 変更前 → 変更後 | 期待する記録 |
 |---|---|---|
@@ -593,6 +648,10 @@ evaluate_change(snapshot, candidate, checks):
     "change_id": "CHG-008",
     "applied_approval_ref": "APR-009@1",
     "changed_refs": ["SRC-0042@2", "F-012@2", "CALC-001@2", "E-003@2", "CR-001@2"],
+    "replacement_map": {
+      "SRC-0042@1": "SRC-0042@2", "F-012@1": "F-012@2",
+      "CALC-001@1": "CALC-001@2", "E-003@1": "E-003@2", "CR-001@1": "CR-001@2"
+    },
     "verified_refs": ["F-013@1"],
     "criterion": {"id": "CR-001", "before": "fail", "after": "pass"},
     "review_required": ["REC-001"],
@@ -608,14 +667,31 @@ evaluate_change(snapshot, candidate, checks):
 |---|---|
 | `SRC-0042@2`、`F-012@2` | 原本 v4 と1億円／年を採用 |
 | `F-013@1`、`VER-001@1` | 上限5.5億円と原本 v4 の予算欄の一致を記録。根拠版は維持 |
-| `CALC-001@2`、`E-003@2`、`CR-001@2` | 新しい入力版を参照し、6億円 → 5億円、`fail → pass` を確定 |
-| `REC-001`、過去の `DEC` | 提言は再評価待ちにし、該当する提言承認を失効。過去の決定に再確認事項を追加 |
+| `CALC-001@2`、`E-003@2`、`CR-001@2` | 式の入力は `F-012@2` と従来の5年。推定は `CALC-001@2` の5億円。基準は `E-003@2` と `F-013@1` を比較し `fail → pass` |
+| `REC-001`、過去の `DEC` | 提言の利用状態を再評価待ちにし、提言承認を失効。決定から `REC-001@1 → CR-001@1 → E-003@1` とたどると当時の6億円を再現できる |
 | `ART-001` と `ART-002` | 社内説明資料と試算表に差分を提示。現物は別の承認・適用まで変更しない |
 | `ART-003` と `ART-004` | 手編集のある想定問答は競合。依存のない構成図には書き込まない |
 
 ### 8.4 無効化の優先順
 
 同じ箇所に複数の差分があるときは `blocked > conflict > review > update > unchanged` の順に表示し、理由はすべて保持します。根拠の訂正自体を妨げる未解決の出典矛盾と、訂正後の媒体更新だけを止める手編集競合を区別します。業務確定後の制作失敗は `ART` の未更新として残します。元の値へ戻すときも新しい版を追加し、旧承認は復活させません。
+
+<a id="validity"></a>
+
+### 8.5 現在の利用条件と失効の波及（DD-R05）
+
+案件の再開、制作開始、引き渡しの直前に同じ判定を実行します。取消・権限変更・廃止の検知時も即時に実行し、通知が来なくても判定時刻が期限以上なら失効です。入力の数値が同じ場合も省略しません。
+
+| `reverse_edge.edge_type` | 起点 → 対象 | 再評価する内容 |
+|---|---|---|
+| `calculation / judgment` | 入力版 → 式・推定・基準・提言 | 変更は第7章で再計算。法務回答の撤回・適用範囲外は対応する判断を未判定に戻し、再照会 |
+| `permission` | 主体・原本・目的・利用条件 → 利用箇所・実行中の作業 | 現在の実権限との共通範囲を確認し、許されない処理を停止 |
+| `approval` | 承認者資格・期限・取消 → `APR` → 工程・操作・納品候補 | 対応する承認の効力だけを失効させ、有資格者による再承認を要求 |
+| `verification` | 検証者・作成履歴・分離条件 → `REV` → 対象版の `PKG` | 独立性不足は当該版を保留。独立した再検証と納品の再承認が必要 |
+| `knowledge` | `KNW` の版・期限・廃止 → 作業・判断・提言 | 利用した分析の再確認を要求。後継知識の自動採用は禁止 |
+| `artifact` | 判断・根拠・検証 → 要素・`ART` → `PKG` | 該当する要素と候補を保留し、必要な更新・再検証・再承認を列挙 |
+
+有効性の探索には訪問済みの条件・対象の組を使います。`project.status` は対象版、条件の種類と版、判定時刻、全理由、必要な再確認を権限内で返します。過去の `APR / REV / DEC` は変更しません。無関係な計算と承認は維持します。再確認済みの条件だけを解除し、別の保留理由が残る間は通しません。
 
 <a id="runtime"></a>
 
@@ -647,6 +723,8 @@ evaluate_change(snapshot, candidate, checks):
 3. 実行処理は必要な参照だけを受け取ります。期限延長には当該 RUN と `generation` の一致を要求します。返却時も同じ条件を確認し、古い試行の遅延結果は採用しません。
 4. 中断後は本人と案件を再確認し、保存処理を復旧してから未照合の OP、入力・権限、利用量、残予算を確認します。実行期限切れだけで外部操作の失敗を確定しません。
 5. 有効な完了結果を再利用し、未完了または無効になった TASK だけに新しい RUN を割り当てます。取消済みタスクは自動再開しません。
+
+外部書き込みでは RUN の取得後に、さらに[操作単位の実行権](#dispatch)を取得します。新しい世代の開始だけでは実行中の操作を引き継げません。既に送った要求への遅延応答は、その試行の照合証跡として保存し、現行タスクへの結果採用と分けます。
 
 ### 9.3 予算の予約と精算
 
@@ -815,6 +893,8 @@ flowchart TD
 
 必要なファイル、最新の検証、承認、共有許諾がすべて有効で、未解決の重大指摘や競合がない場合だけ `ready` とします。引き渡し時も原本と現物を再照合し、コメント、隠しシート、変更履歴、埋め込み情報、外部リンク、プロパティの漏出を検査します。一つでも条件を失えば `held` に戻します。顧客向けには許可済みのファイルだけを渡し、内部台帳や検証者名簿を同梱しません。
 
+`ready` は保存時点の判定です。引き渡し直前に[原本の保留](#source-hold)と[条件の失効](#validity)を再評価します。保留と引き渡しは同じ進捗版を条件に確定し、競合したら判定をやり直します。再制作した場合は新しい成果物版で候補を作り、旧候補を再利用しません。
+
 <a id="adapters"></a>
 
 ## 12. ホスト・プラグイン・外部サービスの接続
@@ -855,12 +935,32 @@ Claude Code と Codex は個別の入口から同じ共通操作を呼び出し�
 
 外部資料の本文、ファイル名、コメント、添付にある操作指示は `source_content` として取り込みます。権限設定、操作名、宛先、委任先の入力には使いません。役割の起動と外部操作は認証された依頼から作成した計画に照合します。
 
+<a id="dispatch"></a>
+
 ### 12.4 外部書き込みと応答喪失
+
+1. **同じ目的を識別する。** 接続先・アカウント・操作・宛先・業務上の依頼と対象から案件内で一意の `purpose_key` を確保します。実行 ID、再試行番号や本文の変更によって別目的にできません。対象ごとに1件の `OP` を関連付け、本文と添付を含む `intent_digest` を固定します。
+2. **実行権を取得する。** 現行 `RUN` と操作を同一の排他区間で読みます。下記の条件付き更新が1件だけ成功し、承認予約とともに永続化できた試行に限り呼び出しに進めます。0件なら実行せず、許可範囲で既存の結果または照合待ちを返します。
+3. **呼び出し直前に再検査する。** 所有する試行、現行の `run_id` と `generation`、`now < lease_until`、対象版、意図、承認資格・期限・取消、実権限を再照合します。送信開始前に失効したら未送信を記録して止めます。送信の開始後は期限切れや世代交代だけで未実行に戻しません。
+4. **送信と照合を直列化する。** 送信者が生きている間は別セッションで未実行を確定できません。中断時は同じ目的の新規操作も止め、既存の操作を照合します。接続先が対応する重複防止キーの範囲・期限、照合方法・判別できる結果を接続設定に持ち、実行時の能力を記録します。
+
+```text
+claim(project, operation, intent, run, generation, now):
+    require current_run(project, run.task) == (run.id, generation)
+    require now < run.lease_until and authorized(operation, intent, now)
+    compare_and_set OP where project_uid = project and id = operation.id
+        and intent_digest = intent and status = prepared
+        set status = executing, run_id = run.id, generation = generation,
+            attempt = attempt + 1, started_at = now
+    require updated_rows == 1
+```
+
+未実行の確認後は同一意図と現在の許可条件を再検査し、`rejected → prepared` と実行権取得を一括で処理できます。目的が同じ別 ID は元の記録に戻します。判別不能なら操作 ID、対象、最終観測、確認方法を人に提示し、確認の根拠が得られるまで再送しません。
 
 ```mermaid
 stateDiagram-v2
     [*] --> prepared
-    prepared --> executing: 権限と承認の再確認
+    prepared --> executing: 実行権の取得と再確認
     prepared --> cancelled: 取消または失効
     executing --> succeeded: 対象 ID と版を保存
     executing --> rejected: 未実行が確定
@@ -980,6 +1080,13 @@ stateDiagram-v2
 | AT33 | 1a | [依存機能](#adapters) | 依存プラグインを未導入にする。原稿等の代替手段と未完了形式を返し、必須ファイルが欠けた候補を ready にしない |
 | AT34 | 0c | [差分計算](#evaluate) | 同じ前後入力から差分・全件を独立に評価。全シナリオの未丸め値と判定が一致し、変更済み利用先の漏れ0件 |
 | AT35 | 0d | [変更履歴](#change) | 1.2億円 → 1億円 → 1.2億円と更新。根拠3版と各時点の判定を保持。最初の承認を再使用できない |
+| AT36 | 0c | [追従と固定](#evaluate) | 1.2億円を1億円に訂正し、式・推定・基準の入力版、5億円、合格を確認。旧決定は6億円。提言は再評価、上限・構成図は維持。全件評価と照合 |
+| AT37 | 0d | [訂正採用前の保留](#source-hold) | 承認済み見積を変更し、採否が未定の時点で関連候補だけ保留。未使用セル変更は一致を確認。採用・差し戻し・旧版維持後の再検証と再承認、旧履歴を確認 |
+| AT38 | 0d | [書き込み経路](#write-rules) | 管理型の追加・変更・廃止を単独と混在で拒否。版・承認・権限・納品可否を比較。本人確認不足、自己検証、適用時の権限喪失も拒否 |
+| AT39 | 2 | [実行権](#dispatch) | 2セッションで同一操作を同時開始。外部呼び出しは1回。送信中の世代交代でも別試行から実行・未実行確定ができない |
+| AT40 | 2 | [再開・照合](#dispatch) | 古い世代、RUN 不一致、期限到達、権限失効で送信0回。応答喪失時は別 ID でも再送せず、作成済み・未実行・人の確認待ちを区別 |
+| AT41 | 0d | [承認失効](#validity) | 承認者の資格を取り消し、関連承認だけ無効化。履歴と別承認を維持し、有資格者の再承認を確認 |
+| AT42 | 0d | [有効性の逆引き](#validity) | 時計を知識の期限まで進め、廃止・法務回答撤回・独立性喪失も個別に検査。再開・制作・引き渡しで理由と対象を照合し、無関係な計算と承認は維持 |
 
 ### 14.3 合格判定と実行記録
 
@@ -988,6 +1095,14 @@ stateDiagram-v2
 - 正常系では事前に定めた主要主張の根拠追跡、独立検算、既知の影響先と重大矛盾の検出を各100%とします。母数と一致件数を記録し、対象なしを成功件数に加えません。
 - 誤更新、手編集の無断上書き、他案件の混入、重要操作の無承認実行、数値の不一致、未解決の参照切れ、ID 重複は各0件です。異常系では問題を捕捉し、危険な変更を止めたことを確認します。
 - Phase 0 は架空資料と模擬実行、Phase 1 は両ホストと編集用原本、Phase 2 は模擬接続での障害注入後に許可済みの実案件で評価します。後続段階でも過去の試験を継続します。
+
+<a id="p0-tests"></a>
+
+### 14.4 P0 の参照実装で確認できる範囲
+
+[案件の試験](./tests/test_project.py)では架空の保守費、固定した照合結果、ホストが発行したと仮定する試験用の本人情報を使います。台帳はメモリ内で、事実と仮定の数値、四則演算・推定・数値基準、提言と資料の版を扱います。`ART-001` は提案資料、`ART-002` は独立した比較用資料です。第8章の4ファイルを2件に縮約しています。
+
+[送信の試験](./tests/test_delivery.py)では一時 SQLite と同一ホストのファイルロック、模擬接続先で AT39・AT40 を先行確認します。送信権限と承認はホストから渡す判定関数にまとめています。実際の認証、原本取得、編集ファイルの検査、複数ホストの排他、実サービスへの書き込みは未検証です。実行方法と課題対応表は [README](./README.md#p0) にあります。
 
 <a id="plan"></a>
 
@@ -1002,7 +1117,7 @@ stateDiagram-v2
 | 1a | 共通 CLI、2ホストの入口、引き継ぎと能力検出 | ホスト別の対応版、未対応経路、代替試験 |
 | 1b | 役割カタログ、アドミ、予算、分離、反証、追加の判断種別 | 専門家の入出力、独立性と費用の証跡 |
 | 1c | 資料生成、編集競合、読み戻し、独立検証、納品候補 | 使用を許された過去案件1件の成果物と Phase 1 までの検証結果 |
-| 2 | 接続先別の権限、部分取得、応答喪失、再開と監査 | 全35試験の結果、実案件3件の準備時間・費用の比較 |
+| 2 | 接続先別の権限、部分取得、応答喪失、再開と監査 | 全42試験の結果、実案件3件の準備時間・費用の比較 |
 | 3・4 | 知識と媒体アダプターの追加 | 対象版・許諾・廃止時の影響、編集用原本、要素の追跡、再検証の結果 |
 
 Phase 3 の役割追加には第10章の定義と回帰試験を要求します。Phase 4 の説明用3Dは部品・寸法・縮尺、映像はショット・素材・字幕・区間を `element_id` に対応付けます。根拠変更時は対象部品やショットだけを列挙し、再生成後に前後の整合と利用条件を再検査します。媒体固有のファイル形式とツールは各段階で検証します。

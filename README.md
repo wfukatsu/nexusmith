@@ -5,7 +5,7 @@
 
 nexusmith は、顧客の課題分析から提案資料の制作・検証までを支援する、Claude Code・Codex 向けの AI エージェントプラグインです。提言の理由、試算表の数値、スライドの説明を共通の「根拠台帳」に結び付け、前提が変わったときに何を直し、どの判断を見直すべきかを追跡します。
 
-**開発状況**　現在は設計段階です。このリポジトリでは設計文書と調査資料を公開しています。インストール可能なプラグインはまだ提供していません。
+**開発状況**　設計文書と調査資料に加え、保守費の訂正や納品保留、重複送信の防止を試せる[参照実装](#p0)を公開しています。インストール可能なプラグインはまだ提供していません。
 
 ## 文書ガイド
 
@@ -37,9 +37,29 @@ nexusmith は、顧客の課題分析から提案資料の制作・検証まで�
 
 [根拠台帳の記述例](./BASIC_DESIGN.md#model) · [訂正の承認と適用手順](./DETAILED_DESIGN.md#change) · [成果物の更新と検証](./DETAILED_DESIGN.md#media)
 
+<a id="p0"></a>
+
+## P0 の動作を確認する
+
+リポジトリのルートで次のコマンドを実行します。Python 3.11 以降の標準ライブラリと `flock` が使える macOS または Linux を想定しています。外部サービスへの送信や認証情報の設定はありません。
+
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+| 課題 | 参照実装で確かめること | 設計と試験 |
+|---|---|---|
+| [#1](https://github.com/wfukatsu/nexusmith/issues/1) | 保守費を訂正すると5年分が5億円になり、過去の決定は6億円のまま残る | [依存先の改版](./DETAILED_DESIGN.md#evaluate) · [AT36](./tests/test_project.py) |
+| [#2](https://github.com/wfukatsu/nexusmith/issues/2) | 訂正の採用前に関連資料を保留し、旧版維持でも再検証と再承認を求める | [原本の再確認](./DETAILED_DESIGN.md#source-hold) · [AT37](./tests/test_project.py) |
+| [#3](https://github.com/wfukatsu/nexusmith/issues/3) | 通常の訂正に承認・検証記録の変更を混ぜると全件を拒否する | [書き込み経路](./DETAILED_DESIGN.md#write-rules) · [AT38](./tests/test_project.py) |
+| [#4](https://github.com/wfukatsu/nexusmith/issues/4) | 2セッションが競合しても送信は1回に限り、結果不明なら再送を止める | [実行権と結果照合](./DETAILED_DESIGN.md#dispatch) · [AT39・40](./tests/test_delivery.py) |
+| [#5](https://github.com/wfukatsu/nexusmith/issues/5) | 承認者資格・知識・法務回答・検証の独立性が失効したとき、影響先と理由を示す | [有効性の判定](./DETAILED_DESIGN.md#validity) · [AT41・42](./tests/test_project.py) |
+
+[台帳](./nexusmith/ledger.py)と[案件管理](./nexusmith/project.py)は架空データをメモリ上で扱います。[外部操作](./nexusmith/delivery.py)は一時 SQLite と模擬接続先で検証します。実際の本人認証、原本の取得、Office ファイルの編集、複数ホストからの実行は[検証範囲](./DETAILED_DESIGN.md#p0-tests)に含みません。
+
 ## 開発計画と課題
 
-最初は架空の案件を使い、前提を一つ変えたときに必要な再計算と提言の見直しを特定できるか検証します。その後、編集可能な提案一式の制作、外部サービスとの連携、専門領域の拡充、3D・動画への展開を予定しています。最終判断と社外への送付・公開は人が行います。
+架空案件での検証を進めながら、編集可能な提案一式の制作、外部サービスとの連携、専門領域の拡充、3D・動画への展開を予定しています。最終判断と社外への送付・公開は人が行います。
 
 - [ロードマップ](./CONCEPT.md#roadmap)で各段階の目標と達成基準を確認できます。
 - [受入試験](./DETAILED_DESIGN.md#tests)に、試験用の入力と期待する結果をまとめています。
