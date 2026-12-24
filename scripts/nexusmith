@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+umask 077
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+py=${NEXUSMITH_PYTHON:-python3}
+base=${XDG_CACHE_HOME:-"$HOME/.cache"}/nexusmith
+# Bind each virtual environment to this specific plugin's code and dependencies.
+key=$("$py" -I -c 'import hashlib, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+h = hashlib.sha256(sys.version.encode())
+for p in [root / "pyproject.toml", *sorted((root / "nexusmith").rglob("*"))]:
+    if p.suffix in (".toml", ".json", ".py"):
+        h.update(p.read_bytes())
+print(h.hexdigest()[:24])' "$root")
+envdir=$base/$key
+if [ "${1:-}" = setup ]; then
+    "$py" -I -m venv "$envdir"
+    "$envdir/bin/python" -I -m pip install --disable-pip-version-check "$root"
+    exit
+fi
+if [ ! -x "$envdir/bin/nexusmith" ]; then
+    echo 'nexusmith setup が必要です。プラグインの scripts/nexusmith setup を実行してください。' >&2
+    exit 22
+fi
+exec "$envdir/bin/python" -I -m nexusmith "$@"

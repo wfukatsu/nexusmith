@@ -1,0 +1,268 @@
+"""Portable proposal model. Only a closed set of arithmetic operations is executable."""
+
+from collections import Counter
+from fractions import Fraction
+from graphlib import CycleError
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+
+from .advisory import ROLES
+from .ledger import BINARY, Record, order
+
+ROOT = Path(__file__).parent
+ROSTER = json.loads((ROOT / "roles.json").read_text(encoding="utf-8"))
+TOPICS = {
+    **ROLES,
+    "aws": ("F02",),
+    "azure": ("F03",),
+    "gcp": ("F04",),
+    "oci": ("F05",),
+    "onprem": ("F06",),
+    "admin": ("AD01",),
+    "files": ("AD02",),
+    "email": ("AD03",),
+    "slack": ("AD03",),
+    "github": ("AD04",),
+    "gitlab": ("AD04",),
+    "video": ("C06",),
+    "model": ("C05",),
+    "ui": ("U04",),
+    "user_research": ("U01",),
+    "analysis": ("R01", "Q02"),
+    "ledger": ("R03",),
+    "questions": ("C01",),
+}
+LABELS = {"pass": "適合", "fail": "不適合", "unknown": "未判定"}
+SYMBOLS = {
+    "add": "+",
+    "subtract": "-",
+    "multiply": "*",
+    "divide": "/",
+    "le": "<=",
+    "lt": "<",
+    "ge": ">=",
+    "gt": ">",
+    "eq": "=",
+}
+TEXT = ("title", "question", "owner", "alternative", "challenge", "pass", "fail", "next")
+REQUIRED = {*TEXT, "flow", "metrics", "topics", "nodes"}
+
+
+class Problem(Exception):
+    def __init__(self, code, path="", status="needs_input", refs=()):
+        super().__init__(code)
+        self.code, self.path, self.status, self.refs = code, path, status, list(refs)
+
+
+def require(test, code="INVALID_REQUEST", path="", status="needs_input"):
+    if not test:
+        raise Problem(code, path, status)
+
+
+def unique(pairs):
+    require(len(pairs) == len(dict(pairs)))
+    return dict(pairs)
+
+
+def decode(raw):
+    require(len(raw) <= 2_000_000)
+    return json.loads(raw, object_pairs_hook=unique, parse_constant=lambda _: require(False))
+
+
+def encoded(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode()
+
+
+def digest(value):
+    return "v1:sha256:" + hashlib.sha256(value if isinstance(value, bytes) else encoded(value)).hexdigest()
+
+
+def phrase(value, limit=100):
+    return (
+        isinstance(value, str)
+        and 0 < len(value) <= limit
+        and value.strip()
+        and all(c.isprintable() or c == "　" for c in value)
+    )
+
+
+def team(tags):
+    result = {"O01"}
+    for tag in tags:
+        require(tag in TOPICS or tag in ROSTER, "UNSUPPORTED_CAPABILITY", "topics", "unsupported")
+        result.update(TOPICS.get(tag, (tag,)))
+    return {key: ROSTER[key] for key in sorted(result)}
+
+
+def unit(text):
+    require(re.fullmatch(r"[\w]+(?:[*/][\w]+)*", text), "UNIT_MISMATCH")
+    dims = Counter()
+    for sign, name in re.findall(r"([*/]?)([\w]+)", text):
+        if name != "比率":
+            dims[name] += -1 if sign == "/" else 1
+    return dims
+
+
+def numeric(value, key):
+    if value is None:
+        return None
+    require(
+        isinstance(value, str)
+        and re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?", value)
+        and len(value.replace(".", "").lstrip("-0")) <= 15
+        and len(value) <= 32,
+        "INVALID_REQUEST",
+        key,
+    )
+    return Fraction(value)
+
+
+def compute(spec, revisions=None):
+    """Use exact values for all decisions. Missing values propagate explicitly."""
+    require(isinstance(spec, dict) and REQUIRED <= spec.keys() <= REQUIRED | {"checks", "scope"})
+    require(all(phrase(spec[k], 36 if k in ("title", "question", "owner") else 100) for k in TEXT))
+    require(spec.get("scope", "internal") in ("internal", "customer"))
+    flow, nodes, metrics = spec["flow"], spec["nodes"], spec["metrics"]
+    require(isinstance(flow, list) and 2 <= len(flow) <= 6 and all(phrase(v, 24) for v in flow))
+    require(isinstance(spec["topics"], list) and len(spec["topics"]) <= 83)
+    team(spec["topics"])
+    require(isinstance(nodes, dict) and 1 <= len(nodes) <= 300, path="nodes")
+    require(
+        isinstance(metrics, list)
+        and 1 <= len(metrics) <= 3
+        and len(set(metrics)) == len(metrics)
+        and all(k in nodes and not k.startswith("CR-") for k in metrics),
+        path="metrics",
+    )
+    revisions = revisions or {}
+    refs = {k: f"{k}@{revisions.get(k, 1)}" for k in nodes}
+    records = {}
+    for k, n in nodes.items():
+        require(re.fullmatch(r"(F|AS|CALC|E|CR)-[0-9]{3,6}", k) and isinstance(n, dict), path="nodes")
+        require(phrase(n.get("label"), 28) and phrase(n.get("unit"), 24), path=k)
+        require(
+            n.get("scope", "internal") in ("internal", "customer")
+            and n.get("tax") in (None, "including", "excluding"),
+            path=k,
+        )
+        common = {"label", "unit", "tax", "scope"}
+        if k.startswith(("F-", "AS-")):
+            require(
+                n.keys() <= common | {"value", "source"} and "value" in n and phrase(n.get("source"), 140),
+                path=k,
+            )
+            records[k] = Record(refs[k], value=numeric(n["value"], k), source=n["source"])
+        else:
+            parents = n.get("inputs")
+            require(
+                n.keys() <= common | {"op", "inputs"}
+                and isinstance(parents, list)
+                and all(p in nodes for p in parents),
+                "INVALID_REFERENCE",
+                k,
+            )
+            op = n["op"]
+            allowed = BINARY["CR"] if k.startswith("CR-") else {*BINARY["CALC"], "copy", "ceil"}
+            require(op in allowed and len(parents) == (1 if op in ("copy", "ceil") else 2), path=k)
+            records[k] = Record(refs[k], tuple(refs[p] for p in parents), op=op)
+    try:
+        sequence = order(records)
+    except CycleError as error:
+        raise Problem("CYCLE", " -> ".join(error.args[1])) from None
+    values, rows, criteria = {}, {}, {}
+    for k in sequence:
+        node, record = nodes[k], records[k]
+        op = record.op
+        parents = node.get("inputs", [])
+        scope = node.get("scope", spec.get("scope", "internal"))
+        tax = node.get("tax")
+        dim = unit(node["unit"])
+        value = record.value
+        if op:
+            args = [values[p] for p in parents]
+            require(all(not p.startswith("CR-") for p in parents), "INVALID_REFERENCE", k)
+            if any(rows[p]["scope"] == "internal" for p in parents):
+                scope = "internal"
+            taxes = {rows[p]["tax"] for p in parents} | {tax}
+            taxes.discard(None)
+            require(len(taxes) <= 1, "TAX_MISMATCH", k)
+            tax = next(iter(taxes), None)
+            left = unit(nodes[parents[0]]["unit"])
+            if len(parents) == 2:
+                right = unit(nodes[parents[1]]["unit"])
+                if op in ("multiply", "divide"):
+                    for name, count in right.items():
+                        left[name] += count if op == "multiply" else -count
+                else:
+                    require(left == right, "UNIT_MISMATCH", k)
+                    require(rows[parents[0]]["tax"] == rows[parents[1]]["tax"], "TAX_MISMATCH", k)
+            require((node["unit"] == "判定" if record.kind == "CR" else left == dim), "UNIT_MISMATCH", k)
+            if None in args or (op == "divide" and not args[1]):
+                value = None
+            elif op == "copy":
+                value = args[0]
+            elif op == "ceil":
+                value = Fraction(math.ceil(args[0]))
+            else:
+                value = BINARY["CR" if record.kind == "CR" else "CALC"][op](*args)
+        if record.kind == "CR":
+            criteria[k] = "unknown" if value is None else ("pass" if value else "fail")
+        if type(value) is Fraction:
+            require(abs(value) < 10**15 and value.denominator.bit_length() < 1024, "NUMBER_RANGE", k)
+        values[k] = value
+        rows[k] = {
+            **node,
+            "ref": refs[k],
+            "basis_refs": list(record.inputs),
+            "tax": tax,
+            "scope": scope,
+            "type": {
+                "F": "fact",
+                "AS": "assumption",
+                "CALC": "calculation",
+                "E": "estimate",
+                "CR": "criterion",
+            }[record.kind],
+            "exact": str(value) if type(value) is Fraction else value,
+            "display": display(value, node["unit"]),
+        }
+    require(criteria, "INVALID_REQUEST", "criteria")
+    verdict = "unknown" if None in values.values() else "fail" if "fail" in criteria.values() else "pass"
+    questions = [
+        {"ref": refs[k], "owner": spec["owner"], "question": nodes[k]["label"] + "を確認できますか。"}
+        for k, v in values.items()
+        if v is None and not records[k].op
+    ]
+    checks = spec.get("checks", {})
+    require(isinstance(checks, dict) and all(k in criteria and type(v) is bool for k, v in checks.items()))
+    findings = [k for k, v in checks.items() if values[k] != v]
+    return {
+        "rows": rows,
+        "criteria": criteria,
+        "verdict": verdict,
+        "questions": questions,
+        "findings": findings,
+        "recommendation": spec.get(verdict, "根拠を確認するまで判断を保留する。"),
+    }
+
+
+def display(value, name):
+    if value is None:
+        return "未確認"
+    if type(value) is bool:
+        return LABELS["pass" if value else "fail"]
+    if name == "比率":
+        return f"{float(value):.2%}"
+    text = f"{int(value):,}" if value.denominator == 1 else f"{float(value):,.2f}"
+    return text + " " + name
+
+
+def formula(node, cells):
+    op = node["op"]
+    args = [cells[p] for p in node["inputs"]]
+    if op == "ceil":
+        return f"=-INT(-{args[0]})"
+    return "=" + SYMBOLS.get(op, "").join(args)

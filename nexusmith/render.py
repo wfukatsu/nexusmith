@@ -1,0 +1,305 @@
+"""Editable native Office and diagrams.net outputs, built entirely from one snapshot."""
+
+from io import BytesIO
+from xml.etree import ElementTree as ET
+import json
+
+from docx import Document
+from docx.shared import Pt as WordPt, RGBColor as WordColor
+from docx.oxml.ns import qn
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.text import MSO_ANCHOR
+from xlsxwriter import Workbook
+
+from .brief import SYMBOLS, formula
+from fractions import Fraction
+
+INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
+FONT = "Yu Gothic"
+FILES = {
+    "slides": "proposal.pptx",
+    "document": "proposal.docx",
+    "workbook": "estimate.xlsx",
+    "diagram": "flow.drawio",
+    "questions": "qa.md",
+    "analysis": "analysis.md",
+    "ledger": "ledger.json",
+}
+VIDEO = ("model.obj", "scene.json", "comparison.mp4")
+
+
+def criteria(report):
+    rows = report["rows"]
+    for k in report["criteria"]:
+        node = rows[k]
+        a, b = [rows[i] for i in node["inputs"]]
+        yield (
+            k,
+            f"{node['label']}　{node['display']}",
+            (f"{a['display']} {SYMBOLS[node['op']]} {b['display']}　［{a['ref']} / {b['ref']}］"),
+        )
+
+
+def pages(spec, report):
+    yield (
+        "判断の要点",
+        spec["question"],
+        [
+            ("REC-001", "提言案", report["recommendation"]),
+            ("alternative", "比較する選択肢", spec["alternative"]),
+        ],
+    )
+    yield (
+        "試算の要点",
+        spec["title"],
+        [(k, report["rows"][k]["label"], report["rows"][k]["display"]) for k in spec["metrics"]],
+    )
+    tests = list(criteria(report))
+    for i in range(0, len(tests), 3):
+        yield "判断条件", "条件を満たすか", tests[i : i + 3]
+    yield (
+        "次の判断に向けて",
+        "提言を見直す条件と次の一手",
+        [
+            ("challenge", "反証・リスク", spec["challenge"]),
+            ("next", "次に確かめること", spec["next"]),
+            ("flow", "対象の流れ", " → ".join(spec["flow"])),
+        ],
+    )
+
+
+def deck(path, spec, report):
+    book = Presentation()
+    book.slide_width, book.slide_height = Inches(13.333), Inches(7.5)
+
+    def box(name, x, y, w, h, bg):
+        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+        shape.name = name
+        shape.fill.solid()
+        shape.fill.fore_color.rgb = RGBColor.from_string(bg)
+        shape.line.fill.background()
+        shape.shadow.inherit = False
+        return shape
+
+    def label(key, text, x, y, w, h, size, color=INK, bold=False):
+        shape = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
+        shape.name = key
+        frame = shape.text_frame
+        frame.word_wrap = True
+        frame.auto_size = None
+        frame.margin_left = frame.margin_right = frame.margin_top = frame.margin_bottom = 0
+        frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+        para = frame.paragraphs[0]
+        para.line_spacing = 1.1
+        para.text = text
+        para.font.name, para.font.size, para.font.bold = FONT, Pt(size), bold
+        para.font.color.rgb = RGBColor.from_string(color)
+
+    for number, (section, title, content) in enumerate(pages(spec, report), 1):
+        slide = book.slides.add_slide(book.slide_layouts[6])
+        prefix = f"page-{number}."
+        box(prefix + "accent", 0, 0, 13.333, 0.09, TEAL)
+        label(prefix + "section", f"{number:02d}     /     {section}", 0.76, 0.4, 10, 0.36, 14, TEAL, True)
+        label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, 29 if len(title) <= 26 else 21, INK, True)
+        for i, (key, title, body) in enumerate(content):
+            y = 2.12 + i * 1.51
+            box(prefix + key + ".panel", 0.75, y, 11.82, 1.34, PALE if i else INK)
+            fg = INK if i else WHITE
+            label(key + ".title", title, 1.02, y + 0.10, 11.25, 0.37, 14, TEAL if i else "6DE0C8", True)
+            size = 24 if len(body) <= 30 else 16 if len(body) <= 80 else 13
+            label(key, body, 1.02, y + 0.47, 11.25, 0.76, size, fg, len(body) <= 30)
+        label(
+            prefix + "footer",
+            "nexusmith     /     " + spec["title"] + "     /     検討用",
+            0.78,
+            6.95,
+            11.8,
+            0.28,
+            10,
+            INK,
+        )
+    book.save(path)
+
+
+def document(path, spec, report):
+    doc = Document()
+    for name in ("Normal", "Title", "Heading 1"):
+        style = doc.styles[name]
+        style.font.name = FONT
+        style.font.color.rgb = WordColor.from_string(TEAL if name == "Heading 1" else INK)
+        style.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), FONT)
+    doc.styles["Normal"].font.size = WordPt(10.5)
+    doc.add_heading(spec["title"], 0)
+    doc.add_paragraph(spec["question"])
+    doc.add_heading("提言案", 1)
+    doc.add_paragraph(report["recommendation"])
+    doc.add_paragraph("比較案　" + spec["alternative"])
+    doc.add_heading("試算と判断条件", 1)
+    table = doc.add_table(rows=0, cols=3)
+    table.style = "Light Shading Accent 1"
+    for fields in [("項目", "結果", "根拠 ID")] + [
+        (n["label"], n["display"], n["ref"])
+        for k in [*spec["metrics"], *report["criteria"]]
+        for n in [report["rows"][k]]
+    ]:
+        for cell, value in zip(table.add_row().cells, fields):
+            cell.text = value
+    for _, title, body in criteria(report):
+        doc.add_paragraph(title + "\n" + body)
+    doc.add_heading("反証と追加確認", 1)
+    doc.add_paragraph(spec["challenge"])
+    doc.add_paragraph(spec["next"])
+    doc.add_paragraph("対象の流れ　" + " → ".join(spec["flow"]))
+    doc.sections[0].footer.paragraphs[0].text = "nexusmith    /    検討用"
+    doc.save(path)
+
+
+def workbook(path, report):
+    with Workbook(path, {"strings_to_formulas": False, "strings_to_urls": False}) as book:
+        sheet = book.add_worksheet("Cost")
+        sheet.freeze_panes(1, 2)
+        sheet.hide_gridlines(2)
+        for col, width in enumerate((20, 38, 25, 22, 16, 65)):
+            sheet.set_column(col, col, width)
+        header = book.add_format(dict(bg_color="#" + INK, bold=True, font_color="white", valign="vcenter"))
+        sheet.set_row(0, 28)
+        sheet.write_row(0, 0, ["根拠 ID", "項目", "試算値", "単位", "税区分", "出典または参照"], header)
+        cells = {}
+        for i, (key, node) in enumerate(report["rows"].items(), 1):
+            cells[key] = f"C{i + 1}"
+            sheet.set_row(i, 25)
+            style = dict(font_name=FONT, valign="vcenter", bg_color="#" + (PALE if i % 2 else WHITE))
+            base = book.add_format(style)
+            unit = node["unit"]
+            fmt = "0.00%" if unit == "比率" else "#,##0.00;[Red](#,##0.00);0"
+            money = book.add_format(
+                {
+                    **style,
+                    "num_format": fmt,
+                    "bold": True,
+                    "font_color": "#" + (INK if "op" in node else TEAL),
+                }
+            )
+            sheet.write_string(i, 0, node["ref"], base)
+            sheet.write_string(i, 1, node["label"], base)
+            if node["exact"] is None:
+                sheet.write_string(i, 2, "未確認", base)
+            elif "op" in node:
+                v = node["exact"]
+                sheet.write_formula(
+                    i, 2, formula(node, cells), money, v if type(v) is bool else float(Fraction(v))
+                )
+            else:
+                sheet.write_number(i, 2, float(Fraction(node["exact"])), money)
+            sheet.write_string(i, 3, unit, base)
+            sheet.write_string(
+                i, 4, {None: "—", "excluding": "税抜", "including": "税込"}[node["tax"]], base
+            )
+            sheet.write_string(i, 5, node.get("source", ", ".join(node["basis_refs"])), base)
+        sheet.autofilter(0, 0, len(cells), 5)
+
+
+def diagram(spec):
+    file = ET.Element("mxfile", host="app.diagrams.net")
+    page = ET.SubElement(file, "diagram", name="業務フロー", id="flow")
+    root = ET.SubElement(ET.SubElement(page, "mxGraphModel", pageWidth="1200"), "root")
+    ET.SubElement(root, "mxCell", id="0")
+    ET.SubElement(root, "mxCell", id="1", parent="0")
+    for i, label in enumerate(spec["flow"]):
+        node = ET.SubElement(
+            root,
+            "mxCell",
+            id=f"n{i}",
+            parent="1",
+            value=label,
+            vertex="1",
+            style="rounded=1;whiteSpace=wrap;html=0;fillColor=#EDF5F4;strokeColor=#007A70;fontSize=15;",
+        )
+        ET.SubElement(
+            node, "mxGeometry", x=str(40 + 235 * i), y="100", width="180", height="85", **{"as": "geometry"}
+        )
+        if i:
+            edge = ET.SubElement(
+                root,
+                "mxCell",
+                id=f"e{i}",
+                parent="1",
+                edge="1",
+                source=f"n{i - 1}",
+                target=f"n{i}",
+                style="endArrow=block;strokeWidth=2;",
+            )
+            ET.SubElement(edge, "mxGeometry", relative="1", **{"as": "geometry"})
+    return ET.tostring(file, encoding="utf-8", xml_declaration=True)
+
+
+def narrative(spec, report):
+    tests = "\n".join(f"- {t}  \n  {b}" for _, t, b in criteria(report))
+    analysis = (
+        f"# {spec['title']}\n\n## 論点\n\n{spec['question']}\n\n"
+        f"## 仮説と比較案\n\n{spec['pass']}\n\n{spec['alternative']}\n\n"
+        f"## 判定と提言案\n\n{tests}\n\n{report['recommendation']}\n\n"
+        f"## 反証\n\n{spec['challenge']}\n\n## 確認先と次の作業\n\n{spec['owner']}　{spec['next']}\n"
+    )
+    qa = (
+        f"# 想定問答　{spec['title']}\n\n## {spec['question']}\n\n{report['recommendation']}\n\n"
+        f"## 判断の根拠は何か\n\n{tests}\n\n## 比較した案は何か\n\n{spec['alternative']}\n\n"
+        f"## 何が変わると判断を見直すか\n\n{spec['challenge']}\n\n{spec['next']}\n"
+    )
+    return {"analysis.md": analysis.encode(), "qa.md": qa.encode()}
+
+
+def ledger(spec, report, revision, media=False):
+    entries = {}
+    for i, (key, row) in enumerate(report["rows"].items(), 2):
+        uses = [f"estimate.xlsx#Cost!C{i}"]
+        if key in spec["metrics"] or key in report["criteria"]:
+            uses += [f"proposal.pptx#{key}", f"proposal.docx#table/{row['ref']}"]
+        if key in report["criteria"]:
+            uses += ["qa.md#判断の根拠", "analysis.md#判定と提言案"]
+        if media and key in spec["metrics"]:
+            uses += [f"scene.json#{key}", f"model.obj#{key}", "comparison.mp4"]
+        entries[key] = dict(row, used_in=uses)
+    entries["OPN-001"] = dict(
+        type="opinion",
+        statement=spec["challenge"],
+        source=spec["owner"],
+        used_in=["proposal.pptx#challenge", "proposal.docx", "analysis.md", "qa.md"],
+    )
+    entries["REC-001"] = dict(
+        type="recommendation",
+        statement=report["recommendation"],
+        basis_refs=[entries[k]["ref"] for k in report["criteria"]],
+        used_in=["proposal.pptx#REC-001", "proposal.docx", "analysis.md", "qa.md"],
+    )
+    return {
+        "content_rev": revision,
+        "question": spec["question"],
+        "verdict": report["verdict"],
+        "entries": entries,
+        "flow": {"nodes": spec["flow"], "used_in": ["flow.drawio", "proposal.pptx#flow", "proposal.docx"]},
+    }
+
+
+def render(spec, report, revision, media=False):
+    files = narrative(spec, report)
+    files["flow.drawio"] = diagram(spec)
+    for filename, writer, args in (
+        ("proposal.pptx", deck, (spec, report)),
+        ("proposal.docx", document, (spec, report)),
+        ("estimate.xlsx", workbook, (report,)),
+    ):
+        buffer = BytesIO()
+        writer(buffer, *args)
+        files[filename] = buffer.getvalue()
+    if media:
+        from .scene import visualize
+
+        files.update(visualize(spec, report))
+    files["ledger.json"] = json.dumps(
+        ledger(spec, report, revision, media), indent=2, ensure_ascii=False
+    ).encode()
+    return files

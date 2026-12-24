@@ -1,1 +1,1 @@
-"""Executable reference model for the nexusmith design contracts."""
+"""Evidence-led proposals for Claude Code and Codex."""

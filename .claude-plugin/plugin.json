@@ -1,0 +1,9 @@
+{
+  "name": "nexusmith",
+  "version": "0.1.0",
+  "description": "顧客の課題と根拠を整理し、提案・試算・構成図・想定問答を作成、検証します。",
+  "author": {
+    "name": "Wataru Fukatsu"
+  },
+  "repository": "https://github.com/wfukatsu/nexusmith"
+}

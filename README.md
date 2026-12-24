@@ -5,12 +5,41 @@
 
 nexusmith は、顧客の課題分析から提案資料の制作・検証までを支援する、Claude Code・Codex 向けの AI エージェントプラグインです。提言の理由、試算表の数値、スライドの説明を共通の「根拠台帳」に結び付け、前提が変わったときに何を直し、どの判断を見直すべきかを追跡します。
 
-**開発状況**　設計文書と調査資料に加え、[P0 の訂正・保留・送信制御](#p0)、[P1 の専門家編成・資料制作・承認・復旧](#p1)、[P2 の評価・共有・配布検査](#p2)を試せる Python 参照実装を公開しています。インストール可能なプラグインはまだ提供していません。
+**ローカル版 0.1.0**　Claude Code と Codex のプラグイン、共通 CLI を利用できます。案件ごとの根拠と操作履歴を保存し、編集できる提案一式を作成します。外部サービスの閲覧にはホストのコネクタと利用者の権限を使います。社外送付・公開を自動化する機能はありません。
+
+## まず架空案件を試す
+
+Python 3.11 以上を用意し、macOS または Linux で実行します。初回のインストールにはネットワーク接続が必要です。
+
+```sh
+git clone https://github.com/wfukatsu/nexusmith.git
+cd nexusmith
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+case_dir="$(mktemp -d)/maintenance"
+.venv/bin/nexusmith demo --out "$case_dir"
+.venv/bin/nexusmith verify "$case_dir"
+.venv/bin/nexusmith preview "$case_dir" F-012 100000000 --reason "年間保守費の訂正"
+```
+
+`$case_dir/draft-*` に PowerPoint、Word、Excel、draw.io、論点整理、想定問答、根拠台帳ができます。訂正案の表示だけでは保存済みの金額は変わりません。[利用ガイド](./docs/guide.md)に、本人による確認、再作成、検証、別ホストへの引き継ぎの手順があります。
+
+### ホストにインストールする
+
+クローンしたリポジトリのルートで、利用するホストのコマンドを実行します。
+
+| ホスト | マーケットプレイス登録 | インストール |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add "$PWD"` | `claude plugin install nexusmith@nexusmith` |
+| Codex | `codex plugin marketplace add "$PWD"` | `codex plugin add nexusmith@nexusmith` |
+
+`sh scripts/nexusmith setup` でプラグイン用の仮想環境を準備し、新しいセッションで「nexusmith の proposal で、架空のパン屋の注文システムを試算して」と依頼してください。[共通スキル](./skills/proposal/SKILL.md)から同じ CLI を呼び出します。
 
 ## 文書ガイド
 
 | 文書 | 読みどころ |
 |---|---|
+| [利用ガイド](./docs/guide.md) | 実行例、案件入力、専門家の回答、訂正と検証、運用上の制限 |
 | [コンセプト文書](./CONCEPT.md) | 解決したい課題、顧客提案の進め方、専門家と人の役割、開発ロードマップ |
 | [基本設計書](./BASIC_DESIGN.md) | システムの全体構成、根拠台帳のデータモデル、変更の影響範囲、承認と案件分離 |
 | [詳細設計書](./DETAILED_DESIGN.md) | 共通操作の入出力、計算と判定の手順、手編集の保護、障害復旧、受入試験 |
@@ -19,7 +48,7 @@ nexusmith は、顧客の課題分析から提案資料の制作・検証まで�
 
 ## 最初の題材は、顧客向けの提案一式
 
-商談メモや顧客の提供資料から問いを立て、現状維持を含む選択肢を比較します。提言が成立しなくなる条件を検討したうえで、提案書、試算表、構成図、想定問答を編集できる形式で作成し、制作担当とは別の担当が検証する流れを設計しています。
+商談メモや顧客の提供資料から問いを立て、現状維持を含む選択肢を比較します。ホストが提言と反証をまとめ、共通 CLI が台帳の計算、資料制作、読み戻しを担当します。数値は別プロセスで再検算し、引用の妥当性や図の意味は担当者が確認します。
 
 ### 保守費の訂正で、提言はどう変わるか
 
@@ -39,12 +68,12 @@ nexusmith は、顧客の課題分析から提案資料の制作・検証まで�
 
 <a id="p0"></a>
 
-## 参照実装を試す
+## テストと設計レビューへの対応
 
-リポジトリのルートで次のコマンドを実行すると、P0〜P2 の中核処理を試験できます。文書と交換仕様の検査は[別途実行](#verify)します。Python 3.11 以降の標準ライブラリと `flock` が使える macOS または Linux を想定しています。外部サービスへの送信や認証情報の設定はありません。
+上記の仮想環境で、[実ファイルを使う通し試験](./tests/test_workflow.py)と P0〜P2 の中核処理を試験できます。文書と交換仕様の検査は[別途実行](#verify)します。外部サービスへの送信や認証情報の設定はありません。
 
 ```sh
-python3 -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 ### P0 の確認項目
@@ -105,11 +134,11 @@ python3 -m venv .venv
 .venv/bin/python -m unittest discover -s checks -v
 ```
 
-[操作の型](./nexusmith/contracts.py)や[生成規則](./checks/schema.py)を変更した場合は、`.venv/bin/python -m checks --write-schema` で [JSON Schema](./schemas/exchange-1.0.schema.json) を再生成し、差分を確認します。[GitHub Actions](./.github/workflows/verify.yml) でも Python 3.11 と 3.14 で中核処理と交換仕様の両方を検査します。
+[操作の型](./nexusmith/contracts.py)や[生成規則](./nexusmith/exchange.py)を変更した場合は、`.venv/bin/python -m checks --write-schema` で [JSON Schema](./schemas/exchange-1.0.schema.json) を再生成し、差分を確認します。[GitHub Actions](./.github/workflows/verify.yml) でも Python 3.11 と 3.14 でインストール後の CLI、中核処理、交換仕様を検査します。
 
 ## 開発計画と課題
 
-架空案件での検証を進めながら、編集可能な提案一式の制作、外部サービスとの連携、専門領域の拡充、3D・動画への展開を予定しています。最終判断と社外への送付・公開は人が行います。
+設計書には組織の認証基盤、遠隔連携、効果測定を含む目標仕様も記載しています。実装した範囲と利用条件は[利用ガイド](./docs/guide.md#limits)を参照してください。
 
 - [ロードマップ](./CONCEPT.md#roadmap)で各段階の目標と達成基準を確認できます。
 - [受入試験](./DETAILED_DESIGN.md#tests)に、試験用の入力と期待する結果をまとめています。

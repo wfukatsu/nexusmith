@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 *.sqlite
 *.sqlite-*
+*.egg-info/
+build/
+dist/
+.nexusmith/
+.ruff_cache/

@@ -1,0 +1,306 @@
+"""CLI for both plugin hosts. JSON on stdout, private prompts only on the terminal."""
+
+import argparse
+import json
+from pathlib import Path
+import secrets
+import sqlite3
+import sys
+
+from .brief import Problem, ROOT, compute, decode, digest, require, team, ROSTER
+from .changes import next_op
+from .render import FILES
+from .service import EXIT, Service, challenge, failure, request, verify
+from .workspace import Workspace
+
+
+def parser():
+    root = argparse.ArgumentParser(prog="nexusmith", description="根拠と提案一式を同じ案件で管理します。")
+    commands = root.add_subparsers(dest="command", required=True)
+    for name in ("demo", "run"):
+        cmd = commands.add_parser(name, help="架空の提案を試す" if name == "demo" else "案件を作成する")
+        if name == "run":
+            cmd.add_argument("input", type=Path)
+            cmd.add_argument("--customer", required=True)
+            cmd.add_argument("--project", required=True)
+            cmd.add_argument("--mode", choices=("Auto", "Guided", "Strict"), default="Guided")
+            cmd.add_argument("--audience", choices=("customer", "internal"), default="internal")
+        else:
+            cmd.add_argument("--case", choices=("maintenance", "bakery"), default="maintenance")
+        cmd.add_argument("--out", type=Path, required=True)
+        cmd.add_argument("--media", action="store_true")
+    cmd = commands.add_parser("example")
+    cmd.add_argument("case", choices=("maintenance", "bakery"))
+    cmd = commands.add_parser("roles")
+    cmd.add_argument("topics", nargs="*")
+    cmd = commands.add_parser("evaluate")
+    cmd.add_argument("input", type=Path)
+    cmd = commands.add_parser("extract")
+    cmd.add_argument("workspace", type=Path)
+    cmd.add_argument("file")
+    cmd.add_argument("--offset", type=int, default=0)
+    for name in (
+        "invoke",
+        "status",
+        "verify",
+        "resume",
+        "build",
+        "confirm",
+        "preview",
+        "apply",
+        "history",
+        "review",
+        "package",
+        "plan",
+        "task",
+    ):
+        cmd = commands.add_parser(name)
+        cmd.add_argument("workspace", type=Path)
+        if name == "confirm":
+            cmd.add_argument("challenge")
+            cmd.add_argument("--response", choices=("approve", "return", "reject"), default="approve")
+        if name == "invoke":
+            cmd.add_argument("--interactive", action="store_true")
+        if name == "preview":
+            cmd.add_argument("key")
+            cmd.add_argument("value")
+            cmd.add_argument("--reason", required=True)
+        if name == "apply":
+            cmd.add_argument("change")
+        if name == "history":
+            cmd.add_argument("--revision", type=int)
+        if name == "task":
+            cmd.add_argument("ref")
+            cmd.add_argument("--budget", type=int, default=0)
+    return root
+
+
+def human(workspace, req):
+    """A JSON value or piped yes is never proof of local consent."""
+    state = workspace.read()
+    if req["action"] == "decision.record":
+        key, info = "decision", req
+    else:
+        key = req["challenge_id"]
+        _, info = challenge(state, key)
+        info = dict(info, response=req["response"])
+    nonce = secrets.token_hex(4)
+    try:
+        with (
+            open("/dev/tty", "r", encoding="utf-8") as src,
+            open("/dev/tty", "w", encoding="utf-8") as dest,
+        ):
+            print(json.dumps(info, ensure_ascii=False, indent=2), file=dest)
+            if key == "handover":
+                print(
+                    "反証、引用元、機密区分、手編集の扱い、読者と全成果物を確認してください。外部には送信しません。",
+                    file=dest,
+                )
+            print(f"この内容を記録する場合は {nonce} を入力してください。", file=dest, flush=True)
+            accepted = src.readline().strip() == nonce
+    except OSError:
+        accepted = False
+    return lambda target, shown: accepted and target == key and digest(info) == digest(shown)
+
+
+def create(args, ws, service):
+    demo = args.command == "demo"
+    path = ROOT / "examples" / (args.case + ".json") if demo else args.input
+    spec = decode(path.read_bytes())
+    compute(spec)
+    startup = dict(
+        audience="internal" if demo else args.audience,
+        required_outputs=[*FILES, *(["video", "model"] if args.media else [])],
+        budget={"limit": 0},
+        deadline="未設定",
+    )
+    req = dict(
+        action="project.create",
+        schema_version="1.0",
+        operation_id=next_op(),
+        customer_id="demo" if demo else args.customer,
+        project_id=args.case if demo else args.project,
+        purpose="internal_analysis",
+        question=spec["question"],
+        owner=spec["owner"],
+        initial_policy={"brief": spec, "startup": startup},
+        mode="Auto" if demo else args.mode,
+    )
+    response = service.invoke(req)
+    if response["status"] != "ok":
+        return response
+    state = ws.read()
+    if state["mode"] == "Strict":
+        response["result"]["next"] = "confirm question"
+        return response
+    response = service.invoke(request(state, "workflow.start", **startup))
+    if response["status"] != "ok" or state["mode"] != "Auto":
+        if response["status"] == "ok":
+            response["result"].update(project_uid=state["project_uid"], next="confirm question")
+        return response
+    return produce(service, ws.read())
+
+
+def produce(service, state):
+    return service.invoke(
+        request(state, "artifact.create", production_spec={}, new_destination="draft", approval_refs=[])
+    )
+
+
+def execute(args):
+    name = args.command
+    if name == "roles":
+        return team(args.topics) if args.topics else ROSTER
+    if name == "example":
+        return decode((ROOT / "examples" / (args.case + ".json")).read_bytes())
+    if name == "evaluate":
+        return compute(decode(args.input.read_bytes()))
+    ws = Workspace(args.out if name in ("demo", "run") else args.workspace)
+    service = Service(ws)
+    if name in ("demo", "run"):
+        return create(args, ws, service)
+    if name == "extract":
+        from .intake import extract
+
+        return extract(ws, args.file, args.offset)
+    if name == "invoke":
+        req = decode(sys.stdin.buffer.read(2_000_001))
+        if (
+            args.interactive
+            and isinstance(req, dict)
+            and req.get("action") in ("decision.record", "approval.record")
+        ):
+            service.confirm = human(ws, req)
+        return service.invoke(req)
+    state = ws.read(args.revision if name == "history" else None)
+    if name == "history":
+        if args.revision:
+            return dict(
+                revision=state["content_rev"],
+                brief=state["brief"],
+                analysis=compute(state["brief"], state["versions"]),
+                decisions=state["decisions"],
+            )
+        with ws.connect() as db:
+            return {
+                "history": [
+                    dict(row) for row in db.execute("SELECT seq,rev,op,intent FROM log ORDER BY seq")
+                ]
+            }
+    if name == "verify":
+        issues = verify(ws, state)
+        return dict(
+            status="failed" if issues else "ok",
+            issues=issues,
+            content_rev=state["content_rev"],
+            directory=state["bundle"]["directory"],
+        )
+    if name == "confirm":
+        req = request(state, "approval.record", challenge_id=args.challenge, response=args.response)
+        service.confirm = human(ws, req)
+    elif name == "plan":
+        req = request(
+            state,
+            "plan.build",
+            goal=state["question"],
+            stage_names=["分析", "反証", "制作", "検証"],
+            capability_requirements=state["brief"]["topics"],
+            outputs=state["outputs"],
+            constraints={},
+        )
+    elif name == "task":
+        rows = compute(state["brief"], state["versions"])["rows"]
+        req = request(
+            state,
+            "task.run",
+            task_ref=args.ref,
+            input_refs=[row["ref"] for row in rows.values()],
+            budget_request={"amount": args.budget},
+        )
+    elif name == "preview":
+        require(args.key in state["versions"], "INVALID_REFERENCE")
+        req = request(
+            state,
+            "change.preview",
+            changes=[
+                {
+                    "op": "replace",
+                    "reason": args.reason,
+                    "target_ref": f"{args.key}@{state['versions'][args.key]}",
+                    "fields": {"value": args.value},
+                }
+            ],
+        )
+    elif name == "apply":
+        require(args.change in state["changes"], "INVALID_REFERENCE")
+        plan = state["changes"][args.change]
+        apr = next(
+            (
+                a["ref"]
+                for a in reversed(state["approvals"])
+                if a["challenge"] == args.change and a["response"] == "approve"
+            ),
+            None,
+        )
+        req = request(
+            state,
+            "change.apply",
+            operation_id=plan["operation"],
+            change_id=args.change,
+            expected_content_rev=plan["base"],
+            intent_digest=plan["intent"],
+            approval_refs=[apr] if apr else [],
+        )
+    elif name == "build":
+        return produce(service, state)
+    elif name in ("review", "package"):
+        require(state.get("bundle"), "NO_ARTIFACT")
+        refs = list(state["bundle"]["refs"].values())
+        if name == "review":
+            req = request(state, "review.run", target_refs=refs, checks=["all"], min_independence="L2")
+        else:
+            req = request(
+                state,
+                "package.prepare",
+                audience=state["audience"],
+                required_files=list(state["bundle"]["hashes"]),
+                artifact_refs=refs,
+                review_refs=[state["review"]["ref"]] if state.get("review") else [],
+                approval_refs=[a["ref"] for a in state["confirmations"].values()],
+            )
+    elif name == "resume" and not state.get("workflow_id"):
+        req = request(
+            state,
+            "workflow.start",
+            **(
+                state.get("startup")
+                or dict(audience="internal", required_outputs=list(FILES), deadline="未設定", budget={})
+            ),
+        )
+    else:
+        req = request(state, "project." + name)
+    return service.invoke(req)
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        output = execute(args)
+    except Problem as err:
+        output = failure(err)
+    except (
+        ValueError,
+        AttributeError,
+        TypeError,
+        KeyError,
+        RecursionError,
+        OverflowError,
+        ArithmeticError,
+    ):
+        output = failure(Problem("INVALID_REQUEST"))
+    except (OSError, sqlite3.Error):
+        output = failure(Problem("STORE_UNAVAILABLE", status="failed"))
+    except Exception:
+        output = failure(Problem("PROCESSING_FAILED", status="failed"))
+    print(json.dumps(output, ensure_ascii=False, indent=None if args.command == "invoke" else 2))
+    return EXIT.get(output.get("status", "ok"), 23)

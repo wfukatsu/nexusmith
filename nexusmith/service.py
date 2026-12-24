@@ -1,0 +1,632 @@
+"""The host-neutral action boundary. Only local drafts, never network delivery."""
+
+from datetime import datetime, timezone
+from functools import lru_cache
+import os
+import re
+import sqlite3
+import sys
+import base64
+import subprocess
+import tempfile
+from pathlib import Path
+import json
+
+from jsonschema import Draft202012Validator
+from .brief import Problem, compute, decode, digest, phrase, require, team
+from .changes import apply, next_op, preview, result, source_action, source_holds
+from .contracts import Action
+from .edits import edit
+from .exchange import generate
+from .inspection import inspect
+from .render import FILES, VIDEO, render
+from .workspace import read_local
+
+EXIT = {
+    "ok": 0,
+    "partial": 10,
+    "needs_input": 11,
+    "needs_approval": 12,
+    "denied": 20,
+    "conflict": 21,
+    "unsupported": 22,
+    "failed": 23,
+    "unknown": 24,
+}
+
+
+@lru_cache
+def validator(action):
+    return Draft202012Validator({"$defs": generate()["$defs"], "$ref": "#/$defs/" + action})
+
+
+def failure(error, op="OP-000"):
+    if not isinstance(op, str) or not re.fullmatch(r"OP-[0-9]{3,}", op):
+        op = "OP-000"
+    retry = {
+        "conflict": "after_refresh",
+        "needs_input": "after_input",
+        "needs_approval": "after_input",
+        "unknown": "after_reconcile",
+    }.get(error.status, "never")
+    issue = dict(
+        code=error.code,
+        affected_refs=error.refs,
+        retry=retry,
+        next_action="approval.record" if error.status == "needs_approval" else "project.status",
+    )
+    if error.path:
+        issue["path"] = error.path
+    return dict(status=error.status, committed=False, operation_id=op, result=None, issues=[issue])
+
+
+def verify(workspace, state):
+    bundle = state.get("bundle")
+    require(bundle, "NO_ARTIFACT")
+    report = result(state)
+    problems = inspect(
+        workspace.files(bundle),
+        state["brief"],
+        report,
+        state["content_rev"],
+        bundle["media"],
+        bundle["hashes"],
+    )
+    if bundle["rev"] != state["content_rev"]:
+        problems.append({"code": "STALE_REVISION"})
+    if source_holds(workspace, state):
+        problems.append({"code": "SOURCE_UNVERIFIED"})
+    return problems
+
+
+def challenge(state, key):
+    if key in state["changes"] or key in state["edits"]:
+        item = state["changes"].get(key) or state["edits"][key]
+        require(
+            item.get("base", item.get("rev")) == state["content_rev"], "STALE_REVISION", status="conflict"
+        )
+        return item["intent"], {k: v for k, v in item.items() if k not in ("spec", "versions", "seen")}
+    require(
+        key in {"question", "recommendation", "plan", "production", "review", "handover"},
+        "INVALID_REFERENCE",
+    )
+    info = dict(
+        project=state["project_uid"],
+        question=state["question"],
+        revision=state["content_rev"],
+        confirmation=key,
+        scope=digest(state["sources"]),
+    )
+    if key != "question":
+        report = result(state)
+        info["workflow"] = state.get("workflow_id")
+        info.update(
+            recommendation=report["recommendation"],
+            criteria=report["criteria"],
+            alternative=state["brief"]["alternative"],
+            challenge=state["brief"]["challenge"],
+            evidence={k: [v["ref"], v["display"]] for k, v in report["rows"].items()},
+        )
+    if key in ("plan", "production"):
+        require(state.get("tasks"), "PLAN_REQUIRED")
+        info["tasks"] = state.get("tasks", {})
+        info["goal"] = state["goal"]
+        info["stages"] = state["stages"]
+    if key in ("recommendation", "production"):
+        info["advice"] = {
+            k: v
+            for k, v in state["submissions"].items()
+            if v["role"] not in ("Q03", "Q04") and not v["role"].startswith("C")
+        }
+    if key in ("review", "handover"):
+        require(state.get("bundle") and state["bundle"]["rev"] == state["content_rev"], "NO_ARTIFACT")
+        info["files"] = state["bundle"]
+        info["audience"] = state["audience"]
+    if key == "handover":
+        require(state.get("review") and not state["review"]["issues"], "REVIEW_REQUIRED")
+        info["review"] = state["review"]
+        info["submissions"] = state["submissions"]
+    if key == "question":
+        info["startup"] = state.get("startup")
+    return digest(info), info
+
+
+def gate(state, *keys):
+    for key in keys:
+        record = state["confirmations"].get(key)
+        require(
+            record and record["intent"] == challenge(state, key)[0],
+            "APPROVAL_REQUIRED",
+            key,
+            "needs_approval",
+        )
+
+
+def blockers(state):
+    return [k for k, v in state["submissions"].items() if v["severity"] in ("major", "critical")]
+
+
+def start(s, r):
+    if s["mode"] == "Strict":
+        gate(s, "question")
+        if s.get("startup"):
+            require(all(r[k] == v for k, v in s["startup"].items()), "INTENT_MISMATCH", status="denied")
+    budget = r["budget"]
+    require(
+        budget.keys() <= {"limit"} and type(budget.get("limit", 0)) is int and budget.get("limit", 0) >= 0
+    )
+    require(
+        r["required_outputs"] and set(r["required_outputs"]) <= FILES.keys() | {"model", "video"},
+        "UNSUPPORTED_FORMAT",
+        status="unsupported",
+    )
+    s["workflow_count"] += 1
+    prior_question = s["confirmations"].get("question")
+    s.update(
+        workflow_id=f"WFL-{s['workflow_count']:03}",
+        audience=r["audience"],
+        outputs=r["required_outputs"],
+        balance=budget.get("limit", 0),
+        deadline=r["deadline"],
+        tasks={},
+        submissions={},
+        review=None,
+        bundle=None,
+        package=None,
+        confirmations={},
+        missing=[],
+    )
+    if prior_question and s["mode"] == "Strict":
+        s["confirmations"]["question"] = prior_question
+    return {"workflow_id": s["workflow_id"], "remaining": s["balance"]}, True
+
+
+def plan(s, r):
+    if not s["brief"]:
+        spec = r["constraints"].get("brief")
+        require(spec, "BRIEF_REQUIRED")
+        compute(spec)
+        require(spec["question"] == s["question"] and spec["owner"] == s["owner"])
+        s.update(brief=spec, versions={k: 1 for k in spec["nodes"]})
+    if s["mode"] != "Auto":
+        gate(s, "question")
+    require(not s["submissions"], "WORKFLOW_ACTIVE", status="conflict")
+    require(
+        r["stage_names"]
+        and set(r["outputs"]) == set(s["outputs"])
+        and r["constraints"].keys() <= {"unavailable", "brief"},
+        "INVALID_REQUEST",
+    )
+    assignments = team(
+        [
+            *(s["brief"] or {}).get("topics", []),
+            *r["capability_requirements"],
+            *r["outputs"],
+            "recommendation",
+            "Q04",
+        ]
+    )
+    missing = sorted(set(r["constraints"].get("unavailable", [])) & assignments.keys())
+    s["tasks"] = {
+        f"TSK-{i:03}@{s['workflow_count']}": dict(role=role, **details)
+        for i, (role, details) in enumerate(assignments.items(), 1)
+    }
+    s["missing"] = missing
+    s["goal"], s["stages"] = r["goal"], r["stage_names"]
+    return {"tasks": s["tasks"], "missing": missing, "can_start": not missing}, True
+
+
+def task(workspace, s, r):
+    if s["mode"] == "Strict":
+        gate(s, "plan")
+    key = r["task_ref"]
+    require(key in s["tasks"] and not s.get("missing"), "INVALID_REFERENCE")
+    if key in s["submissions"]:
+        return {"reused": True, "run": s["submissions"][key]}, False
+    budget = r["budget_request"]
+    require(budget.keys() == {"amount"} and type(budget["amount"]) is int and budget["amount"] >= 0)
+    require(budget["amount"] <= s["balance"], "BUDGET_EXCEEDED")
+    report = result(s)
+    refs = set(r["input_refs"])
+    require(refs and refs <= {v["ref"] for v in report["rows"].values()}, "INVALID_REFERENCE")
+    ticket = s["tasks"][key]
+    if ticket["role"] in ("Q03", "Q04"):
+        require(
+            s.get("bundle") and s["bundle"]["rev"] == s["content_rev"] and not verify(workspace, s),
+            "VERIFIED_DRAFT_REQUIRED",
+        )
+    suffix = "-" + s["bundle"]["directory"] if ticket["role"] in ("Q03", "Q04") else ""
+    filename = key.replace("@", "-") + f"-r{s['content_rev']}{suffix}.json"
+    if not (workspace.inbox / filename).exists():
+        return dict(
+            task=ticket,
+            return_file=filename,
+            content_rev=s["content_rev"],
+            project_uid=s["project_uid"],
+            inputs=[row for row in report["rows"].values() if row["ref"] in refs],
+            state="awaiting_specialist",
+        ), False
+    note = decode(read_local(workspace.inbox, filename, 100_000))
+    require(
+        note.keys()
+        == {"task_ref", "basis_refs", "finding", "severity", "usage", "project_uid", "content_rev"}
+        and note["task_ref"] == key
+        and note["project_uid"] == s["project_uid"]
+        and note["content_rev"] == s["content_rev"]
+        and phrase(note["finding"], 4000)
+        and note["basis_refs"]
+        and set(note["basis_refs"]) <= refs
+        and note["severity"] in {"none", "minor", "major", "critical"}
+        and type(note["usage"]) is int
+        and 0 <= note["usage"] <= budget["amount"]
+    )
+    s["balance"] -= note["usage"]
+    note.update(role=ticket["role"], run_ref=f"RUN-{len(s['submissions']) + 1:03}@{s['workflow_count']}")
+    s["submissions"][key] = note
+    s.update(package=None, review=None)
+    return {"reused": False, "run": note, "remaining": s["balance"]}, True
+
+
+def produce(workspace, s, r):
+    report = result(s)
+    require(
+        r["new_destination"] == "draft"
+        and r["production_spec"].keys() <= {"media"}
+        and type(r["production_spec"].get("media", False)) is bool,
+        "SCOPE_DENIED",
+        status="denied",
+    )
+    if s["mode"] != "Auto":
+        gate(s, "question", "recommendation")
+    if s["mode"] == "Strict":
+        gate(s, "plan", "production")
+    require(not s.get("missing") and not blockers(s), "REBUTTAL_REQUIRED")
+    pending = [
+        k
+        for k, t in s["tasks"].items()
+        if k not in s["submissions"]
+        and t["role"] not in ("Q04", "Q03", "C01", "C02", "C03", "C04", "C05", "C06")
+    ]
+    require(not pending, "SPECIALIST_REQUIRED", pending[0] if pending else "")
+    require(not source_holds(workspace, s), "SOURCE_UNVERIFIED")
+    require(report["verdict"] != "unknown", "UNKNOWN_VALUE", "nodes")
+    require(not report["findings"], "CONTRADICTORY_CLAIM", ",".join(report["findings"]))
+    media = bool({"model", "video"}.intersection(s["outputs"])) or r["production_spec"].get("media", False)
+    rev = s["content_rev"]
+    data = render(s["brief"], report, rev, media)
+    issues = inspect(data, s["brief"], report, rev, media)
+    require(not issues, "READBACK_FAILED", status="failed")
+    previous = s.get("bundle")
+    manual = []
+    if previous:
+        before = workspace.files(previous)
+        manual = [
+            name
+            for name, h in previous["hashes"].items()
+            if name not in before or digest(before[name]) != h
+        ]
+    directory = workspace.write_files(data, rev)
+    bundle = dict(
+        directory=directory,
+        rev=rev,
+        hashes={f: digest(b) for f, b in data.items()},
+        media=media,
+        refs={
+            name: f"ART-{i:03}@{rev}"
+            for i, name in enumerate([*FILES.values(), *(VIDEO if media else ())], 1)
+        },
+        manual_edits=manual,
+    )
+    require(
+        not inspect(workspace.files(bundle), s["brief"], report, rev, media, bundle["hashes"]),
+        "READBACK_FAILED",
+        status="failed",
+    )
+    s["submissions"] = {k: v for k, v in s["submissions"].items() if v["role"] not in ("Q03", "Q04")}
+    s.update(bundle=bundle, review=None, package=None)
+    return dict(
+        bundle, verdict=report["verdict"], recommendation=report["recommendation"], status="draft"
+    ), True
+
+
+def review(workspace, s, r):
+    if s["mode"] == "Strict":
+        gate(s, "review")
+    require(
+        s.get("bundle") and set(r["target_refs"]) == set(s["bundle"]["refs"].values()), "INVALID_REFERENCE"
+    )
+    require(
+        r["checks"] and set(r["checks"]) <= {"all", "content", "formulas", "diagram", "sources"},
+        "UNSUPPORTED_CHECK",
+        status="unsupported",
+    )
+    issues = verify(workspace, s)
+    level = "L1"
+    if r["min_independence"] == "L2" and not issues:
+        files = workspace.files(s["bundle"])
+        if {k: digest(v) for k, v in files.items()} != s["bundle"]["hashes"]:
+            raise Problem("STALE_ARTIFACT", status="conflict")
+        packet = dict(
+            ledger=decode(files["ledger.json"]), workbook=base64.b64encode(files["estimate.xlsx"]).decode()
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                run = subprocess.run(
+                    [sys.executable, "-I", str(Path(__file__).with_name("reviewer.py"))],
+                    cwd=tmp,
+                    env={"HOME": tmp, "TMPDIR": tmp},
+                    input=json.dumps(packet).encode(),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    timeout=30,
+                    check=True,
+                )
+                if run.stdout.strip() == b"ok":
+                    level = "L2"
+            except (OSError, subprocess.SubprocessError):
+                pass
+    if r["min_independence"] != level:
+        issues.append({"code": "INDEPENDENCE_UNVERIFIED"})
+    s["review_count"] += 1
+    record = dict(
+        ref=f"REV-{s['review_count']:03}@1",
+        level=level,
+        issues=issues,
+        scope="numeric" if level == "L2" else "self",
+        run_id=next_op(),
+        target_refs=r["target_refs"],
+        hashes=s["bundle"]["hashes"],
+    )
+    s.update(review=record, package=None)
+    return record, True
+
+
+def package(workspace, s, r):
+    require(s.get("bundle") and s["audience"] == r["audience"], "INVALID_REFERENCE")
+    bundle = s["bundle"]
+    reasons = verify(workspace, s)
+    if s["mode"] != "Auto":
+        gate(s, "question", "recommendation")
+    if s["mode"] == "Strict":
+        gate(s, "plan", "production", "review")
+    review = s.get("review")
+    if not review or review["ref"] not in r["review_refs"] or review["issues"] or review["level"] == "L1":
+        reasons.append({"code": "INDEPENDENCE_UNVERIFIED"})
+    if set(r["required_files"]) != set(bundle["hashes"]) or set(r["artifact_refs"]) != set(
+        bundle["refs"].values()
+    ):
+        reasons.append({"code": "INCOMPLETE_PACKAGE"})
+    if r["audience"] != "internal" and (
+        s["brief"].get("scope") != "customer"
+        or any(v["scope"] != "customer" for v in result(s)["rows"].values())
+    ):
+        reasons.append({"code": "SCOPE_DENIED"})
+    if (
+        blockers(s)
+        or s["tasks"].keys() - s["submissions"].keys()
+        or not {"Q01", "Q04"} <= {note["role"] for note in s["submissions"].values()}
+    ):
+        reasons.append({"code": "SPECIALIST_REQUIRED"})
+    if (
+        "handover" not in s["confirmations"]
+        or s["confirmations"]["handover"]["ref"] not in r["approval_refs"]
+    ):
+        reasons.append({"code": "APPROVAL_REQUIRED"})
+    if not reasons:
+        gate(s, "handover")
+        files = workspace.files(bundle)
+        if {k: digest(v) for k, v in files.items()} != bundle["hashes"]:
+            reasons.append({"code": "STALE_ARTIFACT"})
+    s["package"] = dict(status="held" if reasons else "ready", issues=reasons)
+    if not reasons:
+        s["package"]["directory"] = workspace.write_files(files, s["content_rev"])
+        copied = workspace.files(dict(bundle, directory=s["package"]["directory"]))
+        require(
+            {k: digest(v) for k, v in copied.items()} == bundle["hashes"],
+            "READBACK_FAILED",
+            status="failed",
+        )
+    return s["package"], True
+
+
+def status(workspace, s):
+    held = source_holds(workspace, s)
+    info = {
+        k: s.get(k)
+        for k in (
+            "customer_id",
+            "project_id",
+            "project_uid",
+            "policy_ref",
+            "mode",
+            "workflow_id",
+            "balance",
+            "tasks",
+            "bundle",
+            "review",
+            "package",
+            "last_change",
+            "missing",
+            "decisions",
+        )
+    }
+    info.update(
+        held_sources=held,
+        completed=sorted(s["submissions"]),
+        pending=sorted(s["tasks"].keys() - s["submissions"].keys()),
+        confirmations={k: v["ref"] for k, v in s["confirmations"].items()},
+    )
+    if s["brief"]:
+        report = result(s)
+        info.update(
+            verdict="unknown" if held else report["verdict"],
+            questions=report["questions"],
+            findings=report["findings"],
+            criteria=report["criteria"] if not held else {},
+        )
+    if info.get("package") and (
+        held
+        or verify(workspace, s)
+        or (
+            info["package"].get("directory")
+            and {
+                k: digest(v)
+                for k, v in workspace.files(
+                    dict(s["bundle"], directory=info["package"]["directory"])
+                ).items()
+            }
+            != s["bundle"]["hashes"]
+        )
+    ):
+        info["package"] = {"status": "held"}
+    return info, False
+
+
+class Service:
+    def __init__(self, workspace, confirm=None):
+        self.workspace, self.confirm = workspace, confirm
+
+    def invoke(self, req):
+        op = req.get("operation_id") if isinstance(req, dict) else None
+        try:
+            require(isinstance(req, dict) and req.get("action") in set(Action))
+            require(validator(req["action"]).is_valid(req), path="request")
+            return self.workspace.transact(req, self.dispatch)
+        except Problem as err:
+            return failure(err, op)
+        except (
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            IndexError,
+            OverflowError,
+            RecursionError,
+            ArithmeticError,
+        ):
+            return failure(Problem("INVALID_REQUEST"), op)
+        except (OSError, sqlite3.Error):
+            return failure(Problem("STORE_UNAVAILABLE", status="failed"), op)
+
+    def dispatch(self, s, r):
+        a, w = Action(r["action"]), self.workspace
+        if a == Action.CREATE:
+            policy = r["initial_policy"]
+            require(policy.keys() <= {"brief", "startup"}, "INVALID_REQUEST")
+            if "startup" in policy:
+                require(
+                    isinstance(policy["startup"], dict)
+                    and policy["startup"].keys() == {"audience", "required_outputs", "budget", "deadline"}
+                )
+                s["startup"] = policy["startup"]
+            spec = policy.get("brief")
+            if spec is not None:
+                compute(spec)
+                require(r["question"] == spec["question"] and r["owner"] == spec["owner"])
+            s.update(
+                question=r["question"],
+                owner=r["owner"],
+                mode=r["mode"],
+                brief=spec,
+                versions={k: 1 for k in (spec or {}).get("nodes", {})},
+                changes={},
+                edits={},
+                attachments={},
+                sources={},
+                decisions=[],
+                confirmations={},
+                approvals=[],
+                workflow_count=0,
+                review_count=0,
+                tasks={},
+                submissions={},
+            )
+            return {"project_uid": s["project_uid"], "policy_ref": s["policy_ref"]}, True
+        if a in (Action.OPEN, Action.STATUS, Action.RESUME):
+            require(r.get("requested_mode", s["mode"]) == s["mode"], "SCOPE_DENIED", status="denied")
+            require("task_ref" not in r or r["task_ref"] in s["tasks"], "INVALID_REFERENCE")
+            return status(w, s)
+        if a == Action.START:
+            return start(s, r)
+        if a == Action.APPROVE:
+            return self.approve(s, r)
+        require("workflow_id" in r, "INVALID_REFERENCE", "workflow_id")
+        if a in (Action.REGISTER, Action.REFRESH):
+            return source_action(w, s, r)
+        if a == Action.PLAN:
+            return plan(s, r)
+        if a == Action.RUN:
+            return task(w, s, r)
+        if a == Action.PREVIEW:
+            return preview(w, s, r)
+        if a == Action.APPLY:
+            return apply(w, s, r)
+        if a == Action.DECIDE:
+            refs = {row["ref"] for row in result(s)["rows"].values()}
+            require(
+                r["basis_refs"]
+                and set(r["basis_refs"]) <= refs
+                and r["choice_ref"] == f"REC-001@{s['content_rev']}"
+                and not source_holds(w, s),
+                "INVALID_REFERENCE",
+            )
+            require(
+                self.confirm and self.confirm("decision", r),
+                "APPROVAL_REQUIRED",
+                "decision",
+                "needs_approval",
+            )
+            ref = f"DEC-{len(s['decisions']) + 1:03}@1"
+            s["decisions"].append(dict(ref=ref, decision=r, actor=os.getuid()))
+            s["content_rev"] += 1
+            s.update(confirmations={}, package=None, review=None)
+            return {"decision_ref": ref}, True
+        if a == Action.PRODUCE:
+            return produce(w, s, r)
+        if a in (Action.ATTACH, Action.EDIT, Action.SAVE, Action.MERGE):
+            return edit(w, s, r)
+        if a == Action.REVIEW:
+            return review(w, s, r)
+        if a == Action.PACKAGE:
+            return package(w, s, r)
+        raise Problem("UNSUPPORTED_ACTION", status="unsupported")
+
+    def approve(self, s, r):
+        key = r["challenge_id"]
+        intent, info = challenge(s, key)
+        if key in ("recommendation", "production", "review", "handover"):
+            require(not source_holds(self.workspace, s) and not blockers(s), "RECHECK_REQUIRED")
+        if key == "handover":
+            require(not verify(self.workspace, s), "RECHECK_REQUIRED")
+        require(
+            self.confirm and self.confirm(key, dict(info, response=r["response"])),
+            "APPROVAL_REQUIRED",
+            key,
+            "needs_approval",
+        )
+        record = dict(
+            ref=f"APR-{len(s['approvals']) + 1:03}@1",
+            intent=intent,
+            actor=os.getuid(),
+            challenge=key,
+            response=r["response"],
+            at=datetime.now(timezone.utc).isoformat(),
+        )
+        s["approvals"].append(record)
+        s["confirmations"].pop(key, None)
+        if r["response"] == "approve":
+            s["confirmations"][key] = record
+        s["package"] = None
+        return {"approval_ref": record["ref"], "response": r["response"]}, True
+
+
+def request(state, action, **params):
+    keys = ["customer_id", "project_id", "purpose", "project_uid", "policy_ref", "workflow_id"]
+    envelope = {k: state[k] for k in keys if k in state}
+    envelope.update(
+        action=action,
+        schema_version="1.0",
+        operation_id=next_op(),
+        expected_content_rev=state["content_rev"],
+    )
+    return {**envelope, **params}
