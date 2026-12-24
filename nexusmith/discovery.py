@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 from threading import Event
 
-from .brief import TOPICS, compute, digest, encoded, numeric, phrase, require
+from .brief import TOPICS, compute, decode, digest, encoded, numeric, phrase, require
 from .intake import fragments
 from .specialists import Host
 from .workspace import read_local
@@ -96,6 +96,9 @@ def configure(commands):
         "pilot", help="Check a case against the proposal pilot criteria without sending data"
     )
     audit.add_argument("workspace", type=Path)
+    forms = audit.add_mutually_exclusive_group()
+    forms.add_argument("--form", type=Path, help="Write a blank human review for this exact revision")
+    forms.add_argument("--review", type=Path, help="Check a completed human review against this revision")
     audit.set_defaults(handler=pilot)
     parser = commands.add_parser("discover", help="Analyze authorized notes and produce a reviewable brief")
     parser.add_argument("sources", type=Path, nargs="+")
@@ -103,6 +106,8 @@ def configure(commands):
     parser.add_argument("--host", choices=("codex", "claude"), required=True)
     parser.add_argument("--model")
     parser.add_argument("--max-runs", type=int, default=5)
+    parser.add_argument("--budget-yen", type=int, help="Maximum total reserved expense for this invocation")
+    parser.add_argument("--max-yen-per-run", type=int, help="Pre-agreed upper bound per host session")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--out", type=Path, required=True)
     parser.set_defaults(handler=discover)
@@ -128,6 +133,53 @@ def pilot(args):
         issues.append({"code": "REBUTTAL_REQUIRED"})
     if (info.get("package") or {}).get("status") != "ready":
         issues.append({"code": "PACKAGE_NOT_READY"})
+    binding = digest(
+        [state["project_uid"], state["content_rev"], (state.get("bundle") or {}).get("hashes")]
+    )
+    form = dict(
+        binding=binding,
+        fictional=True,
+        reviewer="",
+        input_scope="",
+        storage="",
+        disclosure="",
+        citations_checked=None,
+        layout_checked=None,
+        recommendation_checked=None,
+        active_minutes=None,
+        rework_minutes=None,
+        unresolved=None,
+    )
+    if getattr(args, "form", None):
+        save(args.form.parent, args.form.name, form)
+    human = None
+    if getattr(args, "review", None):
+        entry = decode(read_local(args.review.parent, args.review.name))
+        require(set(entry) == set(form) and entry["binding"] == binding, "STALE_PILOT_REVIEW")
+        require(
+            entry["fictional"] is True
+            and all(phrase(entry[k], 500) for k in ("reviewer", "input_scope", "storage", "disclosure"))
+            and all(
+                type(entry[k]) is bool
+                for k in ("citations_checked", "layout_checked", "recommendation_checked")
+            )
+            and all(type(entry[k]) is int for k in ("active_minutes", "rework_minutes"))
+            and entry["active_minutes"] > 0
+            and 0 <= entry["rework_minutes"] <= entry["active_minutes"]
+            and isinstance(entry["unresolved"], list)
+            and all(phrase(x, 500) for x in entry["unresolved"]),
+            "INCOMPLETE_PILOT_REVIEW",
+        )
+        if entry["unresolved"] or not all(
+            entry[k] for k in ("citations_checked", "layout_checked", "recommendation_checked")
+        ):
+            issues.append(dict(code="HUMAN_REVIEW_PENDING"))
+        human = dict(
+            record=digest(entry),
+            active_minutes=entry["active_minutes"],
+            rework_minutes=entry["rework_minutes"],
+            unresolved=len(entry["unresolved"]),
+        )
     return dict(
         status="needs_input" if issues else "ok",
         issues=issues,
@@ -137,7 +189,11 @@ def pilot(args):
             files=len((state.get("bundle") or {}).get("hashes", {})),
             specialists=len(state["submissions"]),
             review=review.get("level"),
-            requires_human_check=["source permissions", "citation meaning", "layout", "actual work time"],
+            human_review=human,
+            pilot_complete=human is not None and not issues,
+            requires_human_check=[]
+            if human and not issues
+            else ["source permissions", "citation meaning", "layout", "actual work time"],
         ),
     )
 
@@ -290,13 +346,44 @@ def compile_brief(frame, nodes, outcomes, decision):
 
 def discover(args, host=None):
     require(1 <= args.max_runs <= 24 and len(args.sources) + len(args.research) <= 100)
+    budget = getattr(args, "budget_yen", None)
+    price = getattr(args, "max_yen_per_run", None)
+    require(
+        (budget is None and price is None)
+        or (type(budget) is int and budget >= 0 and type(price) is int and price > 0),
+        "INVALID_BUDGET",
+    )
     host = host or Host(args.host, args.model, args.timeout)
-    host.check()
     args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
     docs = documents(args.sources, 1)
     record = dict(host=host.name, model=host.model, documents=docs, runs=[], rounds=[])
+    if budget is not None:
+        record["budget"] = dict(limit_yen=budget, max_yen_per_run=price, reserved_yen=0)
+
+    def stop_before(roles):
+        count = len(record["runs"]) + len(roles)
+        over = budget is not None and count * price > budget
+        if count <= args.max_runs and not over:
+            return None
+        prior = record["rounds"][-1] if record["rounds"] else {}
+        owner = prior.get("frame", {}).get("owner", "Project owner")
+        return finish(
+            [
+                dict(
+                    code="BUDGET_LIMIT" if over else "RUN_LIMIT",
+                    owner=owner,
+                    pending=roles,
+                    unresolved=prior.get("gaps", []),
+                    question="Can you authorize a new invocation with sufficient budget and sessions for the pending analysis?",
+                )
+            ]
+        )
 
     def ask(role, instructions, data, schema):
+        if not record["runs"]:
+            host.check()
+        if budget is not None:
+            record["budget"]["reserved_yen"] += price
         prompt = SAFETY + instructions + "\n" + encoded(data).decode()
         output, tokens = host.structured(prompt, schema, Event())
         record["runs"].append(dict(role=role, input_digest=digest(prompt), tokens=tokens))
@@ -317,8 +404,8 @@ def discover(args, host=None):
 
     research = list(args.research)
     while True:
-        if len(record["runs"]) >= args.max_runs:
-            return finish([dict(code="RUN_LIMIT")])
+        if stopped := stop_before(["R01"]):
+            return stopped
         frame = ask(
             "R01", FRAME, dict(material=docs, topics=list(TOPICS), prior=record["rounds"][-1:]), ANALYSIS
         )
@@ -327,18 +414,16 @@ def discover(args, host=None):
         record["rounds"].append(snapshot)
         if not gaps:
             break
-        if (
-            any(g["reason"] in ("permission", "conflict") for g in gaps)
-            or not research
-            or len(record["runs"]) >= args.max_runs
-        ):
+        if any(g["reason"] in ("permission", "conflict") for g in gaps) or not research:
             return finish([dict(code="RESEARCH_REQUIRED", **g) for g in gaps])
+        if stopped := stop_before(["R01"]):
+            return stopped
         path = research.pop(0)
         more = documents([path], len(args.sources) + len(args.research) - len(research))
         snapshot["assignment"] = dict(role="AD02", questions=gaps, acquired=list(more))
         docs.update(more)
-    if len(record["runs"]) + 2 > args.max_runs:
-        return finish([dict(code="RUN_LIMIT")])
+    if stopped := stop_before(["Q01", "O01"]):
+        return stopped
     review = ask("Q01", CHALLENGE, dict(material=docs, assessment=snapshot), CRITIQUE)
     record["review"] = review
     if review["blockers"]:

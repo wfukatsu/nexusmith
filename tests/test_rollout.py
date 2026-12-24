@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
 import unittest
+from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
@@ -138,6 +139,98 @@ class Rollout(unittest.TestCase):
         self.grant.write_bytes(encoded(token))
         with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
             self.w.read()
+
+    def test_pinned_issuer_and_cross_project_withdrawal(self):
+        self.create("--knowledge", "guide@2")
+        original = self.case
+        first_grant, first_token = self.grant, self.grant.read_bytes()
+        with patch.dict(os.environ, {"NEXUSMITH_AUTHORITY": str(self.authority)}):
+            self.assertTrue(self.w.read()["knowledge"])
+            authority = decode(self.authority.read_bytes())
+            self.authority.write_bytes(encoded(dict(authority, issuer="another")))
+            with self.assertLogs("nexusmith.access", level="INFO") as logged:
+                with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
+                    self.w.read()
+            self.assertIn("decision=denied", logged.output[-1])
+        self.grant = self.root / "second.json"
+        self.issue(customer_id="another", project_id="beta")
+        self.authority.write_bytes(encoded(dict(authority, grant=str(self.grant))))
+        second = self.root / "second"
+        r = command(
+            "run",
+            ROOT / "examples/bakery.json",
+            "--mode",
+            "Auto",
+            "--out",
+            second,
+            "--customer",
+            "another",
+            "--project",
+            "beta",
+            "--authority",
+            self.authority,
+            "--knowledge",
+            "guide@2",
+        )
+        self.assertEqual(r["status"], "ok", r)
+        self.assertNotIn("another", first_token.decode())
+        self.issue(customer_id="another", project_id="beta", knowledge=[])
+        results = command("knowledge-impact", "guide@2", original, second)
+        self.assertEqual(sorted(use["held"] for use in results["uses"].values()), [False, True])
+        self.assertNotIn("another", json.dumps(results))
+        self.assertEqual(first_token, first_grant.read_bytes())
+
+    def test_medium_requirements_and_customer_isolation(self):
+        from nexusmith.render import FILES
+
+        targets = list(FILES)
+
+        def profile(customer, color):
+            return dict(
+                template(customer, customer, accent=color),
+                media=targets,
+                elements={k: ["evidence"] for k in targets},
+                checks={k: ["sources"] for k in targets},
+            )
+
+        catalog = [profile("client", "193765"), profile("other", "456789")]
+        with self.assertRaisesRegex(Problem, "NO_AUTHORIZED_TEMPLATE"):
+            select_template(catalog, "client", None, "internal", media=["model"])
+        with self.assertRaisesRegex(Problem, "INVALID_TEMPLATE"):
+            select_template([dict(catalog[0], checks={})], "client", None, "internal")
+        path = self.root / "catalog.json"
+        path.write_bytes(encoded(catalog))
+        self.create("--templates", path)
+        one = self.w.files(self.w.read()["bundle"])
+        self.assertNotIn(b"456789", one["ledger.json"])
+        self.assertNotIn(b'"other"', one["ledger.json"])
+        self.assertFalse(verify(self.w, self.w.read()))
+        self.issue(customer_id="other")
+        target = self.root / "other"
+        self.assertEqual(
+            command(
+                "run",
+                ROOT / "examples/bakery.json",
+                "--mode",
+                "Auto",
+                "--out",
+                target,
+                "--customer",
+                "other",
+                "--project",
+                "alpha",
+                "--authority",
+                self.authority,
+                "--templates",
+                path,
+            )["status"],
+            "ok",
+        )
+        w = Workspace(target)
+        two = w.files(w.read()["bundle"])
+        self.assertNotIn(b"193765", two["ledger.json"])
+        self.assertNotIn(b'"client"', two["ledger.json"])
+        self.assertFalse(verify(w, w.read()))
 
     def test_only_approved_procedures_survive_between_projects(self):
         for override in (

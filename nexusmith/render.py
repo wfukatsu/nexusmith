@@ -79,6 +79,17 @@ def derivations(spec, report):
                 )
 
 
+def milestones(spec, report):
+    for step in spec.get("roadmap", []):
+        row = report["rows"][step["basis"]]
+        dependency = ", ".join(step["after"]) or "Start"
+        yield (
+            "milestone." + step["id"],
+            step["id"] + "   " + step["name"],
+            f"{step['period']}  |  After: {dependency}  |  Basis: {row['ref']}",
+        )
+
+
 def pages(spec, report):
     if spec.get("profile") == "technical":
         yield (
@@ -116,6 +127,9 @@ def pages(spec, report):
     ]
     for i in range(0, len(inputs), 3):
         yield SECTION, "What the estimates depend on", inputs[i : i + 3]
+    steps = list(milestones(spec, report))
+    for i in range(0, len(steps), 3):
+        yield "Migration roadmap", "Milestones and dependencies", steps[i : i + 3]
     yield (
         "Next steps",
         "When to reconsider the recommendation",
@@ -244,6 +258,10 @@ def document(path, spec, report):
             props.append(OxmlElement("w:tblHeader"))
         for cell, value in zip(row.cells, fields):
             cell.text = value
+    if spec.get("roadmap"):
+        doc.add_heading("Migration roadmap", 1)
+        for _, title, body in milestones(spec, report):
+            doc.add_paragraph(title + "\n" + body).paragraph_format.keep_together = True
     doc.add_heading("Risks and follow-up", 1)
     doc.add_paragraph(spec["challenge"])
     doc.add_paragraph(spec["next"])
@@ -395,6 +413,11 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
             ]
         if media and key in spec["metrics"]:
             uses += [f"scene.json#{key}", f"model.obj#{key}", "comparison.mp4"]
+        for step in spec.get("roadmap", []):
+            if step["basis"] == key:
+                uses.extend(
+                    ["proposal.pptx#milestone." + step["id"], "proposal.docx#roadmap/" + step["id"]]
+                )
         entries[key] = dict(row, used_in=uses)
     entries["OPN-001"] = dict(
         type="opinion",

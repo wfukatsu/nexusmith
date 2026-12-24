@@ -1,7 +1,7 @@
 """Versioned specialist guidance shared by the two host adapters."""
 
 import re
-from .brief import ROSTER, require
+from .brief import ROSTER, phrase, require
 
 # Inputs, procedure, failure pattern, escalation boundary and review output.
 GUIDES = {
@@ -132,28 +132,72 @@ GUIDES = {
         "Unit cost, variance drivers and accountable owner",
     ),
 }
+DB_DOCS = "https://github.com/scalar-labs/docs-scalardb/blob/07f1d405c35c0f571144367a064e997c61f1bb69/docs/"
+DL_DOCS = "https://github.com/scalar-labs/docs-scalardl/blob/13285c8a5ff48c89c31ac9142b0fafaf0fb10578/docs/"
 PRODUCTS = {
     "ScalarDB": dict(
         version="3.20",
         checked="2026-12-25",
-        url="https://scalardb.scalar-labs.com/docs/latest/",
+        url=DB_DOCS + "requirements.mdx",
+        sources=[
+            dict(
+                locator="Core / Databases / PostgreSQL",
+                url=DB_DOCS + "requirements.mdx",
+                scope="Core",
+                claim="The 3.20 matrix lists PostgreSQL 13 through 17.",
+            ),
+            dict(
+                locator="Clustering and Encryption rows",
+                url=DB_DOCS + "features.mdx",
+                scope="Cluster",
+                claim="Clustering requires Enterprise Standard or Premium. The encryption feature is listed for Premium only.",
+            ),
+            dict(
+                locator="Maintenance Support",
+                url=DB_DOCS + "releases/release-support-policy.mdx",
+                scope="Commercial",
+                claim="Maintenance support requires a commercial license. Customer entitlement is unverified.",
+            ),
+        ],
         capability="Middleware for transactions and analytics across heterogeneous databases.",
     ),
     "ScalarDL": dict(
         version="3.14",
         checked="2026-12-25",
-        url="https://scalardl.scalar-labs.com/docs/latest/",
+        url=DL_DOCS + "requirements.mdx",
+        sources=[
+            dict(
+                locator="Databases / Relational databases / SQL Server",
+                url=DL_DOCS + "requirements.mdx",
+                scope="Community and Enterprise",
+                claim="The 3.14 matrix includes SQL Server 2019, 2022 and 2025 and excludes 2017.",
+            ),
+            dict(
+                locator="Client SDK / Java",
+                url=DL_DOCS + "requirements.mdx",
+                scope="Java client",
+                claim="Supported Oracle JDK versions include 8, 11, 17 and 21.",
+            ),
+            dict(
+                locator="Maintenance Support",
+                url=DL_DOCS + "releases/release-support-policy.mdx",
+                scope="Commercial",
+                claim="Maintenance support requires a commercial license. Customer entitlement is unverified.",
+            ),
+        ],
         capability="Middleware for detecting tampering in transactional systems.",
     ),
 }
 
 
 def playbook(role):
+    require(role in ROSTER, "UNDEFINED_ROLE")
     entry = ROSTER[role]
     family = re.sub("[0-9]+$", "", role)
+    require(role in GUIDES or family in GUIDES, "MISSING_PLAYBOOK", role)
     source, method, trap, limit, output = GUIDES[role if role in GUIDES else family]
     guide = dict(
-        id=role + "@1",
+        id=role + ("@2" if role in ("B07", "D09", "D10", "D11", "D12", "D13", "D05") else "@1"),
         question=entry["question"],
         inputs=source,
         procedure=method,
@@ -162,12 +206,30 @@ def playbook(role):
         boundary=limit,
         deliverable=output,
     )
+    if role == "B07":
+        guide["referral"] = (
+            "Return counsel with the supplied source reference, clause and document version, "
+            "the responsible legal professional and a precise unresolved question. Use 'unknown' for "
+            "missing clause or version and ask for the missing document. Do not give a legal opinion."
+        )
     if role in ("D09", "D10", "D11", "D12", "D13", "D05"):
         guide["product_index"] = PRODUCTS
         guide["qualification"] = (
             "Require a dated primary source for each version, edition, backend, topology, support and licensing claim. Classify requirements as met, unmet or unverified. The index does not establish compatibility, license rights, pricing or guarantees. Compare a non-Scalar option."
         )
     return guide
+
+
+def validate_referral(note):
+    referral = note.get("counsel")
+    require(
+        isinstance(referral, dict)
+        and set(referral) == {"ref", "clause", "version", "recipient", "question"}
+        and all(phrase(v, 500) for v in referral.values())
+        and referral["ref"] in note["basis_refs"]
+        and referral["recipient"] in ("in-house counsel", "attorney", "patent attorney"),
+        "COUNSEL_REFERRAL_REQUIRED",
+    )
 
 
 def catalogue():

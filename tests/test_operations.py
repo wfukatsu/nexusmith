@@ -241,6 +241,29 @@ class Operations(unittest.TestCase):
         call("approval.record", challenge_id="handover", response="approve")
         self.assertEqual(command("package", self.case)["result"]["status"], "ready")
         self.assertEqual(pilot(Namespace(workspace=self.case))["status"], "ok")
+        form = self.root / "human.json"
+        self.assertFalse(pilot(Namespace(workspace=self.case, form=form))["result"]["pilot_complete"])
+        entry = decode(form.read_bytes())
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_PILOT_REVIEW"):
+            pilot(Namespace(workspace=self.case, review=form))
+        entry.update(
+            reviewer="Mock",
+            input_scope="Test fixture",
+            storage="Local temporary directory",
+            disclosure="Fake host only",
+            citations_checked=True,
+            layout_checked=True,
+            recommendation_checked=True,
+            active_minutes=10,
+            rework_minutes=2,
+            unresolved=[],
+        )
+        form.write_text(json.dumps(entry))
+        self.assertTrue(pilot(Namespace(workspace=self.case, review=form))["result"]["pilot_complete"])
+        entry["binding"] = "old"
+        form.write_text(json.dumps(entry))
+        with self.assertRaisesRegex(Problem, "STALE_PILOT_REVIEW"):
+            pilot(Namespace(workspace=self.case, review=form))
         summary = command("usage", self.case)
         self.assertGreater(len(summary["attempts"]), 13)
         self.assertIsNone(summary["confirmed_yen"])

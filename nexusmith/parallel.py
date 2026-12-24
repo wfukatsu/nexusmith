@@ -52,6 +52,8 @@ def snapshot(s):
                 "workflow_id",
                 "content_rev",
                 "policy_ref",
+                "model_policy",
+                "model_policy_path",
                 "mode",
                 "brief",
                 "versions",
@@ -387,6 +389,8 @@ class Coordinator:
                 self.started += 1
             error = None
             try:
+                # A resource or model grant may have been revoked while a session was queued.
+                check(self.ws.read())
                 answer, tokens = self.host.run(packet, self.cancelled)
                 answer = assess(packet, answer)
             except Problem as exc:

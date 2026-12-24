@@ -18,6 +18,11 @@ def configure(commands):
     )
     p.add_argument("workspace", type=Path)
     p.add_argument("receipt")
+    p.add_argument(
+        "--interrupted",
+        action="store_true",
+        help="Hold a registered resource until a fresh, complete receipt is verified",
+    )
     p.set_defaults(handler=receive)
     p = commands.add_parser(
         "fit", help="Reconcile independent, source-linked assessments of Scalar requirements"
@@ -98,6 +103,8 @@ def holds(workspace, state):
         try:
             if (
                 item["revoked"]
+                or item.get("interrupted")
+                or item.get("unconfirmed")
                 or expired(item)
                 or digest(workspace.read_file(workspace.inbox, item["file"], 8_000_000)) != item["digest"]
             ):
@@ -137,6 +144,20 @@ def extract_source(receipt, data):
     return dict(fragments(data, Path(receipt["file"]).suffix.lower()))
 
 
+def impact(state, bindings):
+    from .render import ledger
+
+    report = result(state)
+    entries = ledger(
+        state["brief"], report, state["content_rev"], (state.get("bundle") or {}).get("media", False)
+    )["entries"]
+    affected = set(bindings)
+    for key, row in entries.items():
+        if affected.intersection(ref.partition("@")[0] for ref in row.get("basis_refs", [])):
+            affected.add(key)
+    return dict(affected=sorted(affected), locations={k: entries[k]["used_in"] for k in sorted(affected)})
+
+
 def receive(args):
     from .organization import access
 
@@ -157,11 +178,18 @@ def receive(args):
     def register(s, r):
         sources = s.setdefault("imports", {})
         old = sources.get(key)
-        if receipt["revoked"]:
+        if receipt["revoked"] or getattr(args, "interrupted", False):
             require(old, "INVALID_REFERENCE")
-            old["revoked"] = True
+            reason = "revoked" if receipt["revoked"] else "interrupted"
+            if old.get(reason):
+                return dict(ref=old["ref"], reused=True, held=True), False
+            affected = impact(s, old["bindings"].values())
+            old[reason] = True
+            if reason == "revoked":
+                old["revoked_at"] = datetime.now(timezone.utc).isoformat()
             invalidate(s)
-            return dict(ref=old["ref"], revoked=True), True
+            s["content_rev"] += 1
+            return dict(ref=old["ref"], held=True, **{reason: True}, **affected), True
         required = {
             "version",
             "retrieved_at",
@@ -188,28 +216,63 @@ def receive(args):
         )
         require(all(v in s["brief"]["nodes"] for v in bindings.values()), "INVALID_REFERENCE")
         selected = {k: rows[k] for k in bindings}
+        unconfirmed = []
+        if receipt["provider"] == "nexus-architect":
+            for locator, finding in selected.items():
+                target = bindings[locator]
+                if finding["withdrawn"] or (
+                    not target.startswith("AS-")
+                    and (finding["verification"] != "verified" or finding.get("unresolved"))
+                ):
+                    unconfirmed.append(locator)
+            if old:
+                missing = (old["bindings"].keys() | set(old.get("unconfirmed", []))) - bindings.keys()
+                unconfirmed.extend(sorted(missing))
         require(len(encoded(selected)) <= 100_000, "TOO_MANY_FRAGMENTS")
         if old and old["version"] == receipt["version"]:
+            if old.get("interrupted"):
+                require(
+                    not old["revoked"]
+                    and all(
+                        old[k] == v for k, v in receipt.items() if k not in ("retrieved_at", "valid_until")
+                    )
+                    and datetime.fromisoformat(receipt["retrieved_at"])
+                    > datetime.fromisoformat(old["retrieved_at"]),
+                    "FRESH_RECEIPT_REQUIRED",
+                )
+                old.update(receipt, interrupted=False)
+                invalidate(s)
+                s["content_rev"] += 1
+                return dict(
+                    ref=old["ref"],
+                    resumed=True,
+                    held=bool(old.get("unconfirmed")),
+                    **impact(s, bindings.values()),
+                ), True
             require(not old["revoked"] and all(old[k] == v for k, v in receipt.items()), "VERSION_CONFLICT")
-            return dict(ref=old["ref"], reused=True), False
+            return dict(ref=old["ref"], reused=True, held=bool(old.get("unconfirmed"))), False
         if old:
             require(
                 datetime.fromisoformat(receipt["retrieved_at"])
-                > datetime.fromisoformat(old["retrieved_at"]),
+                > datetime.fromisoformat(old.get("revoked_at", old["retrieved_at"])),
                 "STALE_SOURCE",
             )
         index = old["index"] if old else len(sources) + 1
         revision = old["revision"] + 1 if old else 1
         ref = f"EXT-{index:03}@{revision}"
-        sources[key] = dict(receipt, ref=ref, index=index, revision=revision, excerpts=selected)
+        sources[key] = dict(
+            receipt, ref=ref, index=index, revision=revision, excerpts=selected, unconfirmed=unconfirmed
+        )
         affected = set(bindings.values()) | (set(old["bindings"].values()) if old else set())
-        for k, row in result(s)["rows"].items():
-            if affected.intersection(row.get("inputs", [])):
-                affected.add(k)
         invalidate(s)
         s["content_rev"] += 1
         return dict(
-            ref=ref, affected=sorted(affected), previous=old["ref"] if old else None, review_required=True
+            ref=ref,
+            **impact(s, affected),
+            previous=old["ref"] if old else None,
+            review_required=True,
+            held=bool(unconfirmed),
+            unconfirmed=unconfirmed,
         ), True
 
     return workspace.transact(request(state, "resource.receive", receipt=receipt), register)
@@ -219,5 +282,5 @@ def citations(state):
     return [
         {k: row[k] for k in ("ref", "provider", "resource", "version", "scope", "bindings", "excerpts")}
         for row in state.get("imports", {}).values()
-        if not row["revoked"]
+        if not row["revoked"] and not row.get("interrupted") and not row.get("unconfirmed")
     ]

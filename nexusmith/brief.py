@@ -13,7 +13,6 @@ from .advisory import ROLES
 from .ledger import BINARY, Record, order
 
 ROOT = Path(__file__).parent
-ROSTER = json.loads((ROOT / "roles.json").read_text(encoding="utf-8"))
 TOPICS = {
     **ROLES,
     "aws": ("F02",),
@@ -93,6 +92,31 @@ def phrase(value, limit=100):
     )
 
 
+def load_roster(raw):
+    roster = decode(raw)
+    counts = dict(O=1, AD=9, R=3, B=7, I=7, D=13, A=7, S=7, F=11, U=7, C=6, Q=4)
+    expected = {f"{prefix}{i:02}" for prefix, n in counts.items() for i in range(1, n + 1)} | {"T05"}
+    require(
+        isinstance(roster, dict)
+        and roster.keys() == expected
+        and all(set(roles) <= expected for roles in TOPICS.values())
+        and all(
+            isinstance(v, dict)
+            and set(v) == {"name", "question", "check"}
+            and all(phrase(field, 1000) for field in v.values())
+            for v in roster.values()
+        ),
+        "INVALID_ROSTER",
+    )
+    references = re.compile(r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{2}(?![A-Za-z0-9])")
+    for role, fields in roster.items():
+        require(set(references.findall(" ".join(fields.values()))) <= expected, "UNDEFINED_ROLE", role)
+    return roster
+
+
+ROSTER = load_roster((ROOT / "roles.json").read_bytes())
+
+
 def team(tags):
     result = {"O01"}
     for tag in tags:
@@ -128,7 +152,7 @@ def compute(spec, revisions=None):
     """Use exact values for all decisions. Missing values propagate explicitly."""
     require(
         isinstance(spec, dict)
-        and REQUIRED <= spec.keys() <= REQUIRED | {"checks", "scope", "comparison", "profile"}
+        and REQUIRED <= spec.keys() <= REQUIRED | {"checks", "scope", "comparison", "profile", "roadmap"}
     )
     require(spec.get("profile", "executive") in ("executive", "technical"), "UNKNOWN_PROFILE")
     require(all(phrase(spec[k], 36 if k in ("title", "question", "owner") else 100) for k in TEXT))
@@ -138,6 +162,26 @@ def compute(spec, revisions=None):
     require(isinstance(spec["topics"], list) and len(spec["topics"]) <= 83)
     team(spec["topics"])
     require(isinstance(nodes, dict) and 1 <= len(nodes) <= 300, path="nodes")
+    if "roadmap" in spec:
+        steps = spec["roadmap"]
+        require(isinstance(steps, list) and 1 <= len(steps) <= 24, "INVALID_ROADMAP")
+        seen = set()
+        for step in steps:
+            require(
+                isinstance(step, dict)
+                and set(step) == {"id", "name", "period", "after", "basis"}
+                and re.fullmatch(r"M[0-9]{2}", step["id"])
+                and step["id"] not in seen
+                and phrase(step["name"], 32)
+                and phrase(step["period"], 24)
+                and isinstance(step["after"], list)
+                and len(step["after"]) <= 3
+                and len(set(step["after"])) == len(step["after"])
+                and set(step["after"]) <= seen
+                and step["basis"] in nodes,
+                "INVALID_ROADMAP",
+            )
+            seen.add(step["id"])
     require(
         isinstance(metrics, list)
         and 1 <= len(metrics) <= 3

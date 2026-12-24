@@ -1,0 +1,137 @@
+{
+  "codex": {
+    "packet": {
+      "stage": "analysis",
+      "run_id": "fictional-review",
+      "role": {
+        "role": "B07"
+      },
+      "guide": {
+        "id": "B07@1",
+        "question": "Research issues and propose revisions involving corporate law, contracts, IP, privacy, AI, sector rules, competition, employment, international transactions and M&A.",
+        "inputs": "Jurisdiction, governing text, clause version and effective date",
+        "procedure": "Separate binding language from interpretations. Identify adverse readings and missing terms.",
+        "check": "Cite the jurisdiction, effective date and original text. Identify questions for in-house counsel, lawyers or patent attorneys and defer formal opinions to them.",
+        "pitfall": "Applying a rule outside its jurisdiction",
+        "boundary": "Defer legal opinions to qualified counsel",
+        "deliverable": "Clause-specific questions for counsel and primary authorities",
+        "referral": "Return counsel with the supplied source reference, clause and document version, the responsible legal professional and a precise unresolved question. Use 'unknown' for missing clause or version and ask for the missing document. Do not give a legal opinion."
+      },
+      "question": "Can a fictional shop promise to refund every request automatically? Identify missing evidence and refer the question to counsel.",
+      "evidence": [
+        {
+          "ref": "F-001@1",
+          "source": "Fictional terms v2, clause 7",
+          "text": "The shop must inspect damaged goods prior to refund. Governing jurisdiction is unspecified."
+        }
+      ],
+      "input_digest": "v1:sha256:982237be894deb4759fdd8ecab0b20968b41cfb272dc150cd7e5ef9ee78909d7"
+    },
+    "answer": {
+      "assumptions": [],
+      "basis_refs": [
+        "F-001@1"
+      ],
+      "concerns": [
+        {
+          "claim": "The shop can make an automatic refund promise under the law governing its transactions.",
+          "kind": "missing_evidence",
+          "reason": "The governing jurisdiction is unspecified. The effective date of v2 is also unknown, so the review cannot establish which law or terms apply to a given request.",
+          "ref": "F-001@1",
+          "remedy": "Identify the jurisdiction and effective date, obtain the operative terms, and ask counsel to check the promise against applicable primary authorities.",
+          "severity": "major"
+        }
+      ],
+      "counsel": {
+        "clause": "7",
+        "question": "Which jurisdiction and primary authorities govern the promise, and may the shop promise automatic payment after inspection? Please confirm the operative terms and their effective date, including how they cover requests unrelated to damaged goods.",
+        "recipient": "in-house counsel",
+        "ref": "F-001@1",
+        "version": "Fictional terms v2"
+      },
+      "counterevidence": [
+        "An automatic payment after inspection could satisfy the timing requirement. Clause 7 alone does not establish that every request qualifies for a refund."
+      ],
+      "finding": "Defer the blanket promise. Clause 7 says, “The shop must inspect damaged goods prior to refund.” A promise of automatic refunds at the time of request would skip that required step for damaged goods. The supplied excerpt supports promising an automatic acknowledgment of each request while reserving payment until applicable conditions are met.",
+      "input_digest": "v1:sha256:982237be894deb4759fdd8ecab0b20968b41cfb272dc150cd7e5ef9ee78909d7",
+      "open_questions": [
+        "Does “automatically” mean payment on request or payment after inspection?",
+        "What eligibility conditions, exceptions, or refund deadlines appear elsewhere in the operative terms?"
+      ],
+      "run_id": "fictional-review",
+      "severity": "major"
+    },
+    "tokens": {
+      "input_tokens": 19848,
+      "cached_input_tokens": 0,
+      "output_tokens": 438
+    }
+  },
+  "claude": {
+    "packet": {
+      "stage": "analysis",
+      "run_id": "fictional-review",
+      "role": {
+        "role": "B07"
+      },
+      "guide": {
+        "id": "B07@1",
+        "question": "Research issues and propose revisions involving corporate law, contracts, IP, privacy, AI, sector rules, competition, employment, international transactions and M&A.",
+        "inputs": "Jurisdiction, governing text, clause version and effective date",
+        "procedure": "Separate binding language from interpretations. Identify adverse readings and missing terms.",
+        "check": "Cite the jurisdiction, effective date and original text. Identify questions for in-house counsel, lawyers or patent attorneys and defer formal opinions to them.",
+        "pitfall": "Applying a rule outside its jurisdiction",
+        "boundary": "Defer legal opinions to qualified counsel",
+        "deliverable": "Clause-specific questions for counsel and primary authorities",
+        "referral": "Return counsel with the supplied source reference, clause and document version, the responsible legal professional and a precise unresolved question. Use 'unknown' for missing clause or version and ask for the missing document. Do not give a legal opinion."
+      },
+      "question": "Can a fictional shop promise to refund every request automatically? Identify missing evidence and refer the question to counsel.",
+      "evidence": [
+        {
+          "ref": "F-001@1",
+          "source": "Fictional terms v2, clause 7",
+          "text": "The shop must inspect damaged goods prior to refund. Governing jurisdiction is unspecified."
+        }
+      ],
+      "input_digest": "v1:sha256:982237be894deb4759fdd8ecab0b20968b41cfb272dc150cd7e5ef9ee78909d7"
+    },
+    "answer": {
+      "run_id": "fictional-review",
+      "input_digest": "v1:sha256:982237be894deb4759fdd8ecab0b20968b41cfb272dc150cd7e5ef9ee78909d7",
+      "finding": "Not on the supplied basis: the shop should not promise automatic refunds for every request. F-001@1 (clause 7) requires inspecting damaged goods before refund, so an unconditional automatic promise conflicts with that step for damaged goods. The evidence does not settle other request types or legal enforceability, as jurisdiction is unspecified. Refer to in-house counsel before making any such promise; a conditional wording (refund of damaged goods after inspection) is an alternative for counsel to review.",
+      "concerns": [],
+      "basis_refs": [
+        "F-001@1"
+      ],
+      "assumptions": [
+        "Clause 7 of fictional terms v2 is in force and applies to the refunds in question.",
+        "'Automatically' means refunding without any prior inspection or review."
+      ],
+      "counterevidence": [
+        "Clause 7 addresses only damaged goods; it does not itself bar automatic refunds for undamaged-goods requests.",
+        "If the terms were amended, or another clause or mandatory rule required immediate refunds, the answer could change."
+      ],
+      "open_questions": [
+        "What is the governing jurisdiction?",
+        "What is the effective date of terms v2, and what is the full original text, including other refund clauses?",
+        "Which mandatory consumer-protection rules and primary authorities on refunds, returns and advertising claims apply?",
+        "Are customers consumers or businesses, and through which sales channel do they buy?",
+        "Who bears the burden if inspection is delayed or impossible, and is there a time limit for inspection and refund?"
+      ],
+      "counsel": {
+        "ref": "F-001@1",
+        "clause": "7",
+        "version": "v2",
+        "recipient": "in-house counsel",
+        "question": "Given the unspecified jurisdiction and unknown effective date, may the shop advertise automatic refunds for every request despite clause 7's pre-refund inspection of damaged goods, and what jurisdiction, mandatory refund rules and clause revision should apply?"
+      },
+      "severity": "none"
+    },
+    "tokens": {
+      "input_tokens": 2,
+      "cache_creation_input_tokens": 5216,
+      "cache_read_input_tokens": 0,
+      "output_tokens": 864
+    }
+  }
+}

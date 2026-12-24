@@ -1,6 +1,8 @@
 """Build a reproducible, local review candidate. No signing, publishing or license decision."""
 
 from datetime import date
+from dataclasses import replace
+import re
 from hashlib import sha256
 from importlib.metadata import distribution
 from io import BytesIO
@@ -12,7 +14,7 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from .brief import decode, encoded, require
-from .release import Component, PLUGIN_FILES, Release, Scan, evidence
+from .release import Component, PLUGIN_FILES, Release, Scan, Run, Finding, evidence
 from .workspace import read_local
 
 MODULES = """
@@ -31,6 +33,9 @@ def configure(commands):
     target = p.add_mutually_exclusive_group(required=True)
     target.add_argument("--out", type=Path)
     target.add_argument("--check", type=Path)
+    p.add_argument(
+        "--evidence", type=Path, help="Trusted compatibility and scan results for this exact archive"
+    )
     p.set_defaults(handler=candidate)
 
 
@@ -106,15 +111,41 @@ def assemble(root):
         sha256(bundle).hexdigest(),
         tuple(raw),
         components,
-        ("claude@pending", "codex@pending"),
-        ("previous-stable",),
+        (),
+        (),
     )
     return release, bundle, encoded(dict(sha256=release.sha256, files=hashes, dependencies=edges))
 
 
-def write(folder, release, bundle, manifest, day):
-    scan = Scan(release.sha256, "", "", False, False, False, False)
-    blockers = evidence(folder, release, bundle, scan, [], day)
+def verification_inputs(release, path):
+    if path is None:
+        return release, Scan(release.sha256, "", "", False, False, False, False), []
+    data = decode(read_local(path.parent, path.name))
+    require(data["sha256"] == release.sha256, "CANDIDATE_MISMATCH")
+    hosts, previous = tuple(data["hosts"]), tuple(data["old_cases"])
+    require(
+        len(set(hosts)) == len(hosts)
+        and len(set(previous)) == len(previous)
+        and {h.partition("@")[0] for h in hosts} == {"claude", "codex"}
+        and previous
+        and all(re.fullmatch(r"(?:claude|codex)@[0-9][\w.-]*/[\w.-]+/python[0-9.]+", h) for h in hosts)
+        and all(re.fullmatch(r"[\w.-]+", version) for version in previous),
+        "INVALID_MATRIX",
+    )
+    runs = [Run(**item) for item in data["runs"]]
+    source = data["scan"]
+    require(
+        source["sha256"] == release.sha256 and all(row.sha256 == release.sha256 for row in runs),
+        "CANDIDATE_MISMATCH",
+    )
+    findings = tuple(Finding(row["identifier"], row["remediation"], None) for row in source["findings"])
+    scan = Scan(**dict(source, findings=findings))
+    return replace(release, hosts=hosts, old_cases=previous), scan, runs
+
+
+def write(folder, release, bundle, manifest, day, results=None):
+    release, scan, runs = verification_inputs(release, results)
+    blockers = evidence(folder, release, bundle, scan, runs, day)
     for name, data in (("plugin.zip", bundle), ("inventory.json", manifest)):
         with (folder / name).open("xb") as stream:
             stream.write(data)
@@ -131,14 +162,14 @@ def candidate(args):
             expected = Path(tmp) / "expected"
             day = decode(read_local(args.check, "verification.json"))["checked_at"]
             date.fromisoformat(day)
-            blockers = write(expected, release, bundle, manifest, day)
+            blockers = write(expected, release, bundle, manifest, day, args.evidence)
             for file in expected.iterdir():
                 require(
                     read_local(args.check, file.name) == file.read_bytes(), "CANDIDATE_MISMATCH", file.name
                 )
     else:
         require(not args.out.exists(), "DIRECTORY_NOT_EMPTY")
-        blockers = write(args.out, release, bundle, manifest, day)
+        blockers = write(args.out, release, bundle, manifest, day, args.evidence)
     return dict(
         sha256=release.sha256,
         components=len(release.components),
