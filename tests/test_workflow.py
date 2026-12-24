@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,7 @@ import unittest
 
 from openpyxl import load_workbook
 from pptx import Presentation
-from nexusmith.brief import Problem, ROOT, ROSTER, compute, decode, digest
+from nexusmith.brief import Problem, RATIO_UNITS, ROOT, ROSTER, VERDICT_UNITS, compute, decode, digest
 from nexusmith.changes import next_op
 from nexusmith.edits import elements
 from nexusmith.inspection import inspect
@@ -26,10 +27,26 @@ def example(name="maintenance"):
 
 class Evaluation(unittest.TestCase):
     def test_role_catalogue_matches_all_concept_definitions(self):
-        lines = (ROOT.parent / "CONCEPT.md").read_text(encoding="utf-8").splitlines()
+        concept = (ROOT.parent / "CONCEPT.md").read_text(encoding="utf-8")
+        lines = concept.split('<a id="roles">', 1)[1].split('<a id="operations">', 1)[0].splitlines()
+        definitions = [
+            [cell.strip() for cell in line.strip("|").split("|")]
+            for line in lines
+            if re.match(r"^\| [A-Z]{1,2}\d{2} \|", line)
+        ]
         self.assertEqual(83, len(ROSTER))
-        for role, item in ROSTER.items():
-            self.assertIn("| " + " | ".join([role, *item.values()]) + " |", lines)
+        self.assertCountEqual(ROSTER, [row[0] for row in definitions])
+        # The concept is in Japanese. Match role IDs, field structure and handoffs
+        # across translations, including which roles may sign off on other work.
+        refs = re.compile(r"(?<![A-Za-z0-9])[A-Z]{1,2}\d{2}(?![A-Za-z0-9])")
+        for role, name, question, check in definitions:
+            with self.subTest(role=role):
+                item = ROSTER[role]
+                self.assertEqual(set(item), {"name", "question", "check"})
+                for key, source in (("name", name), ("question", question), ("check", check)):
+                    self.assertTrue(source and item[key].strip())
+                    self.assertCountEqual(refs.findall(source), refs.findall(item[key]))
+                    self.assertFalse(set(refs.findall(item[key])) - ROSTER.keys())
 
     def test_bakery_boundary_and_false_claim(self):
         case = example("bakery")
@@ -48,6 +65,53 @@ class Evaluation(unittest.TestCase):
             for n, passed in [(limit - 1, False), (limit, True)]:
                 case["nodes"]["AS-004"]["value"] = str(n)
                 self.assertIs(compute(case)["rows"]["CR-002"]["exact"], passed)
+
+    def test_english_examples_and_legacy_unit_identifiers(self):
+        spec = example("bakery")
+        report = compute(spec)
+        self.assertEqual(spec["nodes"]["AS-002"]["unit"], "ratio")
+        self.assertEqual(spec["nodes"]["CR-002"]["unit"], "verdict")
+        self.assertEqual(report["rows"]["CR-002"]["display"], "Pass")
+        self.assertEqual(report["rows"]["AS-002"]["display"], "30.00%")
+        self.assertEqual(report["rows"]["E-001"]["display"], "13.51 months")
+        self.assertEqual(report["rows"]["CALC-009"]["display"], "23 orders/day")
+        self.assertEqual(report["rows"]["F-002"]["display"], "1,850 JPY/order")
+        self.assertEqual(compute(example())["rows"]["CR-001"]["display"], "Fail")
+        for node in spec["nodes"].values():
+            if node["unit"] == "ratio":
+                (node["unit"],) = RATIO_UNITS - {"ratio"}
+            if node["unit"] == "verdict":
+                (node["unit"],) = VERDICT_UNITS - {"verdict"}
+        legacy = compute(spec)
+        self.assertEqual(legacy["criteria"], report["criteria"])
+        self.assertEqual(legacy["rows"]["AS-002"]["display"], "30.00%")
+
+    def test_customer_text_survives_english_rendering(self):
+        spec = example()
+        # Use a real non-English title from the project documentation.
+        title = (ROOT.parent / "CONCEPT.md").read_text(encoding="utf-8").splitlines()[0].lstrip("# ")
+        self.assertFalse(title.isascii())
+        spec["title"] = title
+        report = compute(spec)
+        files = render(spec, report, 1)
+        self.assertFalse(inspect(files, spec, report, 1))
+        self.assertIn(title, files["analysis.md"].decode())
+        self.assertIn("## Assessment and recommendation", files["analysis.md"].decode())
+
+    def test_archived_template_requires_exact_original_files_and_matching_claims(self):
+        spec = example()
+        report = compute(spec)
+        files = render(spec, report, 1)
+        files["qa.md"] = files["qa.md"].replace(b"What supports this decision?", b"Evidence")
+        hashes = {name: digest(data) for name, data in files.items()}
+        self.assertFalse(inspect(files, spec, report, 1, hashes=hashes, legacy=True))
+        self.assertTrue(inspect(files, spec, report, 1, hashes=hashes))
+        changed = dict(spec, challenge="An unrelated objection")
+        issues = inspect(files, changed, compute(changed), 1, hashes=hashes, legacy=True)
+        self.assertIn("UNBOUND_CLAIM", [item["code"] for item in issues])
+        files["qa.md"] += b"extra claim"
+        issues = inspect(files, spec, report, 1, hashes=hashes, legacy=True)
+        self.assertEqual(issues, [{"file": "qa.md", "code": "MANUAL_EDIT", "path": ""}])
 
     def test_missing_budget_unit_tax_cycle(self):
         case = example()
@@ -79,7 +143,7 @@ class Evaluation(unittest.TestCase):
         files["flow.drawio"] = files["flow.drawio"].replace(b'source="n0"', b'source="n1"')
         deck = Presentation(BytesIO(files["proposal.pptx"]))
         box = deck.slides[0].shapes.add_textbox(12, 12, 100, 100)
-        box.text = "運用費を30%削減"
+        box.text = "Cut operating costs by 30%"
         dest = BytesIO()
         deck.save(dest)
         files["proposal.pptx"] = dest.getvalue()
@@ -96,9 +160,9 @@ class Evaluation(unittest.TestCase):
         order.insert(0, order[-1])
         dest = BytesIO()
         slides.save(dest)
-        original, updated = elements("x.pptx", dest.getvalue(), {"E-003": "差替後"})
+        original, updated = elements("x.pptx", dest.getvalue(), {"E-003": "Updated value"})
         actual, _ = elements("x.pptx", updated)
-        self.assertEqual(actual, {**original, "E-003": "差替後"})
+        self.assertEqual(actual, {**original, "E-003": "Updated value"})
         slides.slides[0].shapes.add_textbox(1, 2, 3, 4).text = "duplicate"
         slides.slides[0].shapes[-1].name = "E-003"
         dest = BytesIO()
@@ -178,7 +242,7 @@ class Workflow(unittest.TestCase):
                 {
                     "op": "replace",
                     "target_ref": f"F-012@{n}",
-                    "reason": "原本訂正",
+                    "reason": "Source correction",
                     "fields": {"value": value},
                 }
             ],
@@ -211,7 +275,7 @@ class Workflow(unittest.TestCase):
     def test_change_replay_rebuild_and_revert_preserve_history(self):
         before = self.draft()
         path = self.ws.root / before["directory"]
-        (path / "qa.md").write_text("人の補足", encoding="utf-8")
+        (path / "qa.md").write_text("Reviewer note", encoding="utf-8")
         self.assertTrue(verify(self.ws, self.ws.read()))
         plan = self.preview()
         self.assertEqual(plan["criterion"]["after"], "pass")
@@ -225,7 +289,7 @@ class Workflow(unittest.TestCase):
         after = self.draft()
         self.assertEqual(after["manual_edits"], ["qa.md"])
         self.assertEqual(after["hashes"]["flow.drawio"], before["hashes"]["flow.drawio"])
-        self.assertEqual((path / "qa.md").read_text(encoding="utf-8"), "人の補足")
+        self.assertEqual((path / "qa.md").read_text(encoding="utf-8"), "Reviewer note")
         self.assertEqual(self.ws.read(1)["brief"]["nodes"]["F-012"]["value"], "120000000")
         self.assertFalse(verify(self.ws, self.ws.read()))
         plan2 = self.preview("120000000")
@@ -257,7 +321,7 @@ class Workflow(unittest.TestCase):
         src = dict(
             project_uid=uid,
             version="v1",
-            quotes={"F-012": dict(value="120000000", unit="円/年", tax="excluding", locator="row-1")},
+            quotes={"F-012": dict(value="120000000", unit="JPY/year", tax="excluding", locator="row-1")},
         )
         file = self.ws.inbox / "quote.json"
         file.write_text(json.dumps(src))
@@ -272,7 +336,7 @@ class Workflow(unittest.TestCase):
         file.write_text(json.dumps(src))
         self.assertEqual(self.call("project.status")["verdict"], "unknown")
         self.assertTrue(self.call("source.refresh", source_ref="SRC-001@1")["held"])
-        candidate = dict(key, source_version="v2", locator="row-1", value="100000000", unit="円/年")
+        candidate = dict(key, source_version="v2", locator="row-1", value="100000000", unit="JPY/year")
         p = self.call("change.preview", target_ref="F-012@1", candidate=candidate)
         self.assertEqual(self.api.invoke(self.apply_request(p, self.sign(p["change_id"])))["status"], "ok")
         self.assertEqual(self.call("project.status")["verdict"], "pass")
@@ -284,8 +348,8 @@ class Workflow(unittest.TestCase):
     def test_real_task_return_review_package_and_revoke(self):
         tasks = self.call(
             "plan.build",
-            goal="提案",
-            stage_names=["分析"],
+            goal="Proposal",
+            stage_names=["Analysis"],
             capability_requirements=["scalar"],
             outputs=list(FILES),
             constraints={},
@@ -303,7 +367,7 @@ class Workflow(unittest.TestCase):
                     task_ref=ref,
                     basis_refs=["F-012@1"],
                     severity="none",
-                    finding="検算用の架空の回答",
+                    finding="Sample finding for the verification test",
                     usage=3,
                 )
                 (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(data))
@@ -347,11 +411,11 @@ class Workflow(unittest.TestCase):
         self.draft()
         self.call(
             "decision.record",
-            question="更新するか",
+            question="Should we renew?",
             choice_ref="REC-001@1",
             basis_refs=["E-003@1"],
-            reason="見積の確認",
-            revisit_if=["費用の変更"],
+            reason="Review the quote",
+            revisit_if=["Cost change"],
         )
         self.assertEqual(self.ws.read()["decisions"][0]["decision"]["choice_ref"], "REC-001@1")
         self.assertEqual(self.ws.read()["content_rev"], 2)
@@ -371,8 +435,8 @@ class Workflow(unittest.TestCase):
         self.sign("question")
         self.start()
         params = dict(
-            goal="検討",
-            stage_names=["分析"],
+            goal="Assessment",
+            stage_names=["Analysis"],
             capability_requirements=["ai", "security", "legal"],
             outputs=list(FILES),
             constraints={"unavailable": ["Q01"]},
@@ -462,6 +526,6 @@ class Workflow(unittest.TestCase):
                     operation_id=p["proposed_operation_id"],
                 )
             data = decode((self.ws.root / updated["directory"] / file.name).read_bytes())
-            self.assertEqual(data["title"], "manual" if conflict else "600,000,000 円")
+            self.assertEqual(data["title"], "manual" if conflict else "600,000,000 JPY")
             self.assertEqual(data["other"], "manual")
             self.assertEqual(digest(file.read_bytes()), version)

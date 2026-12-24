@@ -27,7 +27,7 @@ def fragments(data, ext):
                     "UNSAFE_ARCHIVE",
                 )
                 if sheet.sheet_state != "visible":
-                    yield sheet.title, "非表示シートは取得対象外"
+                    yield sheet.title, "Hidden sheets are excluded from extraction."
                     continue
                 for row in sheet.rows:
                     for c in row:

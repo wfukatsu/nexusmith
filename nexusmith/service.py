@@ -71,6 +71,7 @@ def verify(workspace, state):
         state["content_rev"],
         bundle["media"],
         bundle["hashes"],
+        legacy="template" not in bundle,
     )
     if bundle["rev"] != state["content_rev"]:
         problems.append({"code": "STALE_REVISION"})
@@ -308,6 +309,7 @@ def produce(workspace, s, r):
     directory = workspace.write_files(data, rev)
     bundle = dict(
         directory=directory,
+        template="en-v1",
         rev=rev,
         hashes={f: digest(b) for f, b in data.items()},
         media=media,

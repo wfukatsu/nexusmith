@@ -15,10 +15,14 @@ from .workspace import Workspace
 
 
 def parser():
-    root = argparse.ArgumentParser(prog="nexusmith", description="根拠と提案一式を同じ案件で管理します。")
+    root = argparse.ArgumentParser(
+        prog="nexusmith", description="Manage project evidence and proposal files together."
+    )
     commands = root.add_subparsers(dest="command", required=True)
     for name in ("demo", "run"):
-        cmd = commands.add_parser(name, help="架空の提案を試す" if name == "demo" else "案件を作成する")
+        cmd = commands.add_parser(
+            name, help="Build a sample proposal" if name == "demo" else "Create a project"
+        )
         if name == "run":
             cmd.add_argument("input", type=Path)
             cmd.add_argument("--customer", required=True)
@@ -93,10 +97,11 @@ def human(workspace, req):
             print(json.dumps(info, ensure_ascii=False, indent=2), file=dest)
             if key == "handover":
                 print(
-                    "反証、引用元、機密区分、手編集の扱い、読者と全成果物を確認してください。外部には送信しません。",
+                    "Check objections, sources, confidentiality, manual edits, the audience and all files. "
+                    "This step sends nothing externally.",
                     file=dest,
                 )
-            print(f"この内容を記録する場合は {nonce} を入力してください。", file=dest, flush=True)
+            print(f"Enter {nonce} to record this decision.", file=dest, flush=True)
             accepted = src.readline().strip() == nonce
     except OSError:
         accepted = False
@@ -112,7 +117,7 @@ def create(args, ws, service):
         audience="internal" if demo else args.audience,
         required_outputs=[*FILES, *(["video", "model"] if args.media else [])],
         budget={"limit": 0},
-        deadline="未設定",
+        deadline="unspecified",
     )
     req = dict(
         action="project.create",
@@ -203,7 +208,7 @@ def execute(args):
             state,
             "plan.build",
             goal=state["question"],
-            stage_names=["分析", "反証", "制作", "検証"],
+            stage_names=["Analysis", "Critical review", "Production", "Verification"],
             capability_requirements=state["brief"]["topics"],
             outputs=state["outputs"],
             constraints={},
@@ -274,7 +279,9 @@ def execute(args):
             "workflow.start",
             **(
                 state.get("startup")
-                or dict(audience="internal", required_outputs=list(FILES), deadline="未設定", budget={})
+                or dict(
+                    audience="internal", required_outputs=list(FILES), deadline="unspecified", budget={}
+                )
             ),
         )
     else:

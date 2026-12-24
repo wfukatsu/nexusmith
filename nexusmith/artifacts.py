@@ -117,9 +117,9 @@ class Display:
 
 def _value(value):
     if isinstance(value, bool):
-        return "合格" if value else "不合格"
+        return "Pass" if value else "Fail"
     if value is None:
-        return "未設定"
+        return "Unset"
     return f"{int(value):,}" if value == int(value) else str(value)
 
 
@@ -136,28 +136,28 @@ class Confirmation:
             raise PermissionError("closed confirmation")
         self.project.check_preview(self.plan)
         edit = self.artifact.inspect(self.changes)
-        lines = [f"基準版　{self.plan.base}", "承認範囲　台帳のみ",
-                 "提言の承認・ファイル更新・社外送付・共有は含みません。"]
+        lines = [f"Base revision  {self.plan.base}", "Approval covers the ledger only",
+                 "This excludes recommendation approval, file updates, external delivery and sharing."]
         for row in self.plan.updates:
             if row.ref.endswith("@1"):
-                lines.append(f"追加　{row.ref} {_value(row.value)}")
+                lines.append(f"Add  {row.ref} {_value(row.value)}")
                 if row.source:
-                    lines.append(f"出典　{row.source}")
+                    lines.append(f"Source  {row.source}")
             else:
                 old = self.project.current(row.key)
                 if row.source:
-                    lines.append(f"出典　{old.source} → {row.source}")
-                lines.append(f"{old.ref} → {row.ref}　{_value(old.value)} → {_value(row.value)}")
+                    lines.append(f"Source  {old.source} → {row.source}")
+                lines.append(f"{old.ref} → {row.ref}  {_value(old.value)} → {_value(row.value)}")
         for key, version in self.plan.source_versions:
-            lines.append(f"{key}　{version.key.provider} / {version.key.account_ref} / "
+            lines.append(f"{key}  {version.key.provider} / {version.key.account_ref} / "
                          f"{version.key.resource_id} / {version.source_version}")
         lines.extend((
-            "廃止　" + "、".join(self.plan.removed),
-            "再評価　" + "、".join(self.plan.review),
-            "更新候補　" + "、".join(self.plan.artifacts),
-            "手編集との競合　" + ("、".join(edit.conflicts) or "なし"),
-            "変更しない資料　" + "、".join(self.project.unchanged_artifacts(self.plan)),
-            "詳細確認 / 承認 / 差し戻し / 保留",
+            "Retire  " + ", ".join(self.plan.removed),
+            "Reassess  " + ", ".join(self.plan.review),
+            "Proposed updates  " + ", ".join(self.plan.artifacts),
+            "Conflicts with manual edits  " + (", ".join(edit.conflicts) or "None"),
+            "Unchanged files  " + ", ".join(self.project.unchanged_artifacts(self.plan)),
+            "Details / Approve / Return for revision / Hold",
         ))
         return Display("\n".join(lines), edit.file_digest, edit.base.digest)
 

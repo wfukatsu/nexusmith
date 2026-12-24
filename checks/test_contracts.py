@@ -1,5 +1,7 @@
 """Negative as well as positive checks; no network or host credentials."""
+import json
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -15,6 +17,23 @@ from nexusmith.contracts import Action, INPUTS
 
 
 class ContractTests(unittest.TestCase):
+    def test_implementation_language(self):
+        # Scope this check to shipped instructions, code, fixtures and configuration.
+        # Customer workspaces and documentation may contain any language.
+        root = contracts.ROOT
+        paths = [root / "pyproject.toml", root / "scripts/nexusmith"]
+        for directory in ("nexusmith", "tests", "checks", "skills", "schemas", ".github",
+                          ".agents", ".claude-plugin", ".codex-plugin"):
+            paths.extend(p for p in (root / directory).rglob("*")
+                         if p.suffix in {".py", ".json", ".yaml", ".yml", ".sh"} or p.name == "SKILL.md")
+        japanese = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uff66-\uff9f]")
+        for path in paths:
+            with self.subTest(path=path.relative_to(root)):
+                text = path.read_text(encoding="utf-8")
+                if path.suffix == ".json":
+                    text = json.dumps(json.loads(text), ensure_ascii=False)
+                self.assertNotRegex(text, japanese)
+
     def test_at58_workflow_parses_and_runs_contract_checks(self):
         path = contracts.ROOT / ".github/workflows/verify.yml"
         workflow = contracts.yaml.safe_load(path.read_text(encoding="utf-8"))

@@ -14,7 +14,7 @@ class ArtifactTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "proposal.json"
-        self.original = {"cost": "6億円", "notes": "original", "logo": "company"}
+        self.original = {"cost": "600 million JPY", "notes": "original", "logo": "company"}
         self.bindings = {"cost": "E-003@1", "notes": "REC-001@1"}
         self.p = Project(example(), [Condition("permission", "read", "F-012")], actors=SESSIONS)
 
@@ -38,17 +38,17 @@ class ArtifactTests(unittest.TestCase):
     def test_at44_manual_merge_requires_readback_and_exact_preservation(self):
         doc = Artifact.create(self.path, self.original, self.bindings)
         self.write(notes="human")
-        plan = doc.preview({"cost": ("5億円", "E-003@2"), "notes": ("new", "REC-001@2")})
+        plan = doc.preview({"cost": ("500 million JPY", "E-003@2"), "notes": ("new", "REC-001@2")})
         self.assertEqual(plan.conflicts, ("notes",))
-        for edits in ({"notes": "human"}, {"cost": "5億円", "notes": "overwritten"},
-                      {"cost": "5億円", "notes": "human", "logo": "damaged"}):
+        for edits in ({"notes": "human"}, {"cost": "500 million JPY", "notes": "overwritten"},
+                      {"cost": "500 million JPY", "notes": "human", "logo": "damaged"}):
             self.write(**edits)
             before = self.path.read_bytes()
             with self.assertRaises(ValueError):
                 doc.confirm_merge(plan, keep=("notes",))
             self.assertEqual(doc.revision, 1)
             self.assertEqual(self.path.read_bytes(), before)
-        self.write(cost="5億円", notes="human")
+        self.write(cost="500 million JPY", notes="human")
         doc.confirm_merge(plan, keep=("notes",))
         self.assertEqual(doc.revision, 2)
         self.assertEqual(dict(doc.base.bindings), {"cost": "E-003@2", "notes": "REC-001@1"})
@@ -66,9 +66,9 @@ class ArtifactTests(unittest.TestCase):
     def test_at44_only_explicit_conflict_choices_change_the_baseline(self):
         doc = Artifact.create(self.path, self.original, self.bindings)
         self.write(notes="human", cost="draft")
-        plan = doc.preview({"cost": ("5億円", "E-003@2"), "notes": ("original", "REC-001@2")})
+        plan = doc.preview({"cost": ("500 million JPY", "E-003@2"), "notes": ("original", "REC-001@2")})
         self.assertEqual(plan.conflicts, ("cost",))
-        self.write(notes="human", cost="5億円")
+        self.write(notes="human", cost="500 million JPY")
         with self.assertRaises(ValueError):
             doc.confirm_merge(plan, keep=())
         doc.confirm_merge(plan, keep=(), accept=("cost",))
@@ -88,8 +88,8 @@ class ArtifactTests(unittest.TestCase):
         before = self.path.read_bytes()
         view = panel.show("codex")
         self.assertEqual(view.text, panel.show("claude-code").text)
-        for item in ("120,000,000", "100,000,000", "600,000,000", "500,000,000", "不合格 → 合格",
-                     "SRC-0042@2", "REC-001", "ART-001", "ART-002", "notes", "台帳のみ", "社外送付"):
+        for item in ("120,000,000", "100,000,000", "600,000,000", "500,000,000", "Fail → Pass",
+                     "SRC-0042@2", "REC-001", "ART-001", "ART-002", "notes", "ledger only", "external delivery"):
             self.assertIn(item, view.text)
         for action in ("details", "hold"):
             panel.respond(HUMAN, view, action)

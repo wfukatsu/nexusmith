@@ -19,7 +19,7 @@ if [ "${1:-}" = setup ]; then
     exit
 fi
 if [ ! -x "$envdir/bin/nexusmith" ]; then
-    echo 'nexusmith setup が必要です。プラグインの scripts/nexusmith setup を実行してください。' >&2
+    echo 'Run sh scripts/nexusmith setup from the plugin root before using nexusmith.' >&2
     exit 22
 fi
 exec "$envdir/bin/python" -I -m nexusmith "$@"

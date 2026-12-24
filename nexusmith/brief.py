@@ -35,7 +35,11 @@ TOPICS = {
     "ledger": ("R03",),
     "questions": ("C01",),
 }
-LABELS = {"pass": "適合", "fail": "不適合", "unknown": "未判定"}
+LABELS = {"pass": "Pass", "fail": "Fail", "unknown": "Undetermined"}
+# These two wire identifiers occur in saved 0.1.0 briefs. Retain their original
+# spelling in stored quotes and history so previously issued references still match.
+RATIO_UNITS = frozenset(("ratio", "\u6bd4\u7387"))
+VERDICT_UNITS = frozenset(("verdict", "\u5224\u5b9a"))
 SYMBOLS = {
     "add": "+",
     "subtract": "-",
@@ -85,7 +89,7 @@ def phrase(value, limit=100):
         isinstance(value, str)
         and 0 < len(value) <= limit
         and value.strip()
-        and all(c.isprintable() or c == "　" for c in value)
+        and all(c.isprintable() or c == "\N{IDEOGRAPHIC SPACE}" for c in value)
     )
 
 
@@ -101,7 +105,7 @@ def unit(text):
     require(re.fullmatch(r"[\w]+(?:[*/][\w]+)*", text), "UNIT_MISMATCH")
     dims = Counter()
     for sign, name in re.findall(r"([*/]?)([\w]+)", text):
-        if name != "比率":
+        if name not in RATIO_UNITS:
             dims[name] += -1 if sign == "/" else 1
     return dims
 
@@ -199,7 +203,11 @@ def compute(spec, revisions=None):
                 else:
                     require(left == right, "UNIT_MISMATCH", k)
                     require(rows[parents[0]]["tax"] == rows[parents[1]]["tax"], "TAX_MISMATCH", k)
-            require((node["unit"] == "判定" if record.kind == "CR" else left == dim), "UNIT_MISMATCH", k)
+            require(
+                node["unit"] in VERDICT_UNITS if record.kind == "CR" else left == dim,
+                "UNIT_MISMATCH",
+                k,
+            )
             if None in args or (op == "divide" and not args[1]):
                 value = None
             elif op == "copy":
@@ -232,7 +240,7 @@ def compute(spec, revisions=None):
     require(criteria, "INVALID_REQUEST", "criteria")
     verdict = "unknown" if None in values.values() else "fail" if "fail" in criteria.values() else "pass"
     questions = [
-        {"ref": refs[k], "owner": spec["owner"], "question": nodes[k]["label"] + "を確認できますか。"}
+        {"ref": refs[k], "owner": spec["owner"], "question": f"Can you verify {nodes[k]['label']}?"}
         for k, v in values.items()
         if v is None and not records[k].op
     ]
@@ -245,19 +253,24 @@ def compute(spec, revisions=None):
         "verdict": verdict,
         "questions": questions,
         "findings": findings,
-        "recommendation": spec.get(verdict, "根拠を確認するまで判断を保留する。"),
+        "recommendation": spec.get(verdict, "Defer the decision until the evidence is verified."),
     }
 
 
 def display(value, name):
     if value is None:
-        return "未確認"
+        return "Unverified"
     if type(value) is bool:
         return LABELS["pass" if value else "fail"]
-    if name == "比率":
+    if name in RATIO_UNITS:
         return f"{float(value):.2%}"
     text = f"{int(value):,}" if value.denominator == 1 else f"{float(value):,.2f}"
-    return text + " " + name
+    # Pluralize only the displayed numerator. Formula dimensions and source
+    # identifiers stay in their canonical form (e.g. order/day and JPY/order).
+    first, separator, rest = name.partition("/")
+    if first in {"order", "day", "month", "year"} and abs(value) != 1:
+        first += "s"
+    return f"{text} {first}{separator}{rest}"
 
 
 def formula(node, cells):

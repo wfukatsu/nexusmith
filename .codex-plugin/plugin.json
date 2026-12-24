@@ -1,7 +1,7 @@
 {
   "name": "nexusmith",
   "version": "0.1.0",
-  "description": "顧客の課題と根拠を整理し、提案・試算・構成図・想定問答を作成、検証します。",
+  "description": "Turn customer needs and evidence into proposals, estimates, diagrams and Q&A, then verify the results.",
   "author": {
     "name": "Wataru Fukatsu"
   },
@@ -9,7 +9,7 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "nexusmith",
-    "shortDescription": "顧客の課題と根拠を整理し、提案・試算・構成図・想定問答を作成、検証します。",
+    "shortDescription": "Turn customer needs and evidence into proposals, estimates, diagrams and Q&A, then verify the results.",
     "category": "Productivity"
   }
 }

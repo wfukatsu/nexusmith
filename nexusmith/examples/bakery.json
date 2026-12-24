@@ -1,21 +1,21 @@
 {
-  "title": "パンの予約注文への投資判断",
-  "question": "予約注文システムは注文が少ない日でも投資を回収できるか",
-  "owner": "店舗責任者",
+  "title": "Bakery preorder investment",
+  "question": "Will low order volumes cover costs?",
+  "owner": "Store manager",
   "topics": [
     "strategy",
     "finance",
     "ux"
   ],
-  "alternative": "電話予約を続け、注文数と受け渡しの負荷を記録する。",
-  "challenge": "店頭販売からの移行分を新規売上に含めると、回収を早く見積もってしまう。",
-  "pass": "小規模な予約実験を始める。純増した注文と限界利益を測ってから本導入を決める。",
-  "fail": "本導入を保留する。初期費用を抑えた方法で注文数と利益率を確認する。",
-  "next": "店長が純増注文、廃棄と作業時間を記録し、悪化時の回収期間を再計算する。",
+  "alternative": "Keep taking orders by phone and track order volumes and pickup workload.",
+  "challenge": "Counting sales shifted from the counter as new revenue would understate the payback period.",
+  "pass": "Pilot preorders. Measure incremental orders and contribution margin before a full rollout.",
+  "fail": "Defer rollout. Test order volume and margin with a lower upfront investment.",
+  "next": "The manager should track new orders, waste and labor, then recalculate downside payback.",
   "flow": [
-    "予約受付",
-    "店舗で製造",
-    "店頭受け渡し"
+    "Take preorders",
+    "Bake in store",
+    "Collect at the counter"
   ],
   "metrics": [
     "E-001",
@@ -24,56 +24,56 @@
   ],
   "nodes": {
     "F-001": {
-      "label": "初期費用",
-      "unit": "円",
+      "label": "Upfront investment",
+      "unit": "JPY",
       "value": "9000000",
-      "source": "架空の導入見積書・合計"
+      "source": "Sample implementation quote, total"
     },
     "F-002": {
-      "label": "客単価",
-      "unit": "円/件",
+      "label": "Average order value",
+      "unit": "JPY/order",
       "value": "1850",
-      "source": "架空の販売台帳・直近年度"
+      "source": "Sample sales ledger, last year"
     },
     "AS-001": {
-      "label": "年間営業日数",
-      "unit": "日/年",
+      "label": "Operating days per year",
+      "unit": "day/year",
       "value": "360",
-      "source": "営業計画"
+      "source": "Operating plan"
     },
     "AS-002": {
-      "label": "限界利益率",
-      "unit": "比率",
+      "label": "Contribution margin",
+      "unit": "ratio",
       "value": "0.30",
-      "source": "試算条件・手数料控除後"
+      "source": "Estimated margin after fees"
     },
     "AS-003": {
-      "label": "基本の注文数",
-      "unit": "件/日",
+      "label": "Base orders",
+      "unit": "order/day",
       "value": "40",
-      "source": "販売計画"
+      "source": "Sales plan"
     },
     "AS-004": {
-      "label": "悪化時の注文数",
-      "unit": "件/日",
+      "label": "Downside orders",
+      "unit": "order/day",
       "value": "25",
-      "source": "店舗の運用基準"
+      "source": "Store operating threshold"
     },
     "AS-005": {
-      "label": "回収期限",
-      "unit": "か月",
+      "label": "Payback target",
+      "unit": "month",
       "value": "24",
-      "source": "投資判断の基準"
+      "source": "Investment policy"
     },
     "AS-006": {
-      "label": "年から月への換算",
-      "unit": "か月/年",
+      "label": "Months per year",
+      "unit": "month/year",
       "value": "12",
-      "source": "暦年"
+      "source": "Calendar year"
     },
     "CALC-001": {
-      "label": "注文あたり利益",
-      "unit": "円/件",
+      "label": "Contribution per order",
+      "unit": "JPY/order",
       "op": "multiply",
       "inputs": [
         "F-002",
@@ -81,8 +81,8 @@
       ]
     },
     "CALC-002": {
-      "label": "営業日換算後",
-      "unit": "円*日/件/年",
+      "label": "Annualized contribution",
+      "unit": "JPY*day/order/year",
       "op": "multiply",
       "inputs": [
         "CALC-001",
@@ -90,8 +90,8 @@
       ]
     },
     "CALC-003": {
-      "label": "初期費用の月換算用分子",
-      "unit": "円*か月/年",
+      "label": "Payback numerator",
+      "unit": "JPY*month/year",
       "op": "multiply",
       "inputs": [
         "F-001",
@@ -99,8 +99,8 @@
       ]
     },
     "CALC-004": {
-      "label": "基本の年間利益",
-      "unit": "円/年",
+      "label": "Base annual contribution",
+      "unit": "JPY/year",
       "op": "multiply",
       "inputs": [
         "CALC-002",
@@ -108,8 +108,8 @@
       ]
     },
     "CALC-005": {
-      "label": "悪化時の年間利益",
-      "unit": "円/年",
+      "label": "Downside annual contribution",
+      "unit": "JPY/year",
       "op": "multiply",
       "inputs": [
         "CALC-002",
@@ -117,8 +117,8 @@
       ]
     },
     "E-001": {
-      "label": "基本の回収期間",
-      "unit": "か月",
+      "label": "Base payback",
+      "unit": "month",
       "op": "divide",
       "inputs": [
         "CALC-003",
@@ -126,8 +126,8 @@
       ]
     },
     "E-002": {
-      "label": "悪化時の回収期間",
-      "unit": "か月",
+      "label": "Downside payback",
+      "unit": "month",
       "op": "divide",
       "inputs": [
         "CALC-003",
@@ -135,8 +135,8 @@
       ]
     },
     "CALC-007": {
-      "label": "期限内の係数",
-      "unit": "円*日*か月/件/年",
+      "label": "Target period factor",
+      "unit": "JPY*day*month/order/year",
       "op": "multiply",
       "inputs": [
         "CALC-002",
@@ -144,8 +144,8 @@
       ]
     },
     "CALC-008": {
-      "label": "注文数の境界",
-      "unit": "件/日",
+      "label": "Break-even order volume",
+      "unit": "order/day",
       "op": "divide",
       "inputs": [
         "CALC-003",
@@ -153,16 +153,16 @@
       ]
     },
     "CALC-009": {
-      "label": "最低注文数",
-      "unit": "件/日",
+      "label": "Minimum daily orders",
+      "unit": "order/day",
       "op": "ceil",
       "inputs": [
         "CALC-008"
       ]
     },
     "CR-001": {
-      "label": "基本の回収条件",
-      "unit": "判定",
+      "label": "Base payback target",
+      "unit": "verdict",
       "op": "le",
       "inputs": [
         "E-001",
@@ -170,8 +170,8 @@
       ]
     },
     "CR-002": {
-      "label": "悪化時の回収条件",
-      "unit": "判定",
+      "label": "Downside payback target",
+      "unit": "verdict",
       "op": "le",
       "inputs": [
         "E-002",

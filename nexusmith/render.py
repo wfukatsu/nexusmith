@@ -14,7 +14,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR
 from xlsxwriter import Workbook
 
-from .brief import SYMBOLS, formula
+from .brief import RATIO_UNITS, SYMBOLS, formula
 from fractions import Fraction
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
@@ -38,35 +38,35 @@ def criteria(report):
         a, b = [rows[i] for i in node["inputs"]]
         yield (
             k,
-            f"{node['label']}　{node['display']}",
-            (f"{a['display']} {SYMBOLS[node['op']]} {b['display']}　［{a['ref']} / {b['ref']}］"),
+            f"{node['label']} ({node['display']})",
+            (f"{a['display']} {SYMBOLS[node['op']]} {b['display']}  [{a['ref']} / {b['ref']}]"),
         )
 
 
 def pages(spec, report):
     yield (
-        "判断の要点",
+        "Decision summary",
         spec["question"],
         [
-            ("REC-001", "提言案", report["recommendation"]),
-            ("alternative", "比較する選択肢", spec["alternative"]),
+            ("REC-001", "Recommendation", report["recommendation"]),
+            ("alternative", "Alternative", spec["alternative"]),
         ],
     )
     yield (
-        "試算の要点",
+        "Key estimates",
         spec["title"],
         [(k, report["rows"][k]["label"], report["rows"][k]["display"]) for k in spec["metrics"]],
     )
     tests = list(criteria(report))
     for i in range(0, len(tests), 3):
-        yield "判断条件", "条件を満たすか", tests[i : i + 3]
+        yield "Decision criteria", "Does the proposal meet the requirements?", tests[i : i + 3]
     yield (
-        "次の判断に向けて",
-        "提言を見直す条件と次の一手",
+        "Next steps",
+        "When to reconsider the recommendation",
         [
-            ("challenge", "反証・リスク", spec["challenge"]),
-            ("next", "次に確かめること", spec["next"]),
-            ("flow", "対象の流れ", " → ".join(spec["flow"])),
+            ("challenge", "Risks and counterarguments", spec["challenge"]),
+            ("next", "What to check next", spec["next"]),
+            ("flow", "Process", " → ".join(spec["flow"])),
         ],
     )
 
@@ -113,7 +113,7 @@ def deck(path, spec, report):
             label(key, body, 1.02, y + 0.47, 11.25, 0.76, size, fg, len(body) <= 30)
         label(
             prefix + "footer",
-            "nexusmith     /     " + spec["title"] + "     /     検討用",
+            "nexusmith     /     " + spec["title"] + "     /     For discussion",
             0.78,
             6.95,
             11.8,
@@ -134,13 +134,13 @@ def document(path, spec, report):
     doc.styles["Normal"].font.size = WordPt(10.5)
     doc.add_heading(spec["title"], 0)
     doc.add_paragraph(spec["question"])
-    doc.add_heading("提言案", 1)
+    doc.add_heading("Recommendation", 1)
     doc.add_paragraph(report["recommendation"])
-    doc.add_paragraph("比較案　" + spec["alternative"])
-    doc.add_heading("試算と判断条件", 1)
+    doc.add_paragraph("Alternative — " + spec["alternative"])
+    doc.add_heading("Estimates and decision criteria", 1)
     table = doc.add_table(rows=0, cols=3)
     table.style = "Light Shading Accent 1"
-    for fields in [("項目", "結果", "根拠 ID")] + [
+    for fields in [("Metric", "Result", "Evidence ID")] + [
         (n["label"], n["display"], n["ref"])
         for k in [*spec["metrics"], *report["criteria"]]
         for n in [report["rows"][k]]
@@ -149,11 +149,11 @@ def document(path, spec, report):
             cell.text = value
     for _, title, body in criteria(report):
         doc.add_paragraph(title + "\n" + body)
-    doc.add_heading("反証と追加確認", 1)
+    doc.add_heading("Risks and follow-up", 1)
     doc.add_paragraph(spec["challenge"])
     doc.add_paragraph(spec["next"])
-    doc.add_paragraph("対象の流れ　" + " → ".join(spec["flow"]))
-    doc.sections[0].footer.paragraphs[0].text = "nexusmith    /    検討用"
+    doc.add_paragraph("Process — " + " → ".join(spec["flow"]))
+    doc.sections[0].footer.paragraphs[0].text = "nexusmith    /    For discussion"
     doc.save(path)
 
 
@@ -166,7 +166,12 @@ def workbook(path, report):
             sheet.set_column(col, col, width)
         header = book.add_format(dict(bg_color="#" + INK, bold=True, font_color="white", valign="vcenter"))
         sheet.set_row(0, 28)
-        sheet.write_row(0, 0, ["根拠 ID", "項目", "試算値", "単位", "税区分", "出典または参照"], header)
+        sheet.write_row(
+            0,
+            0,
+            ["Evidence ID", "Metric", "Estimate", "Unit", "Tax treatment", "Source or references"],
+            header,
+        )
         cells = {}
         for i, (key, node) in enumerate(report["rows"].items(), 1):
             cells[key] = f"C{i + 1}"
@@ -174,7 +179,7 @@ def workbook(path, report):
             style = dict(font_name=FONT, valign="vcenter", bg_color="#" + (PALE if i % 2 else WHITE))
             base = book.add_format(style)
             unit = node["unit"]
-            fmt = "0.00%" if unit == "比率" else "#,##0.00;[Red](#,##0.00);0"
+            fmt = "0.00%" if unit in RATIO_UNITS else "#,##0.00;[Red](#,##0.00);0"
             money = book.add_format(
                 {
                     **style,
@@ -186,7 +191,7 @@ def workbook(path, report):
             sheet.write_string(i, 0, node["ref"], base)
             sheet.write_string(i, 1, node["label"], base)
             if node["exact"] is None:
-                sheet.write_string(i, 2, "未確認", base)
+                sheet.write_string(i, 2, "Unverified", base)
             elif "op" in node:
                 v = node["exact"]
                 sheet.write_formula(
@@ -196,7 +201,10 @@ def workbook(path, report):
                 sheet.write_number(i, 2, float(Fraction(node["exact"])), money)
             sheet.write_string(i, 3, unit, base)
             sheet.write_string(
-                i, 4, {None: "—", "excluding": "税抜", "including": "税込"}[node["tax"]], base
+                i,
+                4,
+                {None: "—", "excluding": "Excluding tax", "including": "Including tax"}[node["tax"]],
+                base,
             )
             sheet.write_string(i, 5, node.get("source", ", ".join(node["basis_refs"])), base)
         sheet.autofilter(0, 0, len(cells), 5)
@@ -204,7 +212,7 @@ def workbook(path, report):
 
 def diagram(spec):
     file = ET.Element("mxfile", host="app.diagrams.net")
-    page = ET.SubElement(file, "diagram", name="業務フロー", id="flow")
+    page = ET.SubElement(file, "diagram", name="Process flow", id="flow")
     root = ET.SubElement(ET.SubElement(page, "mxGraphModel", pageWidth="1200"), "root")
     ET.SubElement(root, "mxCell", id="0")
     ET.SubElement(root, "mxCell", id="1", parent="0")
@@ -239,15 +247,15 @@ def diagram(spec):
 def narrative(spec, report):
     tests = "\n".join(f"- {t}  \n  {b}" for _, t, b in criteria(report))
     analysis = (
-        f"# {spec['title']}\n\n## 論点\n\n{spec['question']}\n\n"
-        f"## 仮説と比較案\n\n{spec['pass']}\n\n{spec['alternative']}\n\n"
-        f"## 判定と提言案\n\n{tests}\n\n{report['recommendation']}\n\n"
-        f"## 反証\n\n{spec['challenge']}\n\n## 確認先と次の作業\n\n{spec['owner']}　{spec['next']}\n"
+        f"# {spec['title']}\n\n## Decision question\n\n{spec['question']}\n\n"
+        f"## Hypothesis and alternative\n\n{spec['pass']}\n\n{spec['alternative']}\n\n"
+        f"## Assessment and recommendation\n\n{tests}\n\n{report['recommendation']}\n\n"
+        f"## Counterargument\n\n{spec['challenge']}\n\n## Owner and next steps\n\n{spec['owner']}  {spec['next']}\n"
     )
     qa = (
-        f"# 想定問答　{spec['title']}\n\n## {spec['question']}\n\n{report['recommendation']}\n\n"
-        f"## 判断の根拠は何か\n\n{tests}\n\n## 比較した案は何か\n\n{spec['alternative']}\n\n"
-        f"## 何が変わると判断を見直すか\n\n{spec['challenge']}\n\n{spec['next']}\n"
+        f"# Questions and answers for {spec['title']}\n\n## {spec['question']}\n\n{report['recommendation']}\n\n"
+        f"## What supports this decision?\n\n{tests}\n\n## Which alternative did we consider?\n\n{spec['alternative']}\n\n"
+        f"## What would change the decision?\n\n{spec['challenge']}\n\n{spec['next']}\n"
     )
     return {"analysis.md": analysis.encode(), "qa.md": qa.encode()}
 
@@ -259,7 +267,7 @@ def ledger(spec, report, revision, media=False):
         if key in spec["metrics"] or key in report["criteria"]:
             uses += [f"proposal.pptx#{key}", f"proposal.docx#table/{row['ref']}"]
         if key in report["criteria"]:
-            uses += ["qa.md#判断の根拠", "analysis.md#判定と提言案"]
+            uses += ["qa.md#what-supports-this-decision", "analysis.md#assessment-and-recommendation"]
         if media and key in spec["metrics"]:
             uses += [f"scene.json#{key}", f"model.obj#{key}", "comparison.mp4"]
         entries[key] = dict(row, used_in=uses)

@@ -25,7 +25,7 @@ def scene(spec, report):
         peak = max(abs(Fraction(v["value"])) for v in items if v["unit"] == item["unit"])
         item["height"] = 3 * float(Fraction(item["value"]) / (peak or 1))
     return {
-        "scale": "単位ごとに絶対値の最大を3とする。負数は下向き。",
+        "scale": "For each unit, the largest absolute value has a height of 3. Negative values extend downward.",
         "metrics": items,
         "fps": 24,
         "shots": [{"frames": 72, "start": -24, "end": 22}, {"frames": 72, "start": 22, "end": 0}],

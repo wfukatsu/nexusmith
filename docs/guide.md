@@ -51,7 +51,7 @@ nexusmith plan "$case_dir"
 | topics | 例は `["sales","finance","legal","scalar","ai","security"]`。役割 ID も指定可能 |
 | nodes | 事実 F、仮定 AS、計算 CALC、推定 E、必須条件 CR の辞書。ID は英字、ハイフン、3〜6桁の番号 |
 | value、source | 葉の値は十進数の文字列、未確認なら null。出典名、版、引用位置または仮定の理由を source に記入 |
-| unit、tax | 単位は円、年、比率、件/日など。税区分は including または excluding。異なる次元や税込・税抜の直接比較は停止 |
+| unit、tax | サンプルの単位は `JPY`（円）、`year`（年）、`ratio`（比率）、`order/day`（件/日）など。判定には `verdict` を使います。税区分は including または excluding。異なる次元や税込・税抜の直接比較は停止 |
 | op、inputs | 加減乗除は add、subtract、multiply、divide。転記は copy、切り上げは ceil。比較は le、lt、ge、gt、eq。inputs は順序付きの参照 ID |
 | checks | 既存説明が主張する判定。例としてパン屋で `{"CR-002":false}` を指定すると、利益率30%の試算と矛盾するため制作を保留 |
 | scope | 既定は internal。顧客用に許諾済みの内容だけを customer とする。各 node にも指定でき、派生値は入力の制限を継承 |
@@ -99,7 +99,7 @@ nexusmith plan "$case_dir"
   "project_uid": "対象案件のUID",
   "version": "v1",
   "quotes": {
-    "F-012": {"value":"120000000","unit":"円/年","tax":"excluding","locator":"見積書の明細 A"}
+    "F-012": {"value":"120000000","unit":"JPY/year","tax":"excluding","locator":"Sample maintenance quote, line A"}
   }
 }
 ```

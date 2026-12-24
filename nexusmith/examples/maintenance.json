@@ -1,20 +1,20 @@
 {
-  "title": "保守契約の更新方針",
-  "question": "現行の保守契約を予算内で継続できるか",
-  "owner": "情報システム部",
+  "title": "Maintenance contract renewal",
+  "question": "Can we afford to renew the contract?",
+  "owner": "IT department",
   "topics": [
     "finance",
     "sales"
   ],
-  "alternative": "現行の保守範囲と単価を維持して更新する。",
-  "challenge": "障害対応の範囲を縮めると、停止時の損失が削減額を上回るおそれがある。",
-  "pass": "現行契約の継続を候補に残す。対応範囲と停止時の影響を確認して更新可否を決める。",
-  "fail": "契約更新前に保守範囲と単価を再交渉する。障害対応を維持した見積もりを取り直す。",
-  "next": "調達担当が同じ対応時間と保守範囲で見積もりを再取得し、予算との差を確認する。",
+  "alternative": "Renew at the current rates and keep the existing level of coverage.",
+  "challenge": "Narrowing incident coverage could cause downtime losses that exceed the savings.",
+  "pass": "Keep renewal on the table. Confirm coverage and the impact of downtime before deciding.",
+  "fail": "Renegotiate rates and coverage before renewal. Get a new quote that preserves incident support.",
+  "next": "Procurement should request a quote with the same response times and coverage, then check the budget.",
   "flow": [
-    "利用部門",
-    "社内窓口",
-    "保守事業者"
+    "Business unit",
+    "Service desk",
+    "Maintenance provider"
   ],
   "metrics": [
     "E-003",
@@ -23,28 +23,28 @@
   ],
   "nodes": {
     "F-012": {
-      "label": "年間保守費",
-      "unit": "円/年",
+      "label": "Annual maintenance cost",
+      "unit": "JPY/year",
       "value": "120000000",
-      "source": "架空の保守見積書・明細 A",
+      "source": "Sample maintenance quote, line A",
       "tax": "excluding"
     },
     "F-013": {
-      "label": "予算上限",
-      "unit": "円",
+      "label": "Budget limit",
+      "unit": "JPY",
       "value": "550000000",
-      "source": "架空の予算計画・保守費枠",
+      "source": "Sample budget plan, maintenance allocation",
       "tax": "excluding"
     },
     "AS-001": {
-      "label": "契約期間",
-      "unit": "年",
+      "label": "Contract term",
+      "unit": "year",
       "value": "5",
-      "source": "調達部の比較条件"
+      "source": "Procurement comparison assumptions"
     },
     "CALC-001": {
-      "label": "期間総額",
-      "unit": "円",
+      "label": "Total contract cost",
+      "unit": "JPY",
       "op": "multiply",
       "inputs": [
         "F-012",
@@ -52,16 +52,16 @@
       ]
     },
     "E-003": {
-      "label": "保守費見込",
-      "unit": "円",
+      "label": "Estimated maintenance cost",
+      "unit": "JPY",
       "op": "copy",
       "inputs": [
         "CALC-001"
       ]
     },
     "CALC-002": {
-      "label": "予算残額",
-      "unit": "円",
+      "label": "Budget remaining",
+      "unit": "JPY",
       "op": "subtract",
       "inputs": [
         "F-013",
@@ -69,8 +69,8 @@
       ]
     },
     "CR-001": {
-      "label": "予算内での継続",
-      "unit": "判定",
+      "label": "Within budget",
+      "unit": "verdict",
       "op": "le",
       "inputs": [
         "E-003",

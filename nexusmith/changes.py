@@ -165,7 +165,7 @@ def preview(workspace, state, req):
                 "op": "replace",
                 "target_ref": req["target_ref"],
                 "fields": {"value": c["value"]},
-                "reason": "照合済み原本から訂正",
+                "reason": "Corrected using a verified source",
             }
         ]
         nodes[key]["source"] = candidate["ref"] + " " + quote["locator"]
@@ -189,7 +189,7 @@ def preview(workspace, state, req):
                 require(q and q["value"] == fields["value"], "INVALID_REFERENCE")
                 nodes[key] = dict(fields, label=label, unit=q["unit"], tax=q["tax"])
             else:
-                nodes[key] = dict(fields, label=label, unit="比率", source="追加の仮定")
+                nodes[key] = dict(fields, label=label, unit="ratio", source="Additional assumption")
             versions[key] = 1
             assigned[label] = key + "@1"
         else:

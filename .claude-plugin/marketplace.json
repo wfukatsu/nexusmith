@@ -1,6 +1,6 @@
 {
   "name": "nexusmith",
-  "metadata": {"description": "根拠を管理し、複数の媒体で提案を作成するプラグイン"},
+  "metadata": {"description": "Manage evidence and create proposals in multiple formats."},
   "owner": {
     "name": "Wataru Fukatsu"
   },
@@ -8,7 +8,7 @@
     {
       "name": "nexusmith",
       "source": "./",
-      "description": "顧客の課題と根拠を整理し、提案・試算・構成図・想定問答を作成、検証します。"
+      "description": "Turn customer needs and evidence into proposals, estimates, diagrams and Q&A, then verify the results."
     }
   ]
 }
