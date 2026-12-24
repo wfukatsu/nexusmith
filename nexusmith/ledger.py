@@ -6,6 +6,8 @@ import json
 import operator
 import re
 
+from .sources import Version
+
 FOLLOW = {"CALC", "E", "CR"}
 REVIEW = {"REC", "ART"}
 WRITABLE = {"F", "AS"}
@@ -55,6 +57,7 @@ class Plan:
     replacements: tuple[tuple[str, str], ...]
     review: tuple[str, ...]
     artifacts: tuple[str, ...]
+    source_versions: tuple[tuple[str, Version], ...] = ()
 
 
 def order(records):

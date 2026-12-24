@@ -1,5 +1,5 @@
 """One in-memory project. Actor identities are supplied by the trusted host."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import wraps
 import json
 import re
@@ -51,9 +51,10 @@ def serialized(method):
 class Project:
     """The generic patch path only handles facts and assumptions."""
 
-    def __init__(self, records, conditions=(), *, actors, clock=time):
+    def __init__(self, records, conditions=(), *, actors, clock=time, gates=(), sources=None):
         self._lock = RLock()
         self._clock = clock
+        self._sources = sources
         # Authentication belongs to the host. Only its issued session objects
         # have authority. Matching names, role strings and proof text do not.
         self._actors = tuple(actors)
@@ -82,6 +83,9 @@ class Project:
                 raise ValueError("missing author")
             initial[r.key] = r
         self._records = calculate(initial)
+        self._gates = tuple(gates)
+        if any(g.target not in initial for g in self._gates):
+            raise ValueError("unknown gate target")
         self._history = {r.ref: r for r in self._records.values()}
         if any(ref not in self._history for r in self._records.values() for ref in r.inputs):
             raise ValueError("unknown historical input")
@@ -148,10 +152,21 @@ class Project:
                 raise PermissionError("permission lost")
         if set(plan.removed).intersection(self._observations):
             raise PermissionError("unresolved observation")
+        if any(g.target in plan.removed for g in self._gates):
+            raise PermissionError("active review dependency")
         for r in plan.updates:
             obs = self._observations.get(r.key)
             if obs and (obs.state in ("disputed", "unavailable") or obs.value != r.value):
                 raise PermissionError("resolve source first")
+        if self._sources is not None:
+            versions = []
+            for row in plan.updates:
+                if row.kind == "F":
+                    quote = self._sources.quote(row.source, row.key)
+                    if quote is None or quote.value != row.value:
+                        raise PermissionError("unverified quote")
+                    versions.append((row.key, self._sources.version(row.source)))
+            plan = replace(plan, source_versions=tuple(versions))
         return plan
 
     @serialized
@@ -166,6 +181,16 @@ class Project:
             raise PermissionError("unknown plan")
         if plan != self._compile(plan.editor, json.loads(plan.patch)):
             raise PermissionError("preview again")
+
+    @serialized
+    def check_preview(self, plan):
+        self._check_plan(plan)
+
+    @serialized
+    def unchanged_artifacts(self, plan):
+        self._check_plan(plan)
+        return tuple(sorted(row.key for row in self._records.values()
+                            if row.kind == "ART" and row.key not in plan.artifacts))
 
     @serialized
     def approve_change(self, actor, plan):
@@ -196,9 +221,22 @@ class Project:
         self.refresh()
 
     @serialized
+    def refresh_source(self, actor, source_ref):
+        self._require(actor, "source")
+        if self._sources is None:
+            raise ValueError("source registry required")
+        rows = self._sources.compare(source_ref, self._records.values())
+        for ref, state, value in rows:
+            self.detect(actor, ref, source_ref, state, value=value)
+        return tuple(ref for ref, _, _ in rows)
+
+    @serialized
     def detect(self, actor, fact_ref, source_ref, state, *, value=None):
         self._require(actor, "source")
         row = self._pinned(fact_ref, "F")
+        if self._sources is not None:
+            if self._sources.version(source_ref).key != self._sources.version(row.source).key:
+                raise ValueError("wrong original")
         if (not re.fullmatch(r"SRC-[0-9]{3,}@[1-9][0-9]*", source_ref)
                 or source_ref.split("@")[0] != row.source.split("@")[0]):
             raise ValueError("different source")
@@ -292,6 +330,9 @@ class Project:
                 impact.setdefault(key, set()).add(reason)
 
         now = self._clock()
+        for gate in self._gates:
+            for reason in gate.blockers(self._records[gate.target].ref):
+                mark(gate.target, reason)
         for condition in self._conditions:
             for reason in self._invalid_conditions(condition, now):
                 mark(condition.target, reason)

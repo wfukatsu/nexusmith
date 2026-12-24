@@ -83,11 +83,14 @@ class Dispatch:
 
     def start(self, task_id, run_id, expires):
         with self._write() as db:
-            last = self._latest(db, task_id)
-            generation = last["generation"] + 1 if last else 1
-            db.execute("INSERT INTO runs VALUES (?,?,?,?,?)",
-                       (self.project, task_id, run_id, generation, expires))
-            return Lease(task_id, run_id, generation)
+            return self._start(db, task_id, run_id, expires)
+
+    def _start(self, db, task_id, run_id, expires):
+        last = self._latest(db, task_id)
+        generation = last["generation"] + 1 if last else 1
+        db.execute("INSERT INTO runs VALUES (?,?,?,?,?)",
+                   (self.project, task_id, run_id, generation, expires))
+        return Lease(task_id, run_id, generation)
 
     def _check(self, db, lease, op):
         latest = self._latest(db, lease.task_id)

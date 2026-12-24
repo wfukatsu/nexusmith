@@ -5,7 +5,7 @@
 
 nexusmith は、顧客の課題分析から提案資料の制作・検証までを支援する、Claude Code・Codex 向けの AI エージェントプラグインです。提言の理由、試算表の数値、スライドの説明を共通の「根拠台帳」に結び付け、前提が変わったときに何を直し、どの判断を見直すべきかを追跡します。
 
-**開発状況**　設計文書と調査資料に加え、保守費の訂正や納品保留、重複送信の防止を試せる[参照実装](#p0)を公開しています。インストール可能なプラグインはまだ提供していません。
+**開発状況**　設計文書と調査資料に加え、[P0 の訂正・保留・送信制御](#p0)と[P1 の専門家編成・資料制作・承認・復旧](#p1)を試せる Python 参照実装を公開しています。インストール可能なプラグインはまだ提供していません。
 
 ## 文書ガイド
 
@@ -39,13 +39,15 @@ nexusmith は、顧客の課題分析から提案資料の制作・検証まで�
 
 <a id="p0"></a>
 
-## P0 の動作を確認する
+## 参照実装を試す
 
 リポジトリのルートで次のコマンドを実行します。Python 3.11 以降の標準ライブラリと `flock` が使える macOS または Linux を想定しています。外部サービスへの送信や認証情報の設定はありません。
 
 ```sh
 python3 -m unittest discover -s tests -v
 ```
+
+### P0 の確認項目
 
 | 課題 | 参照実装で確かめること | 設計と試験 |
 |---|---|---|
@@ -56,6 +58,25 @@ python3 -m unittest discover -s tests -v
 | [#5](https://github.com/wfukatsu/nexusmith/issues/5) | 承認者資格・知識・法務回答・検証の独立性が失効したとき、影響先と理由を示す | [有効性の判定](./DETAILED_DESIGN.md#validity) · [AT41・42](./tests/test_project.py) |
 
 [台帳](./nexusmith/ledger.py)と[案件管理](./nexusmith/project.py)は架空データをメモリ上で扱います。[外部操作](./nexusmith/delivery.py)は一時 SQLite と模擬接続先で検証します。実際の本人認証、原本の取得、Office ファイルの編集、複数ホストからの実行は[検証範囲](./DETAILED_DESIGN.md#p0-tests)に含みません。
+
+<a id="p1"></a>
+
+### P1 の確認項目
+
+| 課題 | 設計と確認内容 | 試験 |
+|---|---|---|
+| [#6](https://github.com/wfukatsu/nexusmith/issues/6) | [目的と成果物に合わせた専門家の選定、必須役の未提出による停止](./DETAILED_DESIGN.md#staffing) | [AT48](./tests/test_advisory.py) |
+| [#7](https://github.com/wfukatsu/nexusmith/issues/7) | [経営・営業・財務・データ戦略・AI・セキュリティ・法務の分析評価](./DETAILED_DESIGN.md#assessment) | [AT51](./tests/test_advisory.py) |
+| [#8](https://github.com/wfukatsu/nexusmith/issues/8) | [反証の重大度と制作に進むための再検証](./DETAILED_DESIGN.md#rebuttal) | [AT49](./tests/test_advisory.py) |
+| [#9](https://github.com/wfukatsu/nexusmith/issues/9) | [提言から元の問い、棄却した仮説、施策と測定方法を追跡](./DETAILED_DESIGN.md#decision-chain) | [AT52](./tests/test_advisory.py) |
+| [#10](https://github.com/wfukatsu/nexusmith/issues/10) | [契約版・条項別に法務の回答と付帯条件を確認](./DETAILED_DESIGN.md#legal-review) | [AT47](./tests/test_sources.py) |
+| [#11](https://github.com/wfukatsu/nexusmith/issues/11) | [初回制作、既存資料の取り込み、手編集を保持した統合](./DETAILED_DESIGN.md#artifact-lifecycle) | [AT43・44](./tests/test_artifacts.py) |
+| [#12](https://github.com/wfukatsu/nexusmith/issues/12) | [同じ原本 ID を持つ別アカウント・サービスを識別](./DETAILED_DESIGN.md#source-key) | [AT45](./tests/test_sources.py) |
+| [#13](https://github.com/wfukatsu/nexusmith/issues/13) | [案件とワークフローの同時予約、費用不明時の保留と精算](./DETAILED_DESIGN.md#budget) | [AT46](./tests/test_runtime.py) |
+| [#14](https://github.com/wfukatsu/nexusmith/issues/14) | [承認範囲と影響の共通表示、古い表示への応答を拒否](./DETAILED_DESIGN.md#confirmation) | [AT53](./tests/test_artifacts.py) |
+| [#15](https://github.com/wfukatsu/nexusmith/issues/15) | [権限取消・訂正・手編集・中断・移行を組み合わせた復旧](./DETAILED_DESIGN.md#combined) | [AT50](./tests/test_runtime.py) |
+
+[専門家と提言](./nexusmith/advisory.py)は構造化した入力、[原本と法務](./nexusmith/sources.py)は架空の契約と回答、[制作と承認](./nexusmith/artifacts.py)は編集可能な JSON と共通テキスト表示を使います。[予算と復旧](./nexusmith/runtime.py)は SQLite の独立した接続で競合を再現します。AT50 は[手編集と承認待ち](./tests/test_artifacts.py)および[同額の訂正](./tests/test_sources.py)も含みます。実際のホスト画面と Office 形式の検証は今後行います。
 
 ## 開発計画と課題
 

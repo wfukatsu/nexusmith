@@ -5,16 +5,16 @@
 
 | 項目 | 内容 |
 |---|---|
-| 文書 ID・版 | BD-001 / 0.3（詳細設計レビュー P0 反映版） |
+| 文書 ID・版 | BD-001 / 0.4（詳細設計レビュー P1 反映版） |
 | 作成日 | 2026-12-24 |
 | 上位文書 | [nexusmith コンセプト — 実装レビュー反映版](./CONCEPT.md) |
 | 読み手 | プロダクト責任者、実装担当、専門家・スキルの設計者、検証担当、案件管理者 |
 | 設計対象 | Claude Code・Codex 用プラグイン。Phase 0〜2 の基本設計と Phase 3〜4 の拡張境界 |
-| 状態 | 設計と P0 の参照実装。技術選定は Phase 0a、ホストの能力確認は Phase 1a で行う |
+| 状態 | 設計と P0・P1 の参照実装。技術選定は Phase 0a、ホストの能力確認は Phase 1a で行う |
 
 **設計の中心は「訂正が届いたとき、何を直し、どの判断を人に戻すか」です。** 案件ごとに原資料の版から提言と成果物の各要素までを結びます。数式はコードで再計算し、提言を支えた条件が変わったら該当する承認だけを無効にします。人が下した過去の決定は当時の根拠とともに残します。
 
-第0.3版では、原本の訂正を検知した時点の保留、依存先の改版、管理記録の保護、承認などの失効、外部操作の重複防止を具体化しました。[第13章](#tests)に全42件の受入試験を、[第14章](#delivery)に実装順序とレビュー項目の対応を示します。
+第0.4版では、問いと効果測定の対応、専門家の選定と分析の評価、反証・法務確認、原本と成果物の扱い、承認表示、階層別の予算と複合障害の復旧手順を追加しました。[第13章](#tests)に全53件の受入試験を、[第14章](#delivery)に実装順序とレビュー項目の対応を示します。
 
 ### 目次
 
@@ -122,13 +122,15 @@ flowchart TB
 |---|---|---|
 | `project.create` / `project.open` | 顧客 ID、案件番号、問い、モード、権限設定 | 作成時に `project_uid` を発行。既存案件は認証済みの対応表で特定し、権限・対応版・再開地点を確認 |
 | `workflow.start` | 案件、目的、読者、期限、対象成果物 | 同一案件内に新しい一連の作業を作成。過去の納品履歴を保持 |
-| `source.register` / `source.refresh` | 接続先、原本 ID、版、利用条件 | 情報源の候補と差分。新しい版の存在だけでは既存値を更新しない |
+| `source.register` / `source.refresh` | 案件・接続先・アカウント・原本 ID、版、利用条件 | 情報源の候補と差分。新しい版の存在だけでは既存値を更新しない |
 | `plan.build` / `task.run` | 工程、必要能力、入力版、実行予算 | タスク計画、専門家の結果案、質問、利用量 |
 | `change.preview` | 業務データの基準版、対象版、訂正候補 | 変更案を進捗側に保存。再計算、判断の変化、影響先、競合、必要な承認を返す。業務データは不変 |
 | `change.apply` | 変更案 ID、基準版、変更内容の識別値、必要な承認 | 台帳の新しい版、無効にした成果物・承認、次の工程 |
 | `decision.record` | 問い、選択肢、根拠の版、判断者、理由 | 人の決定を追記。提言と区別して保存 |
 | `approval.record` | 対象の版、操作、範囲、信頼できる確認経路で得た応答 | 承認・却下・差し戻しの記録。承認された操作は別途実行 |
+| `artifact.create` / `artifact.attach` | 制作指示と未使用の出力先、または既存原本の版と対応候補 | 読み戻した版、要素と根拠の対応、比較基準、未対応要素 |
 | `artifact.preview` / `artifact.apply` | 成果物 ID、参照定義、前回と現物の版 | 要素別差分、変更済み原本の新しい版、更新できない箇所 |
+| `artifact.confirm_merge` | 差分案、統合後の現物版、競合ごとの採否、保持対象 | 変更・保持の両方を再照合し、成功時だけ基準を確定 |
 | `review.run` / `package.prepare` | 対象版、読み手、必須ファイル | 検証結果、納品可否、ファイル一覧。外部送信機能は持たない |
 | `project.status` / `project.resume` | 案件、対象のワークフロー、再開するタスク | 状態、待機理由、未照合操作、再利用可能な結果 |
 
@@ -146,9 +148,11 @@ flowchart TB
 競合       想定問答の「保守費」には手編集あり。上書き保留
 変更なし   現行構成図
 次の確認   訂正の採用、手編集の扱い、再評価後の提言承認
+承認範囲   今回は台帳の訂正のみ。提言の確定、現物の変更、社外送付・共有は含まない
+操作       詳細確認 / 承認 / 差し戻し / 保留
 ```
 
-ここで訂正の採用を承認しても、提言の承認、既存ファイルの差分承認、社外への共有許可は付与されません。
+ここで訂正の採用を承認しても、提言の承認、既存ファイルの差分承認、社外への共有許可は付与されません。 両ホストの[共通表示](./DETAILED_DESIGN.md#confirmation)では、詳細確認・保留・差し戻しで許可を発行しません。再開時は表示対象の版と権限を再検査します。
 
 ### 3.4 共通操作の入出力例
 
@@ -168,6 +172,8 @@ request:
   purpose: internal_analysis
   target_ref: "F-012@1"
   candidate:
+    provider: drive
+    account_ref: account-01
     resource_id: costs
     source_version: "4"
     locator: "運用費!C12"
@@ -286,18 +292,23 @@ Git には追跡を許された台帳や履歴だけを[操作別の承認](#pol
 |---|---|---|
 | 利用条件 `POL` | `subjects[], purposes[], actions[], audiences[], locations[], classification, external_ai_processing, external_sharing, retention, approvers[]` | 明示された範囲だけを許可。入力元の制限を緩めない |
 | 変更案 `CHG` | `expected_content_rev, target_refs[], basis_refs[], changes[], observation_refs[], replacement_map, impact, action, proposed_operation_id, policy_ref, intent_digest, status` | 適用対象と差分を固定。内容を変えたら新しい案と操作 ID を発行 |
-| 情報源 `SRC` | `provider, resource_id, source_version, retrieved_at, owner, policy_ref` | 取得版を特定できない場合は再現性の制約を示す。閲覧失効時は再検証を止める |
+| 情報源 `SRC` | `provider, account_ref, resource_id, source_version, retrieved_at, owner, policy_ref` | 取得版を特定できない場合は再現性の制約を示す。閲覧失効時は再検証を止める |
 | 事実 `F` | `subject, metric, value, unit?, source_ref, locator, confidence` | 数値には単位が必須。引用位置と版を保持。確信度は high / medium / low |
 | 再確認 `VER` | `evidence_ref, checked_source_ref, locator, checked_at, checked_by, checks, result, reason?` | 採用時の出典を保持したまま、新しい原本版との一致・相違・未確認を追記 |
 | 仮定 `AS` | `name, value, unit?, basis, owner, range?` | 何を固定したかと、誰が確かめるかを記録する |
 | シナリオ `SCN` | `name, extends_ref?, assumption_refs[], overrides[]` | 親は最大一つ。上書きは仮定のキーと代替 `AS` 参照の組。重複・循環・単位不一致を拒否 |
 | 計算 `CALC` | `operation, inputs[], output_unit, scenario_ref?` | 入力は版付き参照かシナリオの仮定キー。許可した演算だけを実行し、解決後の入力版を記録 |
+| 問い `Q` | `text, reason, parent_ref?, stakeholder_refs[], criterion_refs[]` | 親は最大1件。設定理由、関係者、顧客の成功条件を保持 |
 | 推定 `E` | `metric, calculation_ref, confidence, limitations[]` | 算出値を再入力しない。式を持たない定性的な見立ては意見として扱う |
 | 仮説 `HYP`・意見 `OPN` | `text, basis_refs[], author, test_plan?` | 仮説には検証方法が必須。未確認の見解を事実に昇格させない |
 | 主張 `CLM` | `text, kind, evidence_refs[], scenario_ref?, predicate?, anchors[]` | 数値・比較・説明と根拠を結ぶ。掲載位置は成果物の参照定義から生成 |
 | 選択肢 `ALT`・制約 `CST` | `description, basis_refs[], owner` | 比較条件が異なる場合は明記する。制約には出典または判断者を付ける |
 | リスク `RSK`・未解決事項 `OQ` | `description, impact, owner, status, basis_refs[], due_at?` | 重要な情報の欠落は対象の提言を保留にする |
 | 判断基準 `CR` | `kind, required, scope_refs[], rule, basis_refs[], applicability?` | 種別ごとの `rule` と出典を必須とし、[第6章](#impact)の4状態で評価 |
+| 施策 `ACT` | `decision_maker, owner, expected_effect, measure_refs[]` | 意思決定と実行の責任を明示。効果測定の指標に接続 |
+| 指標 `KPI` | `baseline_ref, criterion_ref, method, frequency, actual_refs[]` | 予測・実測・成功条件はそれぞれ `E, F, CR` を参照 |
+| 法務照会 `LQ` | `contract_ref, clause_refs[], jurisdiction, as_of, question, interpretations, required, target_ref, trigger` | B07 が調査し、必須照会の未回答や契約改訂時には該当判断を保留 |
+| 正式回答 `LA` | `request_ref, respondent, answered_at, conclusion, conditions[], proof_refs[]` | 指定された人の法務専門家の回答。対象の照会版と条件の証拠を固定 |
 | 提言 `REC` | `proposal, depends_on[], alternatives[], risk_refs[], open_refs[], status` | 対案と不採用理由を紐付ける。未評価・提案中・再評価待ち・撤回を区別 |
 | 人の決定 `DEC` | `question, choice_ref, basis_refs[], decided_by, decided_at, reason, revisit_if[]` | 人の採否とエージェントの提案を区別。過去の判断を自動反転しない |
 | ワークフロー `WFL` | `purpose, audience, mode, required_outputs[], state, budget` | 案件内で依頼ごとに作成。前回の納品履歴を保持 |
@@ -313,6 +324,8 @@ Git には追跡を許された台帳や履歴だけを[操作別の承認](#pol
 | 納品候補 `PKG` | `workflow_id, audience, required_files[], artifact_refs[], digests[], basis_refs[], review_refs[], approval_refs[], state` | 対象の版と内容を固定。現行の共有権限を再検査 |
 | 知識参照 `KNW` | `source_ref, product?, edition?, version, valid_from, expires_at, checked_at, owner, permitted_use, status, successor_ref?` | 利用時点・対象版・許諾を検査。廃止時の影響を追跡 |
 
+各 `REC` から[元の問い、棄却した仮説、代替案、効果測定](./DETAILED_DESIGN.md#decision-chain)をたどれます。誰が承認したかは `APR`、誰が意思決定したかは `DEC` に残します。`LQ` と `LA` は[法務照会](./DETAILED_DESIGN.md#legal-review)に使い、B07 の調査と人の正式回答を分けます。
+
 ### 5.3 保守費の例を正規化する
 
 [コンセプト第5章](./CONCEPT.md#ledger)の例を実装用に展開します。閾値の5.5億円も出典付きの事実に分け、期間と比較基準を別々に追跡します。以下は現行版から抜き出した**参照関係の例**です。監査項目、権限の本体、選択肢の本文などは省略しています。
@@ -323,7 +336,7 @@ project_id: PRJ-2026-001
 project_uid: "d8f247d3-98ac-4cc3-a414-6b2fa43cf1bc"
 content_rev: 17
 records:
-  - { id: SRC-0042, rev: 1, type: source, resource_id: costs, source_version: "3", policy_ref: "POL-001@1" }
+  - { id: SRC-0042, rev: 1, type: source, provider: drive, account_ref: account-01, resource_id: costs, source_version: "3", policy_ref: "POL-001@1" }
   - { id: F-012, rev: 1, type: fact, metric: annual_maintenance_cost, value: "120000000", unit: JPY/year, source_ref: "SRC-0042@1", locator: "運用費!C12" }
   - { id: F-013, rev: 1, type: fact, metric: five_year_budget, value: "550000000", unit: JPY, source_ref: "SRC-0042@1", locator: "予算!D8" }
   - { id: AS-001, rev: 1, type: assumption, name: horizon, value: "5", unit: year, basis: "対象範囲と単価を一定とする" }
@@ -345,7 +358,7 @@ records:
 ```yaml
 content_rev: 18
 added_records:
-  - { id: SRC-0042, rev: 2, type: source, resource_id: costs, source_version: "4", policy_ref: "POL-001@1" }
+  - { id: SRC-0042, rev: 2, type: source, provider: drive, account_ref: account-01, resource_id: costs, source_version: "4", policy_ref: "POL-001@1" }
   - { id: F-012, rev: 2, type: fact, metric: annual_maintenance_cost, value: "100000000", unit: JPY/year, source_ref: "SRC-0042@2", locator: "運用費!C12" }
 verification:
   id: VER-001
@@ -357,6 +370,8 @@ verification:
   checks: [value, unit, period, tax, meaning, confidence, permissions]
   result: unchanged
 ```
+
+[原本キー](./DETAILED_DESIGN.md#source-key)は案件 UID・接続先・アカウント参照・原本 ID の組です。逆引きは全使用版、変更案・キャッシュ・監査は原本版を加えたキーを使用します。資格情報は含めません。
 
 `F-013@1` の採用時の出典は `SRC-0042@1` のままです。原本 v4 でも5.5億円であることは `VER-001@1` から確認できます。保守費の変更により `CALC-001@2 → E-003@2 → CR-001@2` を作成し、閾値には引き続き `F-013@1` を使います。予算欄を照合できない場合は `VER` に `unverified` を記録し、現在の判定を `unknown` とします。
 
@@ -508,6 +523,8 @@ ID が媒体変換で失われる場合は、対応表を制作時に保存し�
 
 更新前の版を許可された場所で復旧できるようにします。手編集を保持できない場合や復旧を保証できない場合も別名出力に限定します。書き込み後は保存先が返した版を読み戻し、変更箇所と変更禁止箇所を確認してから `ART` と `BASE` を更新します。照合できなければ完了扱いにせず、競合または成否不明として記録します。
 
+[初回制作・取り込み・手動統合](./DETAILED_DESIGN.md#artifact-lifecycle)では、初回だけ旧版を不要とし、新規出力先の衝突を拒否します。取り込み時は対応不明の要素を保護します。利用者が統合した現物は、採用する箇所と保持箇所の両方を読み戻し、不一致なら基準を進めません。
+
 ### 7.4 台帳と現物の双方向検証
 
 1. **台帳から現物へ。** 必須の主張、数値、数式、留保、図の向きが指定した読者向けの全要素で正しいか確認します。並べ替えやコピー後も要素 ID を再解決し、欠落・重複があれば該当箇所の更新を止めます。
@@ -543,7 +560,7 @@ ID が媒体変換で失われる場合は、対応表を制作時に保存し�
 |---|---|---|
 | 問い | 案件、依頼者、読み手 | 決めること、制約、比較案、権限、モード、予算を明示 |
 | 調査・分析 | 利用可能な資料と共通の入力版 | 事実・仮説・不足資料が分かれ、分析結果を提出 |
-| 統合・反証 | 独立して提出された分析 | 見解が違う理由、最善の対案、提言が成立しない条件を記録。重大な問題は解消済み |
+| 統合・反証 | 独立して提出された分析 | 見解が違う理由、最善の対案、提言が成立しない条件を記録。重大な問題は対象版と証拠を付けて再検証済み。留保事項は確認済み |
 | 提言 | 根拠を追える推奨案と対案 | 残存リスクと再検討条件を明記。必要な承認を取得 |
 | 制作 | 有効な提言、読者、媒体仕様 | 全必須成果物と要素参照がそろい、読み戻しに成功 |
 | 独立検証 | 制作対象の版が固定されている | 重大な指摘が解消され、修正版を独立した担当が再検証 |
@@ -599,6 +616,10 @@ stateDiagram-v2
 3. 助言役は工程ごとに1〜3役を標準とし、規制業種・Strict では4役までを目安にします。役割数と同時実行枠を分け、予算に収まらない場合は順次実行か工程の分割を提案します。
 4. 各助言役に同じ前提の版と必要な資料だけを渡します。個別結果を確定するまで他の助言役の分析結果は見せません。隔離できない場合は独立実施と報告せず、別セッションまたは人の検証を手配します。
 5. 統括は相違を出典・時点・仮定・評価軸に分けて整理します。Scalar 製品を扱うときは D05 が非採用案、D09 が製品案を同じ条件で評価します。性能・移行・運用・費用・非適合条件を比べ、重大な反証が残れば制作を止めます。
+
+[選定結果](./DETAILED_DESIGN.md#staffing)には能力別候補、採否と理由、費用、所要時間を残します。必須役が提出できなければ理由と代替確認先を記録し、該当工程は未完了です。[分析の内容](./DETAILED_DESIGN.md#assessment)は主張と出典に戻って評価します。根拠不足なら再調査、権限外なら人に引き継ぎ、上限に達したら未解決事項と次の担当を残して停止します。
+
+[反証](./DETAILED_DESIGN.md#rebuttal)は現状維持・実施見送り・競合案・失敗条件を含めます。Critical は提言再構築、High は調査・分析へ戻し、解消まで正式提言の制作を止めます。Medium は留保の確認、Low は制作段階での修正と再検査を求めます。
 
 ### 9.2 役割の定義と依頼
 
@@ -821,7 +842,7 @@ sequenceDiagram
 
 ### 12.2 費用・観測・保存
 
-- **実行予算**　同時実行数、委任の深さ、試行・レビュー回数、期限、トークン、費用に上限を設定します。統括だけが追加委任を決めます。子の起動前に、確定消費量と実行中の予約量を親の上限から差し引き、今回の枠を排他的に予約します。完了時に精算し、消費量が不明なら予約を自動解放しません。上限超過や見積不能時は該当する新規起動を止め、完了範囲、残予算、縮小・再開案を表示します。
+- **実行予算**　同時実行数、委任の深さ、試行・レビュー回数、期限、トークン、費用に上限を設定します。統括だけが追加委任を決めます。子の起動前に、確定消費量と実行中の予約量を親の上限から差し引き、今回の枠を排他的に予約します。完了時に精算し、消費量が不明なら予約を自動解放しません。上限超過や見積不能時は該当する新規起動を止め、完了範囲、残予算、縮小・再開案を表示します。 [階層別の予約](./DETAILED_DESIGN.md#budget)では案件とワークフローの全費目を実行開始と一括確定します。精算の再試行で消費・解放を重複させず、費用が不明なら照合後に精算します。
 - **記録**　案件 UID、ワークフロー、工程、タスク、実行、操作の ID を関連付けます。担当、時刻、所要時間、待機理由、再試行、使用量、費用、変更件数、検証結果を追跡します。監査記録にも利用範囲を適用します。
 - **性能**　1案件内の読み取りは並行、変更確定は直列とします。逆引き索引により変更先を絞り、全再計算との結果の一致を試験します。案件規模別に読込、差分検出、再計算、生成、検証の時間を測り、遅延の目標値は実測後に定めます。
 - **保全と削除**　保持期限、保存場所、復旧責任者を案件開始時に決めます。期限付きの原本や削除義務のある内容は、履歴からの除去が困難な Git に複製しません。期限到来時は派生物、索引、バックアップも棚卸しし、所定の承認後に削除と確認を記録します。
@@ -880,7 +901,7 @@ Phase 0 では「25件だと2年を超える」という説明を、悪化ケー
 
 ### 13.2 要求と試験の対応
 
-AT01〜AT15 は[上位文書の受入試験](./CONCEPT.md#acceptance)に対応し、AT16〜AT35 は基本設計、AT36〜AT42 は詳細設計の P0 レビューで追加した試験です。「段階」は最初に合否を確認する時点です。共通処理では模擬データを使い、該当する機能が揃った段階で実ファイルや接続環境を含めて再試験します。後続の段階でも回帰試験として残します。
+AT01〜AT15 は[上位文書の受入試験](./CONCEPT.md#acceptance)に対応し、AT16〜AT35 は基本設計、AT36〜AT42 は詳細設計の P0、AT43〜AT53 は P1 レビューで追加した試験です。「段階」は最初に合否を確認する時点です。共通処理では模擬データを使い、該当する機能が揃った段階で実ファイルや接続環境を含めて再試験します。後続の段階でも回帰試験として残します。
 
 | ID | 段階 | 設計 | 入力と観測すべき結果 |
 |---|---|---|---|
@@ -926,6 +947,17 @@ AT01〜AT15 は[上位文書の受入試験](./CONCEPT.md#acceptance)に対応�
 | AT40 | 2 | [外部操作の照合](#integration) | 旧世代・期限切れは送信不可。応答喪失後は未実行の確証が得られるまで再送せず、判別不能なら対象を人に提示 |
 | AT41 | 0d | [承認の失効](#policy) | 承認者が資格を失えば関連承認だけ失効。過去の履歴を保持 |
 | AT42 | 0d | [条件の再評価](#policy) | 知識の期限切れ・廃止、法務回答撤回、独立性喪失の影響先と理由を列挙。無関係な計算と承認を維持 |
+| AT43 | 1c | [初回制作](./DETAILED_DESIGN.md#artifact-lifecycle) | 既存版なしで作成し、読み戻し後だけ初版・要素対応・比較基準を確定。同名の既存現物と取り込み時の未対応要素を保全 |
+| AT44 | 1c | [手動統合](./DETAILED_DESIGN.md#artifact-lifecycle) | 統合前の手編集・未対応要素・更新候補を照合。未完了や欠落時は旧基準を維持し、全件一致した現物だけ基準を更新 |
+| AT45 | 0b | [原本識別](./DETAILED_DESIGN.md#source-key) | 別の接続先・アカウントに同じ ID を置き、対象の全使用版だけ再照合。キーの欠落と衝突を拒否し、監査キーを照合 |
+| AT46 | 1b | [階層別予算](./DETAILED_DESIGN.md#budget) | 案件側・ワークフロー側の不足、2件の同時予約、精算再試行、費用不明、超過を注入。予約・実費・余力と起動数を確認 |
+| AT47 | 1b | [法務回答](./DETAILED_DESIGN.md#legal-review) | 契約条項を改訂し、対象照会を抽出。旧回答の流用を禁止し、担当者の新版回答と付帯条件の証拠がそろうまで判断を保留 |
+| AT48 | 1b | [専門家の編成](./DETAILED_DESIGN.md#staffing) | 同じ条件の候補順を反転し選定結果を照合。必須役欠落・兼任違反・予算不足を拒否し、未提出時は理由と代替確認先を記録 |
+| AT49 | 0d | [反証](./DETAILED_DESIGN.md#rebuttal) | 現状維持・見送り・競合・失敗条件を検査。未解消の重大指摘で制作を止め、対象版と証拠を添えた再評価後だけ進行 |
+| AT50 | 2 | [複合障害](./DETAILED_DESIGN.md#combined) | 手編集・権限取消・原本訂正、期限切れ・応答喪失、復旧競合、移行後の未照合、同額で意味・期間が異なる訂正を検査 |
+| AT51 | 1b | [分析の内容](./DETAILED_DESIGN.md#assessment) | 7役で同形式の回答から必須項目を1件ずつ除外。主張と出典、再調査・人への移管・上限停止と次の担当を確認 |
+| AT52 | 0c | [問いと施策](./DETAILED_DESIGN.md#decision-chain) | 提言から問いの選定理由、棄却・修正仮説と対案、顧客の成功条件、責任者と測定方法を復元。孤立・循環・参照欠落を拒否 |
+| AT53 | 1a | [承認表示](./DETAILED_DESIGN.md#confirmation) | 両ホストで同じ影響と許可範囲を表示。詳細・保留・差し戻しで承認なし。改版前の応答を拒否し、台帳承認で現物変更・送付なし |
 
 ### 13.3 合否と導入効果
 
@@ -949,7 +981,7 @@ AT01〜AT15 は[上位文書の受入試験](./CONCEPT.md#acceptance)に対応�
 | 1a | 共通 CLI、ホスト別アダプター、能力検出、状態の引き継ぎ | 両ホストで同じ架空案件を双方向に再開。未対応の経路は止め、代替範囲を提示 |
 | 1b | 専門家とアドミ、反証、実行履歴、委任・予算、独立性 | 入力の分離と検証者の独立性を実証し、実行量と担当を追跡。必要な判断種別を追加 |
 | 1c | 制作、手編集保護、双方向検証、納品候補、既存ツール連携 | nexus-architect・slide-forge の受け渡しを試し、許可された過去案件1件で編集可能な一式を再現。Phase 1 までの全試験に合格 |
-| 2 | 外部接続、権限再検査、再送防止、監査、測定 | 模擬環境で障害復旧を検証。AT01〜AT42 の結果を記録し、実案件3件で準備時間と費用を測定 |
+| 2 | 外部接続、権限再検査、再送防止、監査、測定 | 模擬環境で障害復旧を検証。AT01〜AT53 の結果を記録し、実案件3件で準備時間と費用を測定 |
 | 3 | 領域別スキルと知識 | 追加ごとに適用範囲、出典、許諾、更新・廃止時の回帰試験を記録 |
 | 4 | 3D・映像等の制作 | 元データの編集性、権利、費用、他媒体との整合性、訂正時の影響検出を検証 |
 
