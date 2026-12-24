@@ -1,0 +1,476 @@
+"""Exercise the coordinator without a provider account or network access."""
+
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from threading import Barrier, Event, Lock
+import unittest
+from unittest.mock import patch
+
+from nexusmith.brief import ROOT, Problem, decode
+from nexusmith.cli import main
+from nexusmith.parallel import Coordinator
+from nexusmith.service import Service, request
+from nexusmith.specialists import Host
+from nexusmith.workspace import Workspace
+
+
+class RecordingHost:
+    name = "test"
+    model = "fixture"
+
+    def __init__(self):
+        self.calls = []
+        self.lock = Lock()
+        self.active = self.peak = 0
+        self.barrier = None
+        self.hook = None
+
+    def check(self):
+        pass
+
+    def run(self, packet, cancelled):
+        with self.lock:
+            self.calls.append(packet)
+            index = len(self.calls)
+            self.active += 1
+            self.peak = max(self.peak, self.active)
+        role = packet["role"]["role"]
+        try:
+            if self.barrier and index <= self.barrier.parties:
+                self.barrier.wait(timeout=5)
+            answer = dict(
+                run_id=packet["run_id"],
+                input_digest=packet["input_digest"],
+                finding=f"Independent assessment by {role}",
+                severity="none",
+                basis_refs=[packet["evidence"][0]["ref"]],
+                assumptions=[],
+                counterevidence=["Check the alternative"],
+                open_questions=[],
+            )
+            if self.hook:
+                self.hook(role, answer)
+            return answer, {"input_tokens": 19}
+        finally:
+            with self.lock:
+                self.active -= 1
+
+
+class ParallelTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.host = RecordingHost()
+        self.spec = decode((ROOT / "examples/maintenance.json").read_bytes())
+        self.spec["topics"] = ["finance", "scalar"]
+
+    def init(self, mode="Auto", budget=0):
+        self.ws = Workspace(self.root / mode)
+        self.api = Service(self.ws, confirm=lambda *_: True)
+        data = dict(
+            schema_version="1.0",
+            action="project.create",
+            operation_id="OP-123",
+            customer_id="test",
+            project_id="test",
+            purpose="internal_analysis",
+            question=self.spec["question"],
+            owner=self.spec["owner"],
+            mode=mode,
+            initial_policy={
+                "brief": self.spec,
+                "startup": {
+                    "audience": "internal",
+                    "deadline": "unspecified",
+                    "budget": {"limit": budget},
+                    "required_outputs": ["workbook", "slides", "document", "diagram"],
+                },
+            },
+        )
+        self.assertEqual(self.api.invoke(data)["status"], "ok")
+
+    def run_team(self, **kwargs):
+        return Coordinator(self.ws, self.host, **kwargs).execute()
+
+    def call(self, action, **params):
+        reply = self.api.invoke(request(self.ws.read(), action, **params))
+        self.assertEqual(reply["status"], "ok", reply)
+        return reply["result"]
+
+    def approve(self, key):
+        return self.call("approval.record", challenge_id=key, response="approve")["approval_ref"]
+
+    def test_concurrency_isolation_order_review_and_exact_resume(self):
+        self.init()
+        self.host.barrier = Barrier(2)
+        response = self.run_team(jobs=2)
+        self.assertEqual(response["status"], "needs_approval", response)
+        self.assertEqual(response["result"]["next"], "handover")
+        self.assertEqual(self.host.peak, 2)
+        calls = self.host.calls
+        self.assertEqual(len(calls), len({p["run_id"] for p in calls}))
+        by_role = {p["role"]["role"]: p for p in calls}
+        self.assertEqual(len(calls), len(by_role))
+        for role in ("D05", "D09"):
+            self.assertNotIn("findings", by_role[role])
+            self.assertNotIn("recommendation", by_role[role])
+            self.assertNotIn("project_uid", by_role[role])
+        self.assertEqual(by_role["D05"]["evidence"], by_role["D09"]["evidence"])
+        self.assertEqual({n["role"] for n in by_role["O01"]["findings"]}, {"B04", "D01", "D05", "D09"})
+        self.assertEqual([n["role"] for n in by_role["Q01"]["findings"]], ["O01"])
+        self.assertEqual([n["role"] for n in by_role["C02"]["findings"]], ["O01", "Q01"])
+        self.assertIn("proposal.pptx", by_role["Q04"]["extracts"])
+        self.assertIn("=C", str(by_role["Q03"]["extracts"]["estimate.xlsx"]))
+        self.assertNotIn("findings", by_role["Q04"])
+        self.assertEqual(self.ws.read()["review"]["level"], "L2")
+        prior = self.ws.read()
+        rerun = self.run_team()
+        self.assertEqual(rerun["result"]["started"], 0)
+        self.assertEqual(prior, self.ws.read())
+        proof = self.approve("handover")
+        self.assertEqual(self.run_team()["status"], "ok")
+        s = self.ws.read()
+        self.assertIsNone(s["package"])
+        package = self.call(
+            "package.prepare",
+            audience="internal",
+            required_files=list(s["bundle"]["hashes"]),
+            artifact_refs=list(s["bundle"]["refs"].values()),
+            review_refs=[s["review"]["ref"]],
+            approval_refs=[proof],
+        )
+        self.assertEqual(package["status"], "ready")
+
+    def test_guided_and_strict_approval_boundaries(self):
+        for mode, keys in (
+            ("Guided", ["question", "recommendation", "handover"]),
+            ("Strict", ["question", "plan", "recommendation", "production", "review", "handover"]),
+        ):
+            self.init(mode)
+            self.host = RecordingHost()
+            for key in keys:
+                reply = self.run_team()
+                self.assertEqual(reply["status"], "needs_approval", reply)
+                self.assertEqual(reply["result"]["next"], key)
+                if key in ("question", "plan"):
+                    self.assertEqual(self.host.calls, [])
+                if key in ("recommendation", "production"):
+                    self.assertFalse(self.ws.read().get("bundle"))
+                    self.assertEqual(self.host.calls[-1]["stage"], "challenge")
+                if key == "review":
+                    self.assertFalse(any(p["stage"] == "verification" for p in self.host.calls))
+                self.approve(key)
+            self.assertEqual(self.run_team()["status"], "ok")
+
+    def test_failure_is_redacted_and_only_failed_task_retried(self):
+        self.init()
+
+        def reject(role, note):
+            if role == "D05":
+                raise RuntimeError("PRIVATE_ERROR")
+
+        self.host.hook = reject
+        reply = self.run_team(jobs=4)
+        self.assertEqual(reply["status"], "partial", reply)
+        self.assertNotIn("PRIVATE_ERROR", json.dumps(reply))
+        self.assertEqual(len(self.ws.read()["submissions"]), 3)
+        self.assertEqual(self.run_team()["issues"][0]["code"], "RETRY_CONFIRMATION_REQUIRED")
+        self.host.hook = None
+        self.assertEqual(self.run_team(retry_failed=True)["result"]["next"], "handover")
+        roles = [p["role"]["role"] for p in self.host.calls]
+        self.assertEqual(roles.count("D05"), 2)
+        self.assertEqual(roles.count("D09"), 1)
+        self.assertEqual(len({p["run_id"] for p in self.host.calls}), len(roles))
+
+    def test_run_and_local_budget_caps(self):
+        self.init(budget=5)
+        first = self.run_team(max_runs=1, units=2)
+        self.assertEqual(first["issues"][0]["code"], "RUN_LIMIT")
+        self.assertEqual(first["result"]["next"], "parallel")
+        self.assertEqual(len(self.host.calls), 1)
+        second = self.run_team(units=2)
+        self.assertEqual(second["issues"][0]["code"], "BUDGET_EXCEEDED")
+        self.assertEqual(self.ws.read()["balance"], 1)
+        self.assertEqual(len(self.host.calls), 2)
+
+    def test_rebuttal_stops_production_and_review(self):
+        self.init()
+
+        def challenge(role, note):
+            if role == "Q01":
+                note["severity"] = "major"
+
+        self.host.hook = challenge
+        reply = self.run_team()
+        self.assertEqual(reply["result"]["blocked"], ["Q01"])
+        self.assertEqual(reply["issues"][0]["code"], "REBUTTAL_REQUIRED")
+        self.assertIsNone(self.ws.read()["bundle"])
+        self.assertFalse(any(c["stage"] in {"verification", "production"} for c in self.host.calls))
+
+    def test_material_dissent_reaches_lead_and_critic_without_suppressing_peers(self):
+        self.init()
+
+        def dissent(role, note):
+            if role == "B04":
+                note.update(severity="critical", finding="Insufficient cash flow")
+
+        self.host.hook = dissent
+        reply = self.run_team(jobs=1)
+        self.assertEqual(reply["result"]["blocked"], ["B04"])
+        by_role = {p["role"]["role"]: p for p in self.host.calls}
+        self.assertNotIn("findings", by_role["D09"])
+        for role in ("O01", "Q01"):
+            self.assertIn("Insufficient cash flow", [n["finding"] for n in by_role[role]["findings"]])
+        self.assertIsNone(self.ws.read()["bundle"])
+
+    def test_interrupted_session_requires_explicit_retry_and_is_charged_once_per_attempt(self):
+        self.init(budget=10)
+
+        def interrupt(role, note):
+            raise KeyboardInterrupt
+
+        self.host.hook = interrupt
+        self.assertEqual(self.run_team(jobs=1, units=1)["issues"][0]["code"], "INTERRUPTED")
+        state = self.ws.read()
+        key, attempt = next(iter(state["executions"].items()))
+        self.assertEqual(attempt["status"], "running")
+        self.assertEqual(self.run_team(units=1)["issues"][0]["code"], "RETRY_CONFIRMATION_REQUIRED")
+        self.assertEqual(self.ws.read()["balance"], 9)
+        self.host.hook = None
+        coordinator = Coordinator(self.ws, self.host, max_runs=1, units=1, retry_failed=True)
+        self.assertEqual(coordinator.execute()["result"]["started"], 1)
+        recovered = self.ws.read()["executions"][key]
+        self.assertEqual(recovered["attempt"], 2)
+        self.assertNotEqual(attempt["run_id"], recovered["run_id"])
+        self.assertEqual(self.ws.read()["balance"], 8)
+        self.assertEqual(coordinator.execute()["result"]["started"], 1)
+        self.assertEqual(self.ws.read()["balance"], 7)
+
+    def test_manual_answer_reused_and_edited_draft_blocks_revalidation(self):
+        self.init()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        tasks = self.call(
+            "plan.build",
+            goal="Compare alternatives",
+            stage_names=["analysis"],
+            capability_requirements=[],
+            outputs=self.ws.read()["outputs"],
+            constraints={},
+        )["tasks"]
+        ref = next(k for k, t in tasks.items() if t["role"] == "D09")
+        args = dict(task_ref=ref, input_refs=["F-012@1"], budget_request={"amount": 0})
+        ticket = self.call("task.run", **args)
+        note = dict(
+            task_ref=ref,
+            project_uid=ticket["project_uid"],
+            content_rev=ticket["content_rev"],
+            basis_refs=args["input_refs"],
+            severity="none",
+            usage=0,
+            finding="Manual assessment",
+        )
+        (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(note))
+        self.call("task.run", **args)
+        reply = self.run_team()
+        self.assertEqual(reply["result"]["specialists"]["D09"]["finding"], "Manual assessment")
+        self.assertNotIn("D09", [p["role"]["role"] for p in self.host.calls])
+        edited = self.ws.root / reply["result"]["directory"] / "analysis.md"
+        edited.write_text("Manual changes")
+        self.assertEqual(self.run_team()["issues"][0]["code"], "VERIFIED_DRAFT_REQUIRED")
+        self.assertEqual(edited.read_text(), "Manual changes")
+
+    def test_unknown_refs_wrong_session_or_extra_action_are_never_accepted(self):
+        self.init()
+
+        def invalid(role, note):
+            if role == "B04":
+                note["basis_refs"] = ["F-999@1"]
+            if role == "D01":
+                note["run_id"] = "wrong"
+            if role == "D05":
+                note["action"] = "approval.record"
+            if role == "D09":
+                note["input_digest"] = "wrong"
+
+        self.host.hook = invalid
+        reply = self.run_team(jobs=4)
+        self.assertEqual(reply["status"], "partial", reply)
+        self.assertFalse(self.ws.read()["submissions"])
+        self.assertFalse(self.ws.read()["approvals"])
+        self.assertEqual(len(self.host.calls), 4)
+
+    def test_concurrent_coordinators_and_late_results(self):
+        self.init()
+        started, release = Event(), Event()
+
+        def pause(role, note):
+            started.set()
+            release.wait(5)
+
+        self.host.hook = pause
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(self.run_team, jobs=1)
+            try:
+                self.assertTrue(started.wait(4))
+                with self.assertRaisesRegex(Problem, "COORDINATOR_ACTIVE"):
+                    self.run_team()
+                status = self.call("project.status")
+                self.assertEqual(next(iter(status["executions"].values()))["status"], "running")
+                state = self.ws.read()
+                replan = request(
+                    state,
+                    "plan.build",
+                    goal=state["goal"],
+                    stage_names=state["stages"],
+                    capability_requirements=[],
+                    outputs=state["outputs"],
+                    constraints={},
+                )
+                self.assertEqual(self.api.invoke(replan)["issues"][0]["code"], "WORKFLOW_ACTIVE")
+                preview = self.call(
+                    "change.preview",
+                    changes=[
+                        dict(
+                            op="replace",
+                            target_ref="F-012@1",
+                            reason="Source correction",
+                            fields={"value": "100000000"},
+                        )
+                    ],
+                )
+                proof = self.approve(preview["change_id"])
+                self.call(
+                    "change.apply",
+                    operation_id=preview["proposed_operation_id"],
+                    change_id=preview["change_id"],
+                    intent_digest=preview["intent_digest"],
+                    approval_refs=[proof],
+                )
+            finally:
+                release.set()
+            self.assertEqual(future.result()["status"], "conflict")
+        self.assertFalse(self.ws.read()["submissions"])
+        self.assertEqual(len(self.host.calls), 1)
+
+    def test_dry_run_requires_no_host_and_performs_no_writes(self):
+        self.init()
+        before = self.ws.read()
+        with patch("shutil.which", return_value=None), redirect_stdout(StringIO()) as stream:
+            self.assertEqual(main(["parallel", str(self.ws.root), "--host", "codex", "--dry-run"]), 0)
+            self.assertIn("D09", json.loads(stream.getvalue())["result"]["stages"]["analysis"])
+        self.assertEqual(self.ws.read(), before)
+        self.assertFalse((self.ws.root / ".parallel.lock").exists())
+
+
+class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.bin = Path(directory.name)
+        self.packet = dict(
+            input_digest="test", run_id="run", stage="analysis", evidence=[{"ref": "F-001@1"}]
+        )
+        env = patch.dict(
+            os.environ,
+            {"PATH": str(self.bin), "HOME": directory.name, "UNRELATED_SECRET": "hidden"},
+            clear=True,
+        )
+        env.start()
+        self.addCleanup(env.stop)
+
+    def install(self, name, script):
+        file = self.bin / name
+        file.write_text(f"#!{sys.executable}\n" + script)
+        file.chmod(0o700)
+
+    def test_host_protocols_isolate_workdirs_and_use_stdin(self):
+        for name in ("codex", "claude"):
+            self.install(
+                name,
+                """import json, sys, os
+from pathlib import Path
+args = sys.argv[1:]
+assert 'UNRELATED_SECRET' not in os.environ and 'F-001@1' not in str(args)
+assert not Path('history.sqlite').exists()
+packet = json.loads(sys.stdin.read().splitlines()[-1])
+report = dict(run_id=packet['run_id'],input_digest=packet['input_digest'],finding='Reviewed',
+              severity='none',basis_refs=['F-001@1'],assumptions=[],counterevidence=[],open_questions=[])
+if args[0] == 'exec':
+    assert 'read-only' in args and '--ephemeral' in args and '--ignore-user-config' in args
+    assert 'multi_agent' in args and 'shell_tool' in args and 'plugins' in args
+    Path('answer.json').write_text(json.dumps(report))
+    print(json.dumps(dict(type='turn.completed',usage={'input_tokens':7})))
+else:
+    assert '--safe-mode' in args and '--no-session-persistence' in args and args[args.index('--tools')+1]==''
+    print(json.dumps(dict(structured_output=report,usage={'input_tokens':7})))
+""",
+            )
+            note, tokens = Host(name).run(self.packet, Event())
+            self.assertEqual(note["finding"], "Reviewed")
+            self.assertEqual(tokens, {"input_tokens": 7})
+
+    def test_timeout_bad_output_and_cancellation(self):
+        self.install("claude", "import time\ntime.sleep(15)")
+        with self.assertRaisesRegex(Problem, "HOST_TIMEOUT"):
+            Host("claude", timeout=1).run(self.packet, Event())
+        self.install("claude", "print('malformed private data')")
+        with self.assertRaisesRegex(Problem, "INVALID_SPECIALIST_RESULT"):
+            Host("claude").run(self.packet, Event())
+        cancelled = Event()
+        cancelled.set()
+        with self.assertRaisesRegex(Problem, "INTERRUPTED"):
+            Host("claude").run(self.packet, cancelled)
+
+    def test_cli_from_deferred_build_to_handover_and_resume(self):
+        self.install(
+            "codex",
+            """import json, sys
+from pathlib import Path
+p = json.loads(sys.stdin.read().splitlines()[-1])
+report = dict(run_id=p['run_id'], input_digest=p['input_digest'], finding=p['role']['name'],
+              severity='none', basis_refs=[p['evidence'][0]['ref']], assumptions=[],
+              counterevidence=[], open_questions=[])
+Path('answer.json').write_text(json.dumps(report))
+""",
+        )
+        case = str(self.bin / "project")
+
+        def run(code, *args):
+            with redirect_stdout(StringIO()) as stream:
+                actual = main(list(args))
+            reply = json.loads(stream.getvalue())
+            self.assertEqual(actual, code, reply)
+            return reply["result"]
+
+        run(
+            0,
+            "run",
+            str(ROOT / "examples/maintenance.json"),
+            "--customer",
+            "example",
+            "--project",
+            "test",
+            "--out",
+            case,
+            "--mode",
+            "Auto",
+            "--defer-build",
+            "--budget",
+            "50",
+        )
+        self.assertIsNone(Workspace(case).read()["bundle"])
+        options = ["parallel", case, "--host", "codex", "--jobs", "2", "--units-per-run", "1"]
+        first = run(10, *options, "--max-runs", "2")
+        self.assertEqual(first["started"], 2)
+        completed = run(12, *options)
+        self.assertEqual(completed["next"], "handover")
+        self.assertEqual(completed["review"]["level"], "L2")
+        self.assertEqual(completed["remaining"], 50 - len(completed["specialists"]))
+        self.assertEqual(run(12, *options)["started"], 0)

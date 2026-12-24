@@ -1,0 +1,383 @@
+"""Bounded specialist execution with short, serialized workspace commits."""
+
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import fcntl
+import os
+from threading import Event, Lock
+from uuid import uuid4
+
+from .brief import Problem, digest, require, team
+from .changes import result, source_holds
+from .service import Service, blockers, failure, gate, register_note, request, validator, verify
+from .specialists import STAGES, inputs, stage, validated
+
+
+@contextmanager
+def coordinator(workspace):
+    """Prevent two coordinators from launching the same billable work.
+
+    SQLite remains available to status, approvals and corrections during inference.
+    The kernel releases this lock on exit, including after a crash.
+    """
+    workspace.read()  # Check ownership and the private directory before opening the lock.
+    fd = os.open(workspace.root / ".parallel.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Problem("COORDINATOR_ACTIVE", status="conflict") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def snapshot(s):
+    return digest(
+        {
+            k: s.get(k)
+            for k in (
+                "project_uid",
+                "workflow_id",
+                "content_rev",
+                "policy_ref",
+                "mode",
+                "brief",
+                "versions",
+                "sources",
+                "tasks",
+                "goal",
+                "stages",
+                "outputs",
+                "audience",
+                "missing",
+                "plan_id",
+            )
+        }
+    )
+
+
+def authorize(workspace, s, phase):
+    require(not s.get("missing"), "MISSING_CAPABILITY")
+    require(not source_holds(workspace, s), "SOURCE_UNVERIFIED")
+    if s["mode"] != "Auto":
+        gate(s, "question")
+    if s["mode"] == "Strict":
+        gate(s, "plan")
+    if phase in ("production", "verification"):
+        if s["mode"] != "Auto":
+            gate(s, "recommendation")
+        if s["mode"] == "Strict":
+            gate(s, "production")
+    if phase == "verification":
+        if s["mode"] == "Strict":
+            gate(s, "review")
+        require(s.get("bundle") and not verify(workspace, s), "VERIFIED_DRAFT_REQUIRED")
+
+
+def proposal_plan(s):
+    return request(
+        s,
+        "plan.build",
+        goal=s["question"],
+        stage_names=list(STAGES),
+        capability_requirements=s["brief"]["topics"],
+        outputs=s["outputs"],
+        constraints={},
+    )
+
+
+def schedule(s):
+    if s["tasks"]:
+        roles = {ref: ticket["role"] for ref, ticket in s["tasks"].items()}
+    else:
+        outputs = s.get("outputs") or (s.get("startup") or {}).get("required_outputs", [])
+        assignments = team([*s["brief"]["topics"], *outputs, "recommendation", "Q04"])
+        roles = {role: role for role in assignments}
+    return {
+        phase: [role for ref, role in roles.items() if stage(role) == phase and ref not in s["submissions"]]
+        for phase in STAGES
+    }
+
+
+class Coordinator:
+    """One invocation advances the project until a gate or failure needs attention."""
+
+    def __init__(self, workspace, host, *, jobs=3, max_runs=24, retry_failed=False, units=0):
+        require(1 <= jobs <= 4 and 1 <= max_runs <= 83 and 0 <= units <= 10**9)
+        self.ws = workspace
+        self.api = Service(workspace)
+        self.host = host
+        self.jobs = jobs
+        self.max_runs = max_runs
+        self.retry_failed = retry_failed
+        self.units = units
+        self.cancelled = Event()
+        self.counter_lock = Lock()
+        self.started = 0
+        self.checked = False
+        self.base = None
+
+    def current(self):
+        s = self.ws.read()
+        require(self.base is None or snapshot(s) == self.base, "STALE_REVISION", status="conflict")
+        return s
+
+    def advance(self, req):
+        reply = self.api.invoke(req)
+        if reply["status"] != "ok":
+            issue = reply["issues"][0]
+            raise Problem(issue["code"], issue.get("path", ""), reply["status"])
+        return reply["result"]
+
+    def execute(self, dry_run=False):
+        state = self.ws.read()
+        require(state.get("brief"), "BRIEF_REQUIRED")
+        if dry_run:
+            return {
+                "status": "ok",
+                "result": {
+                    "stages": schedule(state),
+                    "host": self.host.name,
+                    "jobs": self.jobs,
+                    "max_runs": self.max_runs,
+                    "units_per_run": self.units,
+                    "missing": state.get("missing", []),
+                    "started": 0,
+                },
+                "issues": [],
+            }
+        with coordinator(self.ws):
+            self.base = None
+            self.started = 0
+            self.checked = False
+            self.cancelled.clear()
+            start = self.ws.read()
+            error = None
+            try:
+                self._advance(start)
+            except Problem as exc:
+                error = exc
+            except KeyboardInterrupt:
+                error = Problem("INTERRUPTED", status="partial")
+            s = self.ws.read()
+            # A concurrent change may have replaced this workflow. Never report its
+            # findings as the result of the coordinator that just stopped.
+            if self.base and snapshot(s) != self.base:
+                return failure(Problem("STALE_REVISION", status="conflict"))
+            notes = {n["role"]: n for _, n in sorted(s["submissions"].items())}
+            issues = failure(error)["issues"] if error else []
+            next_step = "package.prepare"
+            if error:
+                next_step = error.path if error.status == "needs_approval" else "project.status"
+                if error.status == "partial":
+                    issues[0]["retry"] = "after_input" if error.code == "RUN_LIMIT" else "after_reconcile"
+                if error.code == "RUN_LIMIT":
+                    next_step = "parallel"
+            return {
+                "status": error.status if error else "ok",
+                "content_rev": s["content_rev"],
+                "workflow_rev": s["workflow_rev"],
+                "issues": issues,
+                "result": {
+                    "workflow_id": s.get("workflow_id"),
+                    "started": self.started,
+                    "remaining": s.get("balance"),
+                    "pending": schedule(s),
+                    "executions": s.get("executions", {}),
+                    "specialists": notes,
+                    "blocked": [s["tasks"][k]["role"] for k in blockers(s)],
+                    "directory": (s.get("bundle") or {}).get("directory"),
+                    "review": s.get("review"),
+                    "next": next_step,
+                },
+            }
+
+    def _advance(self, s):
+        if not s.get("workflow_id"):
+            require(s.get("startup"), "WORKFLOW_REQUIRED")
+            self.advance(request(s, "workflow.start", **s["startup"]))
+            s = self.ws.read()
+        if not s["tasks"]:
+            self.advance(proposal_plan(s))
+            s = self.ws.read()
+        self.base = snapshot(s)
+        report = result(s)
+        require(report["verdict"] != "unknown", "UNKNOWN_VALUE")
+        require(not report["findings"], "CONTRADICTORY_CLAIM")
+        for phase in STAGES:
+            s = self.current()
+            # The lead and critic must still see material dissent. Only the
+            # production and verification stages require a clear decision.
+            if phase in ("production", "verification"):
+                require(not blockers(s), "REBUTTAL_REQUIRED")
+            if phase == "verification":
+                if not s.get("bundle") or s["bundle"]["rev"] != s["content_rev"]:
+                    self.advance(
+                        request(
+                            s,
+                            "artifact.create",
+                            production_spec={},
+                            new_destination="draft",
+                            approval_refs=[],
+                        )
+                    )
+                    s = self.current()
+            authorize(self.ws, s, phase)
+            pending = [
+                key
+                for key, ticket in s["tasks"].items()
+                if stage(ticket["role"]) == phase and key not in s["submissions"]
+            ]
+            if pending:
+                self._batch(s, phase, pending, report)
+        s = self.current()
+        require(not blockers(s), "REBUTTAL_REQUIRED")
+        require(s["tasks"].keys() == s["submissions"].keys(), "SPECIALIST_REQUIRED")
+        review = s.get("review")
+        if not review or review["level"] != "L2" or review["issues"]:
+            review = self.advance(
+                request(
+                    s,
+                    "review.run",
+                    target_refs=list(s["bundle"]["refs"].values()),
+                    checks=["all"],
+                    min_independence="L2",
+                )
+            )
+        require(not review["issues"], "REVIEW_REQUIRED")
+        gate(self.current(), "handover")
+
+    def _batch(self, s, phase, pending, report):
+        attempts = s.get("executions", {})
+        if not self.retry_failed:
+            prior = [k for k in pending if k in attempts]
+            require(not prior, "RETRY_CONFIRMATION_REQUIRED", prior[0] if prior else "")
+        capacity = self.max_runs - self.started
+        if self.units:
+            capacity = min(capacity, s["balance"] // self.units)
+        if capacity and not self.checked:
+            self.host.check()
+            self.checked = True
+        files = None
+        if phase == "verification":
+            files = self.ws.files(s["bundle"])
+            require(
+                {k: digest(v) for k, v in files.items()} == s["bundle"]["hashes"],
+                "STALE_ARTIFACT",
+                status="conflict",
+            )
+        with ThreadPoolExecutor(max_workers=self.jobs, thread_name_prefix="specialist") as pool:
+            active = set()
+            errors = []
+            try:
+                while True:
+                    while not errors and capacity and pending and len(active) < self.jobs:
+                        packet = inputs(s, pending.pop(0), report, files)
+                        active.add(pool.submit(self._work, s, packet))
+                        capacity -= 1
+                    if not active:
+                        break
+                    done, active = wait(active, return_when=FIRST_COMPLETED)
+                    # Preserve successful siblings, but stop launching new sessions on failure.
+                    errors.extend(error for f in done if (error := f.result()) is not None)
+                    if phase in ("production", "verification") and blockers(self.current()):
+                        errors.append(Problem("REBUTTAL_REQUIRED"))
+                if errors:
+                    raise errors[0]
+                if pending:
+                    require(self.started < self.max_runs, "RUN_LIMIT", pending[0], "partial")
+                    raise Problem("BUDGET_EXCEEDED", pending[0])
+            except BaseException:
+                self.cancelled.set()
+                raise
+
+    def _work(self, base, packet):
+        key = packet["task_ref"]
+        phase = packet["stage"]
+        run_id = str(uuid4())
+        packet.update(run_id=run_id, input_digest=digest(packet))
+        refs = [row["ref"] for row in packet["evidence"]]
+
+        def commit(operation):
+            req = request(
+                base, "task.run", task_ref=key, input_refs=refs, budget_request={"amount": self.units}
+            )
+            require(validator("task.run").is_valid(req))
+            return self.ws.transact(req, operation)
+
+        def check(s):
+            require(
+                snapshot(s) == self.base and key not in s["submissions"], "STALE_REVISION", key, "conflict"
+            )
+            authorize(self.ws, s, phase)
+            if phase == "verification":
+                require(s["bundle"] == base["bundle"], "STALE_ARTIFACT", key, "conflict")
+
+        def begin(s, req):
+            check(s)
+            require(s["balance"] >= self.units, "BUDGET_EXCEEDED", key)
+            prior = s.setdefault("executions", {}).get(key)
+            require(not prior or self.retry_failed, "RETRY_CONFIRMATION_REQUIRED", key)
+            s["balance"] -= self.units
+            s["executions"][key] = dict(
+                status="running",
+                host=self.host.name,
+                model=self.host.model,
+                run_id=run_id,
+                input_digest=packet["input_digest"],
+                attempt=(prior or {}).get("attempt", 0) + 1,
+                stage=phase,
+                role=packet["role"]["role"],
+                units=self.units,
+                started_at=datetime.now(timezone.utc).isoformat(),
+            )
+            return {"run_id": run_id}, False
+
+        def finish(s, req):
+            attempt = s.get("executions", {}).get(key)
+            require(
+                attempt and attempt["run_id"] == run_id and attempt["status"] == "running",
+                "STALE_RUN",
+                key,
+                "conflict",
+            )
+            attempt["finished_at"] = datetime.now(timezone.utc).isoformat()
+            if error:
+                attempt.update(status="failed", code=error.code)
+                return {"run_id": run_id, "code": error.code}, False
+            try:
+                check(s)
+            except Problem as err:
+                attempt.update(status="stale", code=err.code)
+                return {"run_id": run_id, "code": err.code}, False
+            attempt.update(status="accepted", tokens=tokens)
+            note = dict(
+                answer,
+                project_uid=s["project_uid"],
+                task_ref=key,
+                content_rev=s["content_rev"],
+                usage=self.units,
+            )
+            return register_note(s, key, note)
+
+        try:
+            commit(begin)
+            with self.counter_lock:
+                self.started += 1
+            error = None
+            try:
+                answer, tokens = self.host.run(packet, self.cancelled)
+                validated(packet, answer)
+            except Problem as exc:
+                error = Problem(exc.code, key, "partial")
+            except Exception:
+                # Never persist provider stderr, raw output or exception text.
+                error = Problem("HOST_FAILED", key, "partial")
+            saved = commit(finish)
+            if not saved["committed"] and not error:
+                return Problem(saved["result"]["code"], key, "conflict")
+            return error
+        except Problem as err:
+            return err

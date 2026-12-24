@@ -171,6 +171,7 @@ def start(s, r):
         deadline=r["deadline"],
         tasks={},
         submissions={},
+        executions={},
         review=None,
         bundle=None,
         package=None,
@@ -191,7 +192,8 @@ def plan(s, r):
         s.update(brief=spec, versions={k: 1 for k in spec["nodes"]})
     if s["mode"] != "Auto":
         gate(s, "question")
-    require(not s["submissions"], "WORKFLOW_ACTIVE", status="conflict")
+    # Replanning would erase outstanding reservations and their retry history.
+    require(not s["submissions"] and not s.get("executions"), "WORKFLOW_ACTIVE", status="conflict")
     require(
         r["stage_names"]
         and set(r["outputs"]) == set(s["outputs"])
@@ -213,8 +215,20 @@ def plan(s, r):
         for i, (role, details) in enumerate(assignments.items(), 1)
     }
     s["missing"] = missing
+    s["executions"] = {}
+    s["plan_id"] = r["operation_id"]
     s["goal"], s["stages"] = r["goal"], r["stage_names"]
     return {"tasks": s["tasks"], "missing": missing, "can_start": not missing}, True
+
+
+def register_note(s, key, note):
+    """Commit a validated manual or host result exactly once in this transaction."""
+    require(key not in s["submissions"], "ALREADY_SUBMITTED", key, "conflict")
+    s["run_count"] = s.get("run_count", len(s["submissions"])) + 1
+    note.update(role=s["tasks"][key]["role"], run_ref=f"RUN-{s['run_count']:03}@{s['workflow_count']}")
+    s["submissions"][key] = note
+    s.update(package=None, review=None)
+    return {"reused": False, "run": note, "remaining": s["balance"]}, True
 
 
 def task(workspace, s, r):
@@ -224,6 +238,12 @@ def task(workspace, s, r):
     require(key in s["tasks"] and not s.get("missing"), "INVALID_REFERENCE")
     if key in s["submissions"]:
         return {"reused": True, "run": s["submissions"][key]}, False
+    require(
+        s.get("executions", {}).get(key, {}).get("status") != "running",
+        "SPECIALIST_RUNNING",
+        key,
+        "conflict",
+    )
     budget = r["budget_request"]
     require(budget.keys() == {"amount"} and type(budget["amount"]) is int and budget["amount"] >= 0)
     require(budget["amount"] <= s["balance"], "BUDGET_EXCEEDED")
@@ -262,10 +282,8 @@ def task(workspace, s, r):
         and 0 <= note["usage"] <= budget["amount"]
     )
     s["balance"] -= note["usage"]
-    note.update(role=ticket["role"], run_ref=f"RUN-{len(s['submissions']) + 1:03}@{s['workflow_count']}")
-    s["submissions"][key] = note
-    s.update(package=None, review=None)
-    return {"reused": False, "run": note, "remaining": s["balance"]}, True
+    s.get("executions", {}).pop(key, None)
+    return register_note(s, key, note)
 
 
 def produce(workspace, s, r):
@@ -325,6 +343,9 @@ def produce(workspace, s, r):
         status="failed",
     )
     s["submissions"] = {k: v for k, v in s["submissions"].items() if v["role"] not in ("Q03", "Q04")}
+    s["executions"] = {
+        k: v for k, v in s.get("executions", {}).items() if s["tasks"][k]["role"] not in ("Q03", "Q04")
+    }
     s.update(bundle=bundle, review=None, package=None)
     return dict(
         bundle, verdict=report["verdict"], recommendation=report["recommendation"], status="draft"
@@ -457,6 +478,7 @@ def status(workspace, s):
         completed=sorted(s["submissions"]),
         pending=sorted(s["tasks"].keys() - s["submissions"].keys()),
         confirmations={k: v["ref"] for k, v in s["confirmations"].items()},
+        executions=s.get("executions", {}),
     )
     if s["brief"]:
         report = result(s)
@@ -581,7 +603,7 @@ class Service:
             ref = f"DEC-{len(s['decisions']) + 1:03}@1"
             s["decisions"].append(dict(ref=ref, decision=r, actor=os.getuid()))
             s["content_rev"] += 1
-            s.update(confirmations={}, package=None, review=None)
+            s.update(confirmations={}, package=None, review=None, executions={}, submissions={})
             return {"decision_ref": ref}, True
         if a == Action.PRODUCE:
             return produce(w, s, r)

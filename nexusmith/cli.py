@@ -29,6 +29,12 @@ def parser():
             cmd.add_argument("--project", required=True)
             cmd.add_argument("--mode", choices=("Auto", "Guided", "Strict"), default="Guided")
             cmd.add_argument("--audience", choices=("customer", "internal"), default="internal")
+            cmd.add_argument(
+                "--budget", type=int, default=0, help="Local workflow allowance in integer units"
+            )
+            cmd.add_argument(
+                "--defer-build", action="store_true", help="Start Auto without a preliminary draft"
+            )
         else:
             cmd.add_argument("--case", choices=("maintenance", "bakery"), default="maintenance")
         cmd.add_argument("--out", type=Path, required=True)
@@ -43,6 +49,23 @@ def parser():
     cmd.add_argument("workspace", type=Path)
     cmd.add_argument("file")
     cmd.add_argument("--offset", type=int, default=0)
+    cmd = commands.add_parser("parallel", help="Run independent specialists and advance to the next gate")
+    cmd.add_argument("workspace", type=Path)
+    cmd.add_argument(
+        "--host",
+        choices=("codex", "claude"),
+        required=True,
+        help="Host CLI authorized to process this project's evidence",
+    )
+    cmd.add_argument("--model", help="Optional model supported by the selected host")
+    cmd.add_argument("--jobs", type=int, default=3, choices=range(1, 5), help="Maximum concurrent sessions")
+    cmd.add_argument("--timeout", type=int, default=180, help="Seconds per session, 1 to 3600")
+    cmd.add_argument(
+        "--max-runs", type=int, default=24, help="Maximum new host sessions for this invocation"
+    )
+    cmd.add_argument("--units-per-run", type=int, default=0, help="Local units charged for each launch")
+    cmd.add_argument("--retry-failed", action="store_true", help="Allow a new attempt for incomplete runs")
+    cmd.add_argument("--dry-run", action="store_true", help="Show stages without saving or starting a host")
     for name in (
         "invoke",
         "status",
@@ -113,10 +136,12 @@ def create(args, ws, service):
     path = ROOT / "examples" / (args.case + ".json") if demo else args.input
     spec = decode(path.read_bytes())
     compute(spec)
+    budget = 0 if demo else args.budget
+    require(0 <= budget <= 10**12)
     startup = dict(
         audience="internal" if demo else args.audience,
         required_outputs=[*FILES, *(["video", "model"] if args.media else [])],
-        budget={"limit": 0},
+        budget={"limit": budget},
         deadline="unspecified",
     )
     req = dict(
@@ -143,6 +168,8 @@ def create(args, ws, service):
         if response["status"] == "ok":
             response["result"].update(project_uid=state["project_uid"], next="confirm question")
         return response
+    if not demo and args.defer_build:
+        return response
     return produce(service, ws.read())
 
 
@@ -164,6 +191,20 @@ def execute(args):
     service = Service(ws)
     if name in ("demo", "run"):
         return create(args, ws, service)
+    if name == "parallel":
+        from .parallel import Coordinator
+        from .specialists import Host
+
+        host = Host(args.host, model=args.model, timeout=args.timeout)
+        coordinator = Coordinator(
+            ws,
+            host,
+            jobs=args.jobs,
+            max_runs=args.max_runs,
+            units=args.units_per_run,
+            retry_failed=args.retry_failed,
+        )
+        return coordinator.execute(dry_run=args.dry_run)
     if name == "extract":
         from .intake import extract
 
