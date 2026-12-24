@@ -15,6 +15,12 @@ from nexusmith.contracts import Action, INPUTS
 
 
 class ContractTests(unittest.TestCase):
+    def test_at58_workflow_parses_and_runs_contract_checks(self):
+        path = contracts.ROOT / ".github/workflows/verify.yml"
+        workflow = contracts.yaml.safe_load(path.read_text(encoding="utf-8"))
+        steps = workflow["jobs"]["verify"]["steps"]
+        self.assertIn("python -m checks", [step.get("run") for step in steps])
+
     def test_at58_all_examples_and_saved_schema(self):
         self.assertEqual(contracts.check(), [])
         self.assertEqual(set(Action), set(INPUTS))
