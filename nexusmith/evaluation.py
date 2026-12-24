@@ -1,13 +1,14 @@
 """Repeatable evaluations on a synthetic case. Session completion is separate from human scoring."""
 
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import mean, pstdev
 from threading import Event
 from time import monotonic
 from uuid import uuid4
 
-from .brief import decode, digest, encoded, phrase, require
+from .brief import Problem, decode, digest, encoded, phrase, require
 from .discovery import obj, TEXT, many, choice, save
 from .playbooks import catalogue, playbook
 from .specialists import Host
@@ -30,29 +31,109 @@ def configure(commands):
     p.add_argument("--repeat", type=int, default=1)
     p.add_argument("--out", type=Path, required=True)
     p.set_defaults(handler=benchmark)
+    p = commands.add_parser("benchmark-suite", help="Run bounded, resumable fictional evaluations")
+    p.add_argument("--host", required=True, choices=("claude", "codex"))
+    p.add_argument("--model", required=True)
+    p.add_argument("--roles", nargs="+", choices=sorted(catalogue()))
+    p.add_argument("--jobs", type=int, choices=range(1, 5), default=1)
+    p.add_argument("--repeat", type=int, default=1)
+    p.add_argument("--max-runs", type=int, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--resume", action="store_true")
+    p.set_defaults(handler=suite)
     p = commands.add_parser(
         "scorecard", help="Report coverage and independent quality ratings by specialist"
     )
     p.add_argument("reports", type=Path, nargs="*")
     p.add_argument("--ratings", type=Path)
+    p.add_argument(
+        "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
+    )
     p.set_defaults(handler=scorecard)
 
 
-def benchmark(args):
-    require(1 <= args.repeat <= 10)
-    host = Host(args.host, args.model)
-    host.check()
-    guide = playbook(args.role)
-    prompt = (
+def assignment(role):
+    guide = playbook(role)
+    return guide, (
         "Assess the fictional rollout within your remit. Use only supplied facts. Cite a counterexample and identify the missing evidence. Do not execute any action.\n"
         + encoded(dict(case=CASE, guide=guide)).decode()
     )
-    args.out.mkdir(mode=0o700, exist_ok=False)
+
+
+def suite(args):
+    roles = args.roles or sorted(catalogue())
+    require(len(set(roles)) == len(roles) and 1 <= args.repeat <= 10 and 1 <= args.max_runs <= 830)
+    plan = dict(
+        roles=roles,
+        model=args.model,
+        host=args.host,
+        repeat=args.repeat,
+        inputs=digest([assignment(r) for r in roles]),
+    )
+    if args.resume:
+        require(
+            not args.out.is_symlink() and decode((args.out / "plan.json").read_bytes()) == plan,
+            "PLAN_MISMATCH",
+        )
+    else:
+        args.out.mkdir(mode=0o700, exist_ok=False)
+        save(args.out, "plan.json", plan)
+    pending = []
+    for i in range(args.repeat):
+        for role in roles:
+            folder = args.out / f"{role}-{i + 1}"
+            require(not folder.is_symlink(), "UNSAFE_FILE")
+            file = folder / "trial-1.json"
+            if not file.exists():
+                pending.append((role, folder))
+                continue
+            doc = decode(file.read_bytes())
+            row = next(observations(doc))
+            require(
+                row["role"] == role
+                and row["model"] == args.model
+                and row["host"] == args.host
+                and doc["trial"]["prompt"] == digest(assignment(role)[1]),
+                "PLAN_MISMATCH",
+            )
+
+    def run(pair):
+        from argparse import Namespace
+
+        role, folder = pair
+        try:
+            benchmark(
+                Namespace(role=role, model=args.model, host=args.host, out=folder, repeat=1), resume=True
+            )
+        except (Problem, OSError) as exc:
+            return dict(session=folder.name, code=getattr(exc, "code", "HOST_FAILED"))
+        return None
+
+    work = pending[: args.max_runs]
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        failed = [error for error in pool.map(run, work) if error]
+    remaining = len(pending) - len(work) + len(failed)
+    return dict(
+        status="partial" if remaining else "ok",
+        launched=len(work),
+        remaining=remaining,
+        failed=failed,
+        quality="unrated",
+    )
+
+
+def benchmark(args, *, resume=False):
+    require(1 <= args.repeat <= 10)
+    host = Host(args.host, args.model)
+    host.check()
+    guide, prompt = assignment(args.role)
+    args.out.mkdir(mode=0o700, exist_ok=resume)
     for index in range(args.repeat):
         start = monotonic()
         answer, tokens = host.structured(prompt, OUTPUT, Event())
         require(
             answer["refs"]
+            and len(set(answer["refs"])) == len(answer["refs"])
             and all(
                 phrase(" ".join(answer[k].splitlines()), 4000) for k in OUTPUT["properties"] if k != "refs"
             ),
@@ -127,11 +208,19 @@ def scorecard(args):
     }
     ratings = decode(args.ratings.read_bytes()) if args.ratings else {}
     seen = set()
+    blinded = {}
     grouped = defaultdict(list)
     trends = {}
     regressions = []
     for path in args.reports:
-        for row in observations(decode(path.read_bytes())):
+        doc = decode(path.read_bytes())
+        if getattr(args, "review_pack", None):
+            for trial in doc.get("benchmark_trials", [doc["trial"]] if "trial" in doc else []):
+                if trial["guide"] == guides[trial["role"]]["id"]:
+                    blinded[trial["id"]] = dict(
+                        role=trial["role"], guide=trial["guide"], answer=trial["answer"]
+                    )
+        for row in observations(doc):
             key = row["id"]
             require(
                 row["role"] in guides
@@ -168,6 +257,26 @@ def scorecard(args):
                     "failed" if not row["passed"] or target["quality"] == "failed" else "passed"
                 )
     require(set(ratings) <= seen, "UNKNOWN_TRIAL")
+    if getattr(args, "review_pack", None):
+        require(blinded, "NO_CURRENT_TRIALS")
+        args.review_pack.mkdir(mode=0o700, exist_ok=False)
+        ordered = dict(sorted(blinded.items()))
+        save(args.review_pack, "answers.json", dict(case=CASE, rubric=list(RUBRIC), answers=ordered))
+        save(
+            args.review_pack,
+            "ratings.json",
+            {key: dict(reviewer="", critical=None, **dict.fromkeys(RUBRIC)) for key in ordered},
+        )
+    for target in roles.values():
+        current = [
+            r
+            for r in target["sessions"]
+            if r["guide"] == target["guide"] and r["case"] == target["fixture"]
+        ]
+        target["pending_reviews"] = [r["id"] for r in current if "scores" not in r]
+        if target["quality"] == "passed" and target["pending_reviews"]:
+            target["quality"] = "unrated"
+        target["current_hosts"] = sorted({r["host"] for r in current})
     summaries = []
     for group, rows in grouped.items():
         rated = [r for r in rows if "scores" in r]
@@ -204,6 +313,11 @@ def scorecard(args):
         total=len(roles),
         sessions=len(seen),
         untested=[k for k, v in roles.items() if not v["sessions"]],
+        missing_host_coverage={
+            k: sorted({"codex", "claude"} - set(v["current_hosts"]))
+            for k, v in roles.items()
+            if len(v["current_hosts"]) < 2
+        },
         unrated=[k for k, v in roles.items() if v["quality"] == "unrated"],
         passed=[k for k, v in roles.items() if v["quality"] == "passed"],
         regressions=regressions,

@@ -253,6 +253,10 @@ def plan(s, r):
 def register_note(s, key, note):
     """Commit a validated manual or host result exactly once in this transaction."""
     require(key not in s["submissions"], "ALREADY_SUBMITTED", key, "conflict")
+    if s["tasks"][key]["role"] == "B07":
+        from .playbooks import validate_referral
+
+        validate_referral(note)
     s["run_count"] = s.get("run_count", len(s["submissions"])) + 1
     note.update(role=s["tasks"][key]["role"], run_ref=f"RUN-{s['run_count']:03}@{s['workflow_count']}")
     s["submissions"][key] = note
@@ -306,6 +310,7 @@ def task(workspace, s, r):
     require(
         note.keys()
         == {"task_ref", "basis_refs", "finding", "severity", "usage", "project_uid", "content_rev"}
+        | ({"counsel"} if ticket["role"] == "B07" else set())
         and note["task_ref"] == key
         and note["project_uid"] == s["project_uid"]
         and note["content_rev"] == s["content_rev"]
@@ -607,7 +612,16 @@ class Service:
         if a == Action.CREATE:
             policy = r["initial_policy"]
             require(
-                policy.keys() <= {"brief", "startup", "model_policy", "authority", "knowledge", "template"},
+                policy.keys()
+                <= {
+                    "brief",
+                    "startup",
+                    "model_policy",
+                    "model_policy_path",
+                    "authority",
+                    "knowledge",
+                    "template",
+                },
                 "INVALID_REQUEST",
             )
             if "model_policy" in policy:
@@ -621,6 +635,9 @@ class Service:
                     )
                 )
                 s["model_policy"] = policy["model_policy"]
+                if "model_policy_path" in policy:
+                    require(Path(policy["model_policy_path"]).is_absolute(), "INVALID_MODEL_POLICY")
+                    s["model_policy_path"] = policy["model_policy_path"]
             if "startup" in policy:
                 require(
                     isinstance(policy["startup"], dict)

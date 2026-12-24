@@ -11,7 +11,7 @@ from pptx import Presentation
 
 from .brief import decode, digest, formula, require
 from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
-from .render import FILES, VIDEO, criteria, derivations, ledger, narrative, option_rows, pages
+from .render import FILES, VIDEO, criteria, derivations, ledger, milestones, narrative, option_rows, pages
 
 
 def safe_office(data):
@@ -185,7 +185,8 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
     if name == "estimate.xlsx":
         check_book(data, report)
     elif name == "proposal.pptx":
-        slides = Presentation(BytesIO(data)).slides
+        deck = Presentation(BytesIO(data))
+        slides = deck.slides
         if issues := check_inputs(name, slides, spec, report):
             return issues
         expected = {}
@@ -204,6 +205,14 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
             for s in slide.shapes:
                 if not s.has_text_frame or not s.text:
                     continue
+                require(
+                    min(s.left, s.top) >= 0
+                    and min(s.width, s.height) > 0
+                    and s.left + s.width <= deck.slide_width
+                    and s.top + s.height <= deck.slide_height,
+                    "OUT_OF_BOUNDS",
+                    s.name,
+                )
                 require(s.name not in found, "AMBIGUOUS_ELEMENT", f"slide-{i}/{s.name}")
                 require(s.text == expected.get(s.name), "UNBOUND_CLAIM", f"slide-{i}/{s.name}")
                 found[s.name] = s.text
@@ -234,6 +243,12 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
                 *(t + "\n" + b for _, t, b in option_rows(report)),
             ]
         expected[2:2] = [t + "\n" + b for _, t, b in derivations(spec, report)]
+        if spec.get("roadmap"):
+            index = expected.index(SECTION) + 1
+            expected[index:index] = [
+                "Migration roadmap",
+                *(t + "\n" + b for _, t, b in milestones(spec, report)),
+            ]
         require(actual == expected and len(doc.tables) == 2, "UNBOUND_CLAIM")
         require(len(doc.tables[1].rows) == len(required_inputs(spec, report)) + 1, "UNBOUND_CLAIM")
         cells = [[c.text for c in row.cells] for row in doc.tables[0].rows]

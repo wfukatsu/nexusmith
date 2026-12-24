@@ -20,11 +20,12 @@ def parser():
     )
     commands = root.add_subparsers(dest="command", required=True)
     from . import bridge, discovery, distribution, evaluation, finance, organization, outcomes
-    from . import protection, prototype, resources, telemetry
+    from . import protection, prototype, resources, telemetry, knowledge
     from .refresh import refresh
 
     for module in (
         discovery,
+        knowledge,
         protection,
         resources,
         finance,
@@ -200,10 +201,16 @@ def create(args, ws, service):
         from .organization import attach
 
         attach(args, req)
-    if not demo and (args.sealed or args.model_policy or args.authority):
+    if not demo and (args.sealed or args.model_policy or "authority" in req["initial_policy"]):
+        from .workspace import read_local
+
         req["initial_policy"]["model_policy"] = (
-            decode(args.model_policy.read_bytes()) if args.model_policy else []
+            decode(read_local(args.model_policy.parent, args.model_policy.name))
+            if args.model_policy
+            else []
         )
+        if args.model_policy:
+            req["initial_policy"]["model_policy_path"] = str(args.model_policy.absolute())
     response = service.invoke(req)
     if response["status"] != "ok":
         return response

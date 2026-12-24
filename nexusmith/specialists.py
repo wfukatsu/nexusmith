@@ -121,6 +121,8 @@ def inputs(state, task_ref, report, files=None):
         "criteria": report["criteria"],
         "outputs": state["outputs"],
     }
+    if spec.get("roadmap"):
+        packet["roadmap"] = spec["roadmap"]
     if state.get("knowledge"):
         from .organization import invalid_knowledge
 
@@ -164,6 +166,7 @@ def inputs(state, task_ref, report, files=None):
                     "assumptions",
                     "counterevidence",
                     "open_questions",
+                    "counsel",
                 )
                 if k in note
             }
@@ -217,6 +220,17 @@ def output_schema(packet, *, enumerate_refs=False):
             for k in ("assumptions", "counterevidence", "open_questions")
         },
     }
+    if packet.get("role", {}).get("role") == "B07":
+        referral = dict(
+            ref=reference,
+            clause={"type": "string"},
+            version={"type": "string"},
+            recipient={"type": "string", "enum": ["in-house counsel", "attorney", "patent attorney"]},
+            question={"type": "string"},
+        )
+        fields["counsel"] = dict(
+            type="object", properties=referral, required=list(referral), additionalProperties=False
+        )
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 
@@ -230,6 +244,10 @@ def validated(packet, output):
         "INVALID_REFERENCE",
     )
     require(phrase(output["finding"], 4000), "INVALID_SPECIALIST_RESULT")
+    if packet.get("role", {}).get("role") == "B07":
+        from .playbooks import validate_referral
+
+        validate_referral(output)
     require(len(output["concerns"]) <= 5, "INVALID_SPECIALIST_RESULT")
     for issue in output["concerns"]:
         require(issue["ref"] in refs, "INVALID_REFERENCE")

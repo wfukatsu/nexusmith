@@ -38,6 +38,14 @@ ID は実際の応答に置き換えます。確認と承認は本人が行い�
 
 `nexusmith pilot "$work/project"` で現物、訂正履歴、独立検算、重大指摘、納品候補の準備状況を確認できます。N07 では利用者の指定に従い架空の更新案件を使います。過去案件を使う場合は資料の利用範囲、実働時間、手戻り、全主要主張の出典と意味、前提訂正時の影響先を担当者が確認します。架空例の成功を実案件の実証件数には含めません。
 
+調査費の管理には `discover` に `--budget-yen 500 --max-yen-per-run 100` のように2つの値を指定します。後者は事前に見積もった1セッションの上限額です。起動ごとにその額を確保し、反証と統合は2回分の枠を確認してから開始します。金額または回数が不足した場合、未解決事項、次の工程、確認先、質問を返します。残高は今回の呼び出しに限ります。実際の請求上限はプロバイダー側でも設定してください。
+
+架空案件の例では入力を指定した商談メモ・条件書・追加見積に限定し、保存先は所有者専用の作業領域とします。外部モデルへの開示は指定した架空資料とその派生情報だけです。作業後は必要な検証記録だけを残します。
+
+1. `pilot PROJECT --form FILE` で、案件と版、現物のハッシュに対応する記録用紙を新規作成します。通常の `pilot` の成功は自動検査の結果です。
+2. 担当者が `reviewer`、入力・保管・開示範囲、引用の意味・表示・提言の確認結果、実働分数、内数の手戻り分数、未解決事項の配列を記入します。用紙は非公開で管理します。
+3. `pilot PROJECT --review FILE` で確認します。自動検査と記入内容がそろい、未解決事項がない場合だけ `pilot_complete` が真になります。記入者の本人確認と正式な承認は別途必要です。
+
 ## P1　資料の取得と利用範囲（N08・N09・N15・N18）
 
 Drive、Box、メール、Slack、GitHub、GitLab の取得と権限の確認は、利用者が許可したホストのコネクタで行います。固定した版の資料と以下の受領記録を別々に `ingest` で案件にコピーします。CLI は各社の API に直接ログインしません。権限を取り消すときは同じ案件、取得先、アカウント、原本 ID を指定して `revoked` を true にした新しい受領記録を登録します。
@@ -72,6 +80,14 @@ nexusmith receive "$case_dir" receipt.json
 - `run --sealed` で新規案件の履歴本文と生成ファイル、`ingest` 経由の資料を Fernet で暗号化します。事前に用意した案件別の鍵を参照する `NEXUSMITH_KEY_REF` に 1Password 参照（`op://API Key/<item>/credential`）を指定します。鍵は自動発行しません。失った鍵を復旧する機能はありません。ファイル名、ID、時刻などのメタデータ、コマンド出力、元資料、調査用の作業ディレクトリ、明示的に書き出した平文には別途 OS 側の保護と削除管理が必要です。暗号化した案件へは原本を直接置かず `ingest` します。`export "$case_dir" --out NEW_DIR` は検証済み下書き、`--package` は承認済み候補を平文で別名保存します。
 - 暗号化案件はモデル利用を既定で拒否します。`run --model-policy PATH` で接続許可の配列を指定できます。例は `[{"customer":"sample","project":"renewal","purpose":"internal_analysis","audience":"internal","host":"codex","model":"approved-model","endpoint":"default","roles":["B04"],"scopes":["internal"]}]` です。各セッションを許可するには全担当の指定と `parallel --model` の明示が必要です。範囲外の情報が含まれると起動を拒否します。`discover` は案件作成前の別工程です。
 
+### 中断と権限変更
+
+- 登録済みの資料を更新中に接続が切れた場合は `receive PROJECT RECEIPT --interrupted` を実行します。再取得時には同じ版でも取得日時を更新し、原本のハッシュを再照合します。同版の内容の差し替えは拒否します。失効した原本にこの再開手順は使えません。初回取得が完了しなかった資料は登録しません。
+- `receive` の `locations` は各根拠と下流の計算、判断条件、提言に対応するファイルの位置を示します。nexus-architect の未検証・未解決の所見は仮定として扱い、事実に結び付けた場合は保留します。撤回または欠落した所見も保留します。
+- 表のセルには元の文字列、行・列、見出しの位置、判読できた単位・倍率・符号・注記を保持します。前ページの見出しを引き継いだ場合は `continued_from_prior_page` が真になります。罫線のない表、段組み、別の表への切り替わり、脚注の参照先は必ず原本で確認します。
+- 新規案件のモデル許可は作成時と現在の許可ファイルに共通する規則に限定します。許可ファイルの移動・削除、対象規則の変更で停止します。旧版で作成した案件の固定規則は自動移行されません。権限変更は送信済みの情報を回収しません。
+- 機密情報を使う前に管理者が鍵の管理者、保管領域、期限、削除責任者を決めます。原本・台帳・履歴は案件専用の暗号化領域に置きます。一時領域は処理終了時、明示的な平文出力は利用終了時、履歴とバックアップは合意した期限に削除し、実施記録を別管理します。ログには本文や鍵を保存しません。OS、外部ホスト、バックアップでの削除を含め、実運用での検証が済むまでは機密案件を扱いません。
+
 ## P1　分析と成果物（N10〜N14・N16・N17）
 
 - `roles --guides` で83役の担当、分析手順、陥りやすい誤り、判断を委ねる範囲を確認できます。ScalarDB 3.20 と ScalarDL 3.14 の製品索引は調査の出発点です。[ScalarDB 公式資料](https://scalardb.scalar-labs.com/docs/latest/)と [ScalarDL 公式資料](https://scalardl.scalar-labs.com/docs/latest/)の表示版は変動します。対応環境、ライセンス、提供条件、価格の判断には対象版の一次資料が必要です。
@@ -82,6 +98,16 @@ nexusmith receive "$case_dir" receipt.json
 - `usage "$case_dir"` は再試行を含む各実行と重複を除いた稼働時間を返します。`--bills PATH` で `{"project_uid":"...","runs":{"<run_id>":{"yen":"120","source":"Invoice line 1"}}}` の形式で課金記録を照合します。全試行の実費が確認できるまで合計は未確定です。
 
 ### 取得先と確認の担当
+
+法務担当 B07 は `counsel` に `ref`、`clause`、`version`、`recipient`、`question` を含めます。根拠 ID は担当の回答内で引用した版付き ID に限定します。条項や版が不明なら `unknown` として原本を照会します。照会先には `in-house counsel`、`attorney`、`patent attorney` を指定できます。
+
+移行計画を含む案件では、入力に次の `roadmap` を追加します。工程 ID は M と数字2桁で、先行工程には前に定義した ID だけを指定できます。提案書の時期・依存関係・根拠の版は PowerPoint と Word で編集できます。
+
+```json
+{"roadmap":[{"id":"M01","name":"Pilot","period":"Q1","after":[],"basis":"F-012"},{"id":"M02","name":"Cutover","period":"Q2","after":["M01"],"basis":"CR-001"}]}
+```
+
+`forge PROJECT --out NEW_DIR --local` は Google に接続せず、同じ仕様から PowerPoint の表と読み戻し結果を作ります。対応表の版は `nexusmith/slide-forge@2` です。元の版に対する訂正後は仕様を再出力します。読み戻し結果にはスライド ID、図形 ID、行の位置、根拠の版を記録します。目視確認前の返却物は納品候補に自動採用しません。
 
 | 取得先 | アドミがホストで確認する権限と範囲 | 保存する識別情報 |
 |---|---|---|
@@ -100,6 +126,11 @@ CSV・TSV は先頭行を見出し候補とし、欠損した欄を表示しま�
 
 ## P2　案件の権限と再利用（N19〜N21）
 
+- 管理下の起動環境で `NEXUSMITH_AUTHORITY` に組織が管理する設定ファイルの絶対パスを指定できます。案件の設定と一致しない発行元や、権限設定を持たない案件は拒否します。管理者が設定ファイルと起動環境を保護してください。本人認証と権限情報の発行・失効は組織側が担います。
+- `knowledge-screen FILE` は、一般化した手順 `procedure`、識別子の配列 `identifiers`、組み合わせで識別できる語句の配列の配列 `combinations` を検査します。出力は検出の種類と手順のハッシュです。指摘がなくても人の再識別審査が必要です。ファイルは元案件内に保持します。
+- `knowledge-impact guide@2 PROJECT_A PROJECT_B` は指定した各案件で権限と現在の版を確認し、利用先の案件 UID、版、影響するファイル、保留状態を返します。対象の一覧は管理者が管理し、未指定の保管領域は探索しません。
+- テンプレートには `media` の配列と、その各媒体をキーにした `elements` と `checks` をまとめて追加できます。値は要素名と確認項目の配列です。例は `"media":["slides"],"elements":{"slides":["milestone"]},"checks":{"slides":["dependency order"]}` です。案件が要求する媒体をすべて登録してください。追加の確認項目は人のチェックリストとして記録し、組み込みの根拠・計算検査は維持します。
+
 - 管理者が新規案件を開設する際に `run --authority authority.json` を指定します。設定は `issuer`、Ed25519 公開鍵の Base64 表記 `public_key`、組織が管理する署名済み権限ファイルの絶対パス `grant` です。発行は組織の認証基盤で行い、資料内の鍵・権限指定は使いません。CLI はログインやトークン発行を代行しません。
 - ファイルは `claims` と `signature` の JSON です。署名対象は `nexusmith.brief.encoded(claims)`、署名は Base64 です。claims に issuer、OS の uid、subject、groups、customer_id、project_id、purpose、permissions、issued、expires、revoked を設定します。時刻は Unix 秒、有効期間は最長1時間です。管理者が失効させるときは、新しい署名済み情報に差し替えるかファイルを取り除きます。失効の反映は次のアクセス時です。
 - 読み取りには read、作成・変更には edit、独立検証には verify、承認・候補作成には approve、下書きの書き出しには export を使います。作成・編集した本人は独立検証と承認を兼任できません。別の担当者の権限で続行します。組織案件ではモデルの許可も明示します。操作主体は履歴に残り、判定は Python の `nexusmith.access` ロガーに INFO で出ます。監査ログの収集と原本のアクセス制御には組織の設定が必要です。
@@ -108,6 +139,10 @@ CSV・TSV は先頭行を見出し候補とし、欠損した欄を表示しま�
 - `--templates catalog.json --industry retail` は顧客、業界、共通の順でテンプレートを選びます。カタログは id、version、customer、industry、audiences、profile、accent、required を持つオブジェクトの配列です。共通指定は `*`、色は大文字の RGB 6 桁、必須検査は inputs、sources、formulas です。同順位が複数なら `--template ID@VERSION` を指定します。適用対象は PowerPoint、Word、Excel の配色と構成です。台帳に選択理由と版、内容のハッシュが残ります。
 
 ## P2　専門家の評価と架空案件の測定（N22・N26）
+
+`benchmark-suite --host codex --model MODEL --jobs 2 --max-runs 4 --out NEW_DIR` は架空課題を1役1セッションで評価します。既定の計画は全83役を1回ずつです。`--roles A01 B07`、`--repeat 2` で限定できます。同じ引数に `--resume` を追加すると保存済みの回答を再利用し、指定した回数を上限に残りを実行します。再開のたびに上限を適用し、失敗した試行も課金の可能性があります。
+
+`scorecard REPORT --review-pack NEW_DIR` は現行手順の回答からホスト・モデルを伏せた採点用の資料と空の評価票を作成します。記入後に `--ratings NEW_DIR/ratings.json` で読み込みます。現行手順で未採点の回答が残る役は合格に含めません。機械的な受理、両ホストでの実行、人の採点は別々に集計します。
 
 ```sh
 nexusmith scorecard reports/*/results.json reports/implementation-20261225/trials.json
@@ -119,6 +154,8 @@ nexusmith outcomes tests/fixtures/outcomes.json
 - 架空3案件の集計では調査、制作、確認、修正の人の実働を比較します。AI の実行と待ちは別に集計します。品質は正確性、追跡可能性、代替案、編集性を各25点で評価します。商談化は初回提案から90日未満に営業責任者が有効と判定した商談を数え、同じ ID の商談を重複させません。3件未満、観測期間不足、対象月の違い、料金の欠測を区別します。
 
 ## P2　試作品と配布候補（N23〜N25）
+
+`candidate ROOT --out NEW_DIR --evidence FILE` は同じ ZIP の SHA-256 に対応する検査記録を照合します。再確認は同じ入力で `candidate ROOT --check NEW_DIR --evidence FILE` を実行します。入力は管理された検査環境から取得してください。必要項目は `sha256`、`hosts`（例 `codex@0.172.0/macos/python3.11`）、`old_cases`、`runs`、`scan` です。各組み合わせで `install`、`upgrade`、`recover`、`rollback` の証跡が必要です。未確認項目や未解決の指摘は保留します。ライセンスと名称の承認が未確定のため、このコマンドによる外部配布は行いません。
 
 ```sh
 nexusmith demo --case bakery --media --out "$work/bakery"

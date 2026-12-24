@@ -1,8 +1,80 @@
 """Only generalized, reviewed entries are available through the shared catalog."""
+
 from dataclasses import dataclass
 import re
 from threading import RLock
 from time import time
+from pathlib import Path
+import unicodedata
+
+
+def configure(commands):
+    p = commands.add_parser("knowledge-screen", help="Flag possible identifiers before independent review")
+    p.add_argument("candidate", type=Path)
+    p.set_defaults(handler=screen)
+    p = commands.add_parser(
+        "knowledge-impact", help="Check a reviewed version across authorized workspaces"
+    )
+    p.add_argument("ref")
+    p.add_argument("workspaces", type=Path, nargs="+")
+    p.set_defaults(handler=impact)
+
+
+def screen(args):
+    from .brief import decode, digest, phrase, require
+    from .workspace import read_local
+
+    data = decode(read_local(args.candidate.parent, args.candidate.name, 500_000))
+    require(
+        set(data) == {"procedure", "identifiers", "combinations"}
+        and phrase(data["procedure"], 500)
+        and isinstance(data["identifiers"], list)
+        and data["identifiers"]
+        and all(phrase(s) for s in data["identifiers"])
+        and isinstance(data["combinations"], list)
+        and all(
+            isinstance(group, list) and len(group) >= 2 and all(phrase(v) for v in group)
+            for group in data["combinations"]
+        ),
+        "INVALID_SCREENING_INPUT",
+    )
+
+    def normalized(value):
+        return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", value).casefold())
+
+    text = data["procedure"]
+    folded = normalized(text)
+    flags = []
+    if any(normalized(i) in folded for i in data["identifiers"]):
+        flags.append("known_identifier")
+    if re.search(r"\d|@|https?://", text, re.I):
+        flags.append("number_or_address")
+    if any(all(normalized(value) in folded for value in group) for group in data["combinations"]):
+        flags.append("identifying_combination")
+    return dict(
+        procedure_digest=digest(text),
+        flags=flags,
+        approved=False,
+        next="redact" if flags else "independent_review",
+    )
+
+
+def impact(args):
+    from .brief import require
+    from .organization import invalid_knowledge
+    from .workspace import Workspace
+
+    require(re.fullmatch(r"[\w.-]+@[1-9]\d*", args.ref), "INVALID_KNOWLEDGE")
+    uses = {}
+    for path in args.workspaces:
+        state = Workspace(path).read()
+        if args.ref in state.get("knowledge", {}):
+            uses[state["project_uid"]] = dict(
+                revision=state["content_rev"],
+                held=args.ref in invalid_knowledge(state),
+                files=sorted((state.get("bundle") or {}).get("hashes", {})),
+            )
+    return dict(ref=args.ref, checked=len(args.workspaces), uses=uses)
 
 
 @dataclass(frozen=True)

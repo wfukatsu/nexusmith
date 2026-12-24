@@ -65,6 +65,7 @@ def summarize(data):
             and (c["yen"] is None or type(c["yen"]) is int and c["yen"] >= 0),
             "INVALID_OBSERVATION",
         )
+    require(all(type(c["comparable"]) is bool for c in rows), "INVALID_PLAN")
 
     def total(key):
         return sum(c[key] for c in matched) if enough and all(c[key] is not None for c in matched) else None
@@ -83,7 +84,28 @@ def summarize(data):
         old, new = [date.fromisoformat(p[key]) for p in periods]
         same &= old.year + 1 == new.year and (old.month, old.day) == (new.month, new.day)
     known = same and all(p["rate"] is not None for p in (previous, current))
+    limits = []
+    if data["fictional"]:
+        limits.append("fictional_inputs_only")
+    if not enough:
+        limits.append("insufficient_matched_cases")
+    elif not sum(times["before"].values()):
+        limits.append("no_positive_baseline")
+    if any(c["yen"] is None for c in matched):
+        limits.append("incomplete_cost")
+    if not same:
+        limits.append("mismatched_periods")
+    for cohort_row in (previous, current):
+        if "reason" in cohort_row and cohort_row["reason"] not in limits:
+            limits.append(cohort_row["reason"])
     return dict(
+        limitations=limits,
+        eligible_for_business_reporting=not data["fictional"] and known and change is not None,
+        observation_days=90,
+        human_totals={stage: sum(t.values()) for stage, t in times.items()} if enough else None,
+        quality_change=round((total("quality_after") - total("quality_before")) / len(matched), 2)
+        if enough
+        else None,
         fictional=data["fictional"],
         matched=len(matched),
         excluded=len(rows) - len(matched),

@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from .brief import Problem, digest, require
+from .brief import Problem, decode, digest, require
 from .workspace import Workspace, read_local
 
 
@@ -43,6 +43,15 @@ def model_access(state, host, role):
     if "model_policy" not in state:
         return
     policy = state["model_policy"]
+    if state.get("model_policy_path"):
+        path = Path(state["model_policy_path"])
+        try:
+            active = decode(read_local(path.parent, path.name))
+            require(isinstance(active, list), "INVALID_MODEL_POLICY")
+            # A policy replacement can narrow a grant but cannot extend it.
+            policy = [rule for rule in policy if rule in active]
+        except (OSError, ValueError, Problem, RecursionError):
+            raise Problem("MODEL_SCOPE_DENIED", role, "denied") from None
     endpoint = os.environ.get(
         "OPENAI_BASE_URL" if host.name == "codex" else "ANTHROPIC_BASE_URL", "default"
     )

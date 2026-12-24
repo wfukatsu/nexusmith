@@ -13,7 +13,8 @@ TAX = {None: "", "including": "Including tax", "excluding": "Excluding tax"}
 def required_inputs(spec, report):
     """Map every reachable leaf to the versioned metrics and tests that use it."""
     required = {}
-    for root in [*spec["metrics"], *report["criteria"]]:
+    roots = [*spec["metrics"], *report["criteria"], *(s["basis"] for s in spec.get("roadmap", []))]
+    for root in dict.fromkeys(roots):
         pending, seen = [root], set()
         while pending:
             key = pending.pop()

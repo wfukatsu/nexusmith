@@ -77,6 +77,60 @@ def fragments(data, ext, language="eng"):
             yield f"line-{i}", line
 
 
+def table_context(header, values, locator, header_at):
+    """Keep raw text and context separate. Never silently normalize an amount."""
+    note_columns = [
+        j
+        for j, h in enumerate(header)
+        if re.search(r"(?i)\b(?:notes?|footnotes?|remarks?)\b|\u6ce8\u8a18|\u5099\u8003", h)
+    ]
+    notes = [values[j] for j in note_columns if j < len(values) and values[j].strip()]
+    cells = []
+    for j in range(max(len(values), len(header))):
+        heading = header[j] if j < len(header) else None
+        raw = values[j] if j < len(values) else None
+        text = (raw or "").strip()
+        value = re.fullmatch(r"([+\-−△▲(]?)((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)(\)?)([*†‡]\d*)?", text)
+        units = re.findall(r"(?i)\b(?:JPY|USD|EUR|GBP)\b|\u5186|%|％", heading or "")
+        scales = re.findall(
+            r"(?i)\b(?:thousand|million|billion)\b|\u5104|\u767e\u4e07|\u4e07|\u5343", heading or ""
+        )
+        scale = {
+            "thousand": 1000,
+            "million": 1000000,
+            "billion": 1000000000,
+            "\u5104": 100000000,
+            "\u767e\u4e07": 1000000,
+            "\u4e07": 10000,
+            "\u5343": 1000,
+        }
+        cell = dict(
+            column=j + 1,
+            heading=heading,
+            raw=raw,
+            locator=f"{locator}/column-{j + 1}",
+            header_locator=header_at,
+            row_label=values[0] if values else None,
+        )
+        if value and bool(value[1] == "(") == bool(value[3]):
+            cell.update(
+                unit=units[0] if len(units) == 1 else None,
+                scale=scale[scales[0].lower()] if len(scales) == 1 else 1 if not scales else None,
+                sign=-1 if value[1] and value[1] != "+" else 1,
+                note_marker=value[4],
+                notes=notes,
+                calculation_allowed=False,
+            )
+        cells.append(cell)
+    return dict(
+        cells=cells,
+        requires_confirmation=True,
+        missing_cells=len(values) != len(header) or not all(v.strip() for v in values),
+        continued_from_prior_page=locator.startswith("page-")
+        and locator.partition("/")[0] != header_at.partition("/")[0],
+    )
+
+
 def extract(workspace, name, offset, language="eng"):
     state = workspace.read()
     from .resources import holds
@@ -87,6 +141,7 @@ def extract(workspace, name, offset, language="eng"):
     data = workspace.read_file(workspace.inbox, name, 8_000_000)
     rows = []
     header = None
+    header_at = None
     ext = Path(name).suffix.lower()
     length = 0
     more = None
@@ -100,20 +155,13 @@ def extract(workspace, name, offset, language="eng"):
         ):
             values = next(csv_rows) if csv_rows is not None else re.split(r" {2,}", body)
             require(len(values) <= 512 and len(body) <= 100_000, "FRAGMENT_TOO_LARGE")
-            if header is None or (ext == ".pdf" and not re.search(r"\d", body)):
+            if header is None or (ext == ".pdf" and (values == header or not re.search(r"\d", body))):
                 header = values
+                header_at = locator
                 context["possible_header"] = header
-            else:
-                context["cells"] = [
-                    dict(
-                        column=j + 1,
-                        heading=header[j] if j < len(header) else None,
-                        raw=values[j] if j < len(values) else None,
-                    )
-                    for j in range(max(len(values), len(header)))
-                ]
                 context["requires_confirmation"] = True
-                context["missing_cells"] = len(values) != len(header) or not all(v.strip() for v in values)
+            else:
+                context = table_context(header, values, locator, header_at)
         if i < offset or not body.strip():
             continue
         require(len(body) <= 100_000, "FRAGMENT_TOO_LARGE")

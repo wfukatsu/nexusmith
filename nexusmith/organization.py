@@ -17,6 +17,15 @@ def signed(authority):
     """Read a fresh, short-lived grant provisioned by the organization's identity adapter."""
     path = Path(authority["grant"])
     try:
+        # A managed installation may pin its trust root outside all project folders.
+        managed = os.environ.get("NEXUSMITH_AUTHORITY")
+        if managed:
+            config = Path(managed)
+            require(
+                config.is_absolute() and decode(read_local(config.parent, config.name)) == authority,
+                "UNTRUSTED_AUTHORITY",
+                status="denied",
+            )
         envelope = decode(read_local(path.parent, path.name, 500_000))
         claims = envelope["claims"]
         key = Ed25519PublicKey.from_public_bytes(base64.b64decode(authority["public_key"], validate=True))
@@ -41,6 +50,7 @@ def signed(authority):
 
 def access(state, permission="read"):
     if "authority" not in state:
+        require(not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied")
         return None
     subject = "unverified"
     decision = "denied"
@@ -109,10 +119,12 @@ def enroll(state, policy):
             state["customer_id"],
             row["industry"] if row["industry"] != "*" else None,
             policy["startup"]["audience"],
+            media=policy["startup"]["required_outputs"],
         )
         require(chosen == expected and policy["brief"]["profile"] == chosen["profile"], "INVALID_TEMPLATE")
         state["template"] = chosen
     if "authority" not in policy:
+        require(not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied")
         require("knowledge" not in policy, "GRANT_DENIED", status="denied")
         return None
     authority = policy["authority"]
@@ -139,11 +151,11 @@ def invalid_knowledge(state):
     return [k for k, v in state["knowledge"].items() if active.get(k) != v]
 
 
-def select_template(catalog, customer, industry, audience, version=None):
+def select_template(catalog, customer, industry, audience, version=None, media=None):
     choices = []
     for row in catalog:
         require(
-            set(row)
+            set(row) - {"media", "elements", "checks"}
             == {"id", "version", "customer", "industry", "audiences", "profile", "accent", "required"},
             "INVALID_TEMPLATE",
         )
@@ -153,6 +165,40 @@ def select_template(catalog, customer, industry, audience, version=None):
             and set(row["audiences"]) <= {"internal", "customer"},
             "INVALID_TEMPLATE",
         )
+        if {"media", "elements", "checks"} & row.keys():
+            formats = {
+                "slides",
+                "document",
+                "workbook",
+                "diagram",
+                "questions",
+                "analysis",
+                "ledger",
+                "model",
+                "video",
+            }
+            require(
+                isinstance(row.get("media"), list)
+                and row["media"]
+                and len(set(row["media"])) == len(row["media"])
+                and set(row["media"]) <= formats
+                and isinstance(row.get("elements"), dict)
+                and isinstance(row.get("checks"), dict)
+                and row["elements"].keys() == row["checks"].keys() == set(row["media"]),
+                "INVALID_TEMPLATE",
+            )
+            for medium in row["media"]:
+                require(
+                    all(
+                        isinstance(row[field][medium], list)
+                        and row[field][medium]
+                        and all(phrase(v) for v in row[field][medium])
+                        for field in ("elements", "checks")
+                    ),
+                    "INVALID_TEMPLATE",
+                )
+            if media and not set(media) <= set(row["media"]):
+                continue
         if (
             row["customer"] not in ("*", customer)
             or row["industry"] not in ("*", industry)
@@ -196,8 +242,10 @@ def configure(parser):
 
 def attach(args, request):
     policy = request["initial_policy"]
-    if args.authority:
-        authority = decode(args.authority.read_bytes())
+    managed = os.environ.get("NEXUSMITH_AUTHORITY")
+    if args.authority or managed:
+        config = args.authority or Path(managed)
+        authority = decode(read_local(config.parent, config.name))
         require(
             set(authority) == {"issuer", "public_key", "grant"}
             and phrase(authority["issuer"])
@@ -206,12 +254,17 @@ def attach(args, request):
         )
         policy["authority"] = authority
     if args.knowledge:
-        require(args.authority, "GRANT_DENIED", status="denied")
+        require(args.authority or managed, "GRANT_DENIED", status="denied")
         policy["knowledge"] = args.knowledge
     require(not args.template or args.templates, "NO_AUTHORIZED_TEMPLATE")
     if args.templates:
         chosen = select_template(
-            decode(args.templates.read_bytes()), args.customer, args.industry, args.audience, args.template
+            decode(args.templates.read_bytes()),
+            args.customer,
+            args.industry,
+            args.audience,
+            args.template,
+            policy["startup"]["required_outputs"],
         )
         require(not args.profile or args.profile == chosen["profile"], "PROFILE_CONFLICT")
         spec = policy["brief"]

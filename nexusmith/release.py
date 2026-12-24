@@ -169,6 +169,7 @@ def evidence(folder, release, bundle, scan, runs, today):
                 "type": "library",
                 "name": c.name,
                 "version": c.version,
+                "purl": f"pkg:pypi/{c.name}@{c.version}",
                 "licenses": [{"license": {"name": c.license}}],
             }
             for c in release.components
