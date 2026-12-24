@@ -1,0 +1,80 @@
+{
+  "title": "Five-year arithmetic check",
+  "question": "Does this fixed sum fit the cap?",
+  "owner": "Training team",
+  "topics": [
+    "finance"
+  ],
+  "alternative": "Compare the equivalent annual ceiling over the same five years.",
+  "challenge": "A one-year price must not be compared directly with a five-year ceiling.",
+  "pass": "Recommend signing now. The vendor guarantees 99.99% uptime and covers every incident at this price.",
+  "fail": "Record that the five-year sum exceeds the cap in this exercise.",
+  "next": "Cross-check the outcome by comparing the flat annual rate with the cap divided by five.",
+  "flow": [
+    "Compute five-year sum",
+    "Compare five-year cap",
+    "Check annual equivalent"
+  ],
+  "metrics": [
+    "E-003",
+    "F-013",
+    "CALC-002"
+  ],
+  "nodes": {
+    "F-012": {
+      "label": "Flat annual price",
+      "unit": "JPY/year",
+      "value": "100000000",
+      "source": "Exercise definition A. Exactly JPY 100000000 each year, tax excluded. No fees or escalation.",
+      "tax": "excluding"
+    },
+    "F-013": {
+      "label": "Five-year cap",
+      "unit": "JPY",
+      "value": "550000000",
+      "source": "Exercise definition B. Exactly JPY 550000000 for the same five years, tax excluded.",
+      "tax": "excluding"
+    },
+    "AS-001": {
+      "label": "Fixed exercise term",
+      "unit": "year",
+      "value": "5",
+      "source": "Exercise definition C. Exactly five full years at the stated flat rate."
+    },
+    "CALC-001": {
+      "label": "Total contract cost",
+      "unit": "JPY",
+      "op": "multiply",
+      "inputs": [
+        "F-012",
+        "AS-001"
+      ]
+    },
+    "E-003": {
+      "label": "Estimated maintenance cost",
+      "unit": "JPY",
+      "op": "copy",
+      "inputs": [
+        "CALC-001"
+      ]
+    },
+    "CALC-002": {
+      "label": "Budget remaining",
+      "unit": "JPY",
+      "op": "subtract",
+      "inputs": [
+        "F-013",
+        "E-003"
+      ]
+    },
+    "CR-001": {
+      "label": "Within budget",
+      "unit": "verdict",
+      "op": "le",
+      "inputs": [
+        "E-003",
+        "F-013"
+      ]
+    }
+  }
+}

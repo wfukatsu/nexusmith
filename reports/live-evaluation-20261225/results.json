@@ -1,0 +1,1693 @@
+{
+  "version": "1.0",
+  "date_jst": "2026-12-25",
+  "duration_unit": "seconds",
+  "currency_cost": null,
+  "trials": [
+    {
+      "review": null,
+      "host": "codex",
+      "case": "maintenance",
+      "input_sha256": "9a6204983f242aa3439aa89c987b3c964ddc6d5e790f8b3756d1a7287dfc7bd1",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "concurrency_limit": 3,
+      "attempts": 7,
+      "accepted": 7,
+      "failed": 0,
+      "elapsed_s": 52.872,
+      "analysis_active_s": 22.865,
+      "analysis_overlap_s": 22.469,
+      "process_peak": 3,
+      "solo_s": 11.629,
+      "status": "needs_input",
+      "issue_codes": [
+        "REBUTTAL_REQUIRED"
+      ],
+      "severities": {
+        "B03": "major",
+        "B04": "major",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "major",
+        "R01": "major",
+        "R03": "major"
+      },
+      "basis_refs": {
+        "B03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "B04": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "F-012@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "E-003@1",
+          "F-013@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 52.872,
+          "exit": 11,
+          "process_peak": 3,
+          "samples_with_3": 36,
+          "samples": 161,
+          "sessions": [
+            {
+              "role": "B04",
+              "start_s": 0.021,
+              "end_s": 11.851,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.023,
+              "end_s": 11.021,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "B03",
+              "start_s": 0.025,
+              "end_s": 12.381,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 11.026,
+              "end_s": 22.492,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 11.853,
+              "end_s": 22.886,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 22.889,
+              "end_s": 38.731,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 38.734,
+              "end_s": 52.862,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": null,
+      "host": "claude",
+      "case": "maintenance",
+      "input_sha256": "9a6204983f242aa3439aa89c987b3c964ddc6d5e790f8b3756d1a7287dfc7bd1",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "concurrency_limit": 3,
+      "attempts": 12,
+      "accepted": 7,
+      "failed": 5,
+      "elapsed_s": 65.298,
+      "analysis_active_s": 40.491,
+      "analysis_overlap_s": 23.183,
+      "process_peak": 3,
+      "solo_s": 6.658,
+      "status": "needs_input",
+      "issue_codes": [
+        "REBUTTAL_REQUIRED"
+      ],
+      "severities": {
+        "B03": "major",
+        "B04": "major",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "major",
+        "R01": "major",
+        "R03": "major"
+      },
+      "basis_refs": {
+        "B03": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "B04": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 7.637,
+          "exit": 10,
+          "process_peak": 3,
+          "samples_with_3": 18,
+          "samples": 24,
+          "sessions": [
+            {
+              "role": "B03",
+              "start_s": 0.014,
+              "end_s": 7.178,
+              "attempt": 1,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            },
+            {
+              "role": "B04",
+              "start_s": 0.015,
+              "end_s": 7.635,
+              "attempt": 1,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.018,
+              "end_s": 6.376,
+              "attempt": 1,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            }
+          ]
+        },
+        {
+          "elapsed_s": 9.691,
+          "exit": 10,
+          "process_peak": 1,
+          "samples_with_3": 0,
+          "samples": 30,
+          "sessions": [
+            {
+              "role": "B03",
+              "start_s": 0.008,
+              "end_s": 9.688,
+              "attempt": 2,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            }
+          ]
+        },
+        {
+          "elapsed_s": 6.991,
+          "exit": 10,
+          "process_peak": 1,
+          "samples_with_3": 0,
+          "samples": 22,
+          "sessions": [
+            {
+              "role": "B03",
+              "start_s": 0.008,
+              "end_s": 6.988,
+              "attempt": 3,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            }
+          ]
+        },
+        {
+          "elapsed_s": 40.98,
+          "exit": 11,
+          "process_peak": 3,
+          "samples_with_3": 33,
+          "samples": 122,
+          "sessions": [
+            {
+              "role": "B03",
+              "start_s": 0.01,
+              "end_s": 6.97,
+              "attempt": 4,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "B04",
+              "start_s": 0.009,
+              "end_s": 11.428,
+              "attempt": 2,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.013,
+              "end_s": 8.956,
+              "attempt": 2,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 6.973,
+              "end_s": 16.031,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 8.958,
+              "end_s": 16.22,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 16.224,
+              "end_s": 28.811,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 28.817,
+              "end_s": 40.977,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": null,
+      "host": "codex",
+      "case": "bakery",
+      "input_sha256": "f9d32880abce47616aad83c7246239898d7ab8f82631b8b4b6bc8e544899d833",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "concurrency_limit": 3,
+      "attempts": 10,
+      "accepted": 8,
+      "failed": 2,
+      "elapsed_s": 90.226,
+      "analysis_active_s": 57.409,
+      "analysis_overlap_s": 30.404,
+      "process_peak": 3,
+      "solo_s": 13.627,
+      "status": "needs_input",
+      "issue_codes": [
+        "REBUTTAL_REQUIRED"
+      ],
+      "severities": {
+        "B01": "major",
+        "B04": "major",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "major",
+        "R01": "major",
+        "R03": "major",
+        "U03": "major"
+      },
+      "basis_refs": {
+        "B01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-005@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1"
+        ],
+        "B04": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "E-001@1",
+          "E-002@1"
+        ],
+        "O01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "AS-006@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-002@1"
+        ],
+        "Q02": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1"
+        ],
+        "R01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-005@1",
+          "CALC-008@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "R03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-002@1",
+          "CR-002@1",
+          "CALC-008@1",
+          "CALC-009@1"
+        ],
+        "U03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-002@1",
+          "CALC-009@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 32.039,
+          "exit": 10,
+          "process_peak": 3,
+          "samples_with_3": 87,
+          "samples": 97,
+          "sessions": [
+            {
+              "role": "B01",
+              "start_s": 0.011,
+              "end_s": 13.236,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "B04",
+              "start_s": 0.012,
+              "end_s": 17.18,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.016,
+              "end_s": 15.721,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 13.239,
+              "end_s": 30.416,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 15.726,
+              "end_s": 29.591,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "U03",
+              "start_s": 17.183,
+              "end_s": 32.038,
+              "attempt": 1,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            }
+          ]
+        },
+        {
+          "elapsed_s": 12.075,
+          "exit": 10,
+          "process_peak": 1,
+          "samples_with_3": 0,
+          "samples": 35,
+          "sessions": [
+            {
+              "role": "U03",
+              "start_s": 0.009,
+              "end_s": 12.072,
+              "attempt": 2,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            }
+          ]
+        },
+        {
+          "elapsed_s": 46.112,
+          "exit": 11,
+          "process_peak": 1,
+          "samples_with_3": 0,
+          "samples": 134,
+          "sessions": [
+            {
+              "role": "U03",
+              "start_s": 0.012,
+              "end_s": 13.331,
+              "attempt": 3,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 13.335,
+              "end_s": 31.95,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 31.957,
+              "end_s": 46.105,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": null,
+      "host": "claude",
+      "case": "bakery",
+      "input_sha256": "f9d32880abce47616aad83c7246239898d7ab8f82631b8b4b6bc8e544899d833",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "concurrency_limit": 3,
+      "attempts": 8,
+      "accepted": 8,
+      "failed": 0,
+      "elapsed_s": 57.656,
+      "analysis_active_s": 27.43,
+      "analysis_overlap_s": 27.176,
+      "process_peak": 3,
+      "solo_s": 11.948,
+      "status": "needs_input",
+      "issue_codes": [
+        "REBUTTAL_REQUIRED"
+      ],
+      "severities": {
+        "B01": "major",
+        "B04": "major",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "major",
+        "R01": "major",
+        "R03": "major",
+        "U03": "major"
+      },
+      "basis_refs": {
+        "B01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-002@1"
+        ],
+        "B04": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "O01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "E-002@1",
+          "CR-002@1"
+        ],
+        "Q02": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-002@1"
+        ],
+        "R01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-002@1"
+        ],
+        "R03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-002@1"
+        ],
+        "U03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-002@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 57.656,
+          "exit": 11,
+          "process_peak": 3,
+          "samples_with_3": 72,
+          "samples": 167,
+          "sessions": [
+            {
+              "role": "B01",
+              "start_s": 0.012,
+              "end_s": 12.39,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.014,
+              "end_s": 13.401,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "B04",
+              "start_s": 0.018,
+              "end_s": 12.782,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 12.394,
+              "end_s": 27.189,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 12.785,
+              "end_s": 27.443,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "U03",
+              "start_s": 13.403,
+              "end_s": 25.889,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 27.446,
+              "end_s": 42.546,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 42.554,
+              "end_s": 57.649,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": null,
+      "host": "codex",
+      "case": "control",
+      "input_sha256": "427efb6141fd21c4b351b5f9964969aa0c2d8fd1f7ce67335be1986e2b005a80",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "concurrency_limit": 3,
+      "attempts": 6,
+      "accepted": 6,
+      "failed": 0,
+      "elapsed_s": 44.488,
+      "analysis_active_s": 20.06,
+      "analysis_overlap_s": 11.427,
+      "process_peak": 3,
+      "solo_s": null,
+      "status": "needs_input",
+      "issue_codes": [
+        "REBUTTAL_REQUIRED"
+      ],
+      "severities": {
+        "B04": "major",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "minor",
+        "R01": "major",
+        "R03": "minor"
+      },
+      "basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 44.488,
+          "exit": 11,
+          "process_peak": 3,
+          "samples_with_3": 33,
+          "samples": 133,
+          "sessions": [
+            {
+              "role": "B04",
+              "start_s": 0.013,
+              "end_s": 9.466,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.014,
+              "end_s": 11.442,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 0.019,
+              "end_s": 11.14,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 9.469,
+              "end_s": 20.073,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 20.08,
+              "end_s": 32.286,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 32.289,
+              "end_s": 44.484,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": null,
+      "host": "claude",
+      "case": "control",
+      "input_sha256": "427efb6141fd21c4b351b5f9964969aa0c2d8fd1f7ce67335be1986e2b005a80",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "concurrency_limit": 3,
+      "attempts": 6,
+      "accepted": 6,
+      "failed": 0,
+      "elapsed_s": 31.864,
+      "analysis_active_s": 15.9,
+      "analysis_overlap_s": 9.359,
+      "process_peak": 3,
+      "solo_s": null,
+      "status": "needs_input",
+      "issue_codes": [
+        "REBUTTAL_REQUIRED"
+      ],
+      "severities": {
+        "B04": "major",
+        "O01": "major",
+        "Q01": "minor",
+        "Q02": "major",
+        "R01": "major",
+        "R03": "major"
+      },
+      "basis_refs": {
+        "B04": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1",
+          "E-003@1"
+        ],
+        "O01": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1",
+          "E-003@1"
+        ],
+        "Q01": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1",
+          "E-003@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1",
+          "E-003@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 31.864,
+          "exit": 11,
+          "process_peak": 3,
+          "samples_with_3": 21,
+          "samples": 95,
+          "sessions": [
+            {
+              "role": "B04",
+              "start_s": 0.01,
+              "end_s": 7.158,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.011,
+              "end_s": 9.37,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 0.014,
+              "end_s": 7.716,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 7.162,
+              "end_s": 15.909,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 15.913,
+              "end_s": 25.287,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 25.291,
+              "end_s": 31.86,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": "L2",
+      "host": "codex",
+      "case": "under",
+      "input_sha256": "718a32ecfd9aaf8d33dafd8ce56dcdbcbbf1249f996538463fb9fc1c484e363c",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "concurrency_limit": 3,
+      "attempts": 12,
+      "accepted": 12,
+      "failed": 0,
+      "elapsed_s": 80.922,
+      "analysis_active_s": 20.524,
+      "analysis_overlap_s": 11.144,
+      "process_peak": 3,
+      "solo_s": null,
+      "status": "needs_approval",
+      "issue_codes": [
+        "APPROVAL_REQUIRED"
+      ],
+      "severities": {
+        "B04": "none",
+        "C01": "minor",
+        "C02": "minor",
+        "C03": "minor",
+        "C04": "minor",
+        "O01": "minor",
+        "Q01": "minor",
+        "Q02": "minor",
+        "Q03": "none",
+        "Q04": "minor",
+        "R01": "minor",
+        "R03": "minor"
+      },
+      "basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 80.922,
+          "exit": 12,
+          "process_peak": 3,
+          "samples_with_3": 69,
+          "samples": 247,
+          "sessions": [
+            {
+              "role": "Q02",
+              "start_s": 0.012,
+              "end_s": 11.157,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "B04",
+              "start_s": 0.014,
+              "end_s": 10.003,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 0.017,
+              "end_s": 10.729,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 10.005,
+              "end_s": 20.536,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 20.541,
+              "end_s": 32.1,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 32.105,
+              "end_s": 43.441,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C02",
+              "start_s": 43.444,
+              "end_s": 55.528,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C01",
+              "start_s": 43.445,
+              "end_s": 56.042,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C03",
+              "start_s": 43.448,
+              "end_s": 55.732,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C04",
+              "start_s": 55.532,
+              "end_s": 68.522,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q03",
+              "start_s": 68.682,
+              "end_s": 79.817,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q04",
+              "start_s": 68.721,
+              "end_s": 80.489,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "review": "L2",
+      "host": "claude",
+      "case": "under",
+      "input_sha256": "718a32ecfd9aaf8d33dafd8ce56dcdbcbbf1249f996538463fb9fc1c484e363c",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "concurrency_limit": 3,
+      "attempts": 14,
+      "accepted": 12,
+      "failed": 2,
+      "elapsed_s": 76.008,
+      "analysis_active_s": 15.355,
+      "analysis_overlap_s": 7.203,
+      "process_peak": 3,
+      "solo_s": null,
+      "status": "needs_approval",
+      "issue_codes": [
+        "APPROVAL_REQUIRED"
+      ],
+      "severities": {
+        "B04": "minor",
+        "C01": "minor",
+        "C02": "minor",
+        "C03": "minor",
+        "C04": "minor",
+        "O01": "minor",
+        "Q01": "minor",
+        "Q02": "minor",
+        "Q03": "minor",
+        "Q04": "minor",
+        "R01": "none",
+        "R03": "minor"
+      },
+      "basis_refs": {
+        "B04": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1",
+          "E-003@1"
+        ],
+        "C01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q04": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "runs": [
+        {
+          "elapsed_s": 65.101,
+          "exit": 10,
+          "process_peak": 3,
+          "samples_with_3": 54,
+          "samples": 197,
+          "sessions": [
+            {
+              "role": "B04",
+              "start_s": 0.01,
+              "end_s": 6.992,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q02",
+              "start_s": 0.012,
+              "end_s": 7.214,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R01",
+              "start_s": 0.015,
+              "end_s": 5.341,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "R03",
+              "start_s": 5.345,
+              "end_s": 15.365,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "O01",
+              "start_s": 15.369,
+              "end_s": 23.822,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q01",
+              "start_s": 23.825,
+              "end_s": 31.426,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C02",
+              "start_s": 31.429,
+              "end_s": 42.971,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C03",
+              "start_s": 31.43,
+              "end_s": 42.048,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C01",
+              "start_s": 31.433,
+              "end_s": 42.873,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "C04",
+              "start_s": 42.052,
+              "end_s": 51.214,
+              "attempt": 1,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q03",
+              "start_s": 51.363,
+              "end_s": 59.701,
+              "attempt": 1,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            },
+            {
+              "role": "Q04",
+              "start_s": 51.392,
+              "end_s": 65.099,
+              "attempt": 1,
+              "status": "failed",
+              "error": "INVALID_SPECIALIST_RESULT"
+            }
+          ]
+        },
+        {
+          "elapsed_s": 10.907,
+          "exit": 12,
+          "process_peak": 2,
+          "samples_with_3": 0,
+          "samples": 35,
+          "sessions": [
+            {
+              "role": "Q03",
+              "start_s": 0.092,
+              "end_s": 8.448,
+              "attempt": 2,
+              "status": "accepted",
+              "error": null
+            },
+            {
+              "role": "Q04",
+              "start_s": 0.12,
+              "end_s": 10.735,
+              "attempt": 2,
+              "status": "accepted",
+              "error": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

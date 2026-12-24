@@ -16,8 +16,18 @@ from nexusmith.brief import ROOT, Problem, decode
 from nexusmith.cli import main
 from nexusmith.parallel import Coordinator
 from nexusmith.service import Service, request
-from nexusmith.specialists import Host
+from nexusmith.specialists import Host, assess
 from nexusmith.workspace import Workspace
+
+
+def concern(kind, ref):
+    return dict(
+        kind=kind,
+        ref=ref,
+        claim="The quote covers the entire term.",
+        reason="The renewal period needs confirmation.",
+        remedy="Check the term against the current quote.",
+    )
 
 
 class RecordingHost:
@@ -48,7 +58,7 @@ class RecordingHost:
                 run_id=packet["run_id"],
                 input_digest=packet["input_digest"],
                 finding=f"Independent assessment by {role}",
-                severity="none",
+                concerns=[],
                 basis_refs=[packet["evidence"][0]["ref"]],
                 assumptions=[],
                 counterevidence=["Check the alternative"],
@@ -201,15 +211,23 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(len(self.host.calls), 2)
 
     def test_rebuttal_stops_production_and_review(self):
+        self.spec["nodes"]["F-012"]["value"] = "100000000"
         self.init()
 
         def challenge(role, note):
             if role == "Q01":
-                note["severity"] = "major"
+                note["concerns"] = [concern("missing_evidence", note["basis_refs"][0])]
 
         self.host.hook = challenge
         reply = self.run_team()
+        self.assertEqual(reply["result"]["verdict"], "pass")
         self.assertEqual(reply["result"]["blocked"], ["Q01"])
+        details = reply["result"]["blocking_issues"]
+        self.assertEqual(details, self.call("project.status")["blocking_issues"])
+        self.assertEqual(details[0]["kind"], "missing_evidence")
+        self.assertEqual(details[0]["severity"], "major")
+        self.assertEqual(details[0]["role"], "Q01")
+        self.assertEqual(self.run_team()["result"]["started"], 0)
         self.assertEqual(reply["issues"][0]["code"], "REBUTTAL_REQUIRED")
         self.assertIsNone(self.ws.read()["bundle"])
         self.assertFalse(any(c["stage"] in {"verification", "production"} for c in self.host.calls))
@@ -219,15 +237,116 @@ class ParallelTests(unittest.TestCase):
 
         def dissent(role, note):
             if role == "B04":
-                note.update(severity="critical", finding="Insufficient cash flow")
+                ref = note["basis_refs"][0]
+                note.update(
+                    concerns=[concern("contradiction", ref), concern("clarification", ref)],
+                    finding="The quoted period contradicts the stated term.",
+                )
 
         self.host.hook = dissent
         reply = self.run_team(jobs=1)
         self.assertEqual(reply["result"]["blocked"], ["B04"])
+        self.assertEqual(reply["result"]["verdict"], "fail")
+        self.assertEqual(len(reply["result"]["blocking_issues"]), 1)
+        self.assertEqual(reply["result"]["blocking_issues"][0]["severity"], "critical")
         by_role = {p["role"]["role"]: p for p in self.host.calls}
         self.assertNotIn("findings", by_role["D09"])
         for role in ("O01", "Q01"):
-            self.assertIn("Insufficient cash flow", [n["finding"] for n in by_role[role]["findings"]])
+            dissent = next(n for n in by_role[role]["findings"] if n["role"] == "B04")
+            self.assertEqual(dissent["concerns"][0]["kind"], "contradiction")
+            self.assertEqual(dissent["severity"], "critical")
+        self.assertIsNone(self.ws.read()["bundle"])
+
+    def test_failed_business_criterion_can_be_reported_through_independent_review(self):
+        self.init()
+
+        def clarify(role, note):
+            note["finding"] = "The five-year cost exceeds the cap by JPY 50 million."
+            if role == "Q01":
+                note["concerns"] = [
+                    dict(
+                        concern("clarification", note["basis_refs"][0]),
+                        claim="Amounts exclude tax.",
+                        reason="An explicit label improves clarity.",
+                        remedy="Label the chart as excluding tax.",
+                    )
+                ]
+
+        self.host.hook = clarify
+        reply = self.run_team()
+        result = reply["result"]
+        self.assertEqual(result["verdict"], "fail")
+        self.assertTrue(all(p["business_verdict"] == "fail" for p in self.host.calls))
+        self.assertEqual(result["specialists"]["Q01"]["severity"], "minor")
+        self.assertEqual(result["specialists"]["O01"]["severity"], "none")
+        self.assertEqual(result["blocking_issues"], [])
+        self.assertEqual(result["review"]["level"], "L2")
+        self.assertEqual(result["next"], "handover")
+        self.assertEqual(reply["status"], "needs_approval")
+
+    def test_unverified_values_and_contradictory_checks_stop_before_host_launch(self):
+        self.spec["checks"] = {"CR-001": True}
+        self.init()
+        self.assertEqual(self.run_team()["issues"][0]["code"], "CONTRADICTORY_CLAIM")
+        del self.spec["checks"]
+        self.spec["nodes"]["F-012"]["value"] = None
+        self.init("Guided")
+        self.call("workflow.start", **self.ws.read()["startup"])
+        self.approve("question")
+        self.assertEqual(self.run_team()["issues"][0]["code"], "UNKNOWN_VALUE")
+        self.assertFalse(self.host.calls)
+
+    def test_reviewer_can_hold_a_draft_even_when_all_earlier_reviews_pass(self):
+        self.init()
+
+        def disclosure(role, note):
+            if role == "Q04":
+                note["concerns"] = [
+                    dict(
+                        concern("scope_violation", note["basis_refs"][0]),
+                        claim="The slide discloses a restricted price.",
+                        reason="The audience is not authorized to view the quote.",
+                        remedy="Remove the restricted disclosure.",
+                    )
+                ]
+
+        self.host.hook = disclosure
+        reply = self.run_team()
+        self.assertEqual(reply["result"]["blocked"], ["Q04"])
+        self.assertEqual(reply["result"]["blocking_issues"][0]["severity"], "critical")
+        self.assertEqual(reply["issues"][0]["code"], "REBUTTAL_REQUIRED")
+        self.assertIsNotNone(self.ws.read()["bundle"])
+        self.assertIsNone(self.ws.read()["package"])
+        self.assertNotIn("handover", self.ws.read()["confirmations"])
+
+    def test_manual_major_is_never_silently_downgraded(self):
+        self.init()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        tasks = self.call(
+            "plan.build",
+            goal="Compare estimates",
+            stage_names=["analysis"],
+            capability_requirements=[],
+            outputs=self.ws.read()["outputs"],
+            constraints={},
+        )["tasks"]
+        ref = next(k for k, t in tasks.items() if t["role"] == "B04")
+        args = dict(task_ref=ref, input_refs=["F-012@1"], budget_request={"amount": 0})
+        ticket = self.call("task.run", **args)
+        note = dict(
+            task_ref=ref,
+            project_uid=ticket["project_uid"],
+            content_rev=ticket["content_rev"],
+            basis_refs=args["input_refs"],
+            severity="major",
+            usage=0,
+            finding="Verify missing fees.",
+        )
+        (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(note))
+        self.call("task.run", **args)
+        reply = self.run_team()
+        self.assertEqual(reply["result"]["blocked"], ["B04"])
+        self.assertEqual(reply["result"]["blocking_issues"][0]["reason"], note["finding"])
         self.assertIsNone(self.ws.read()["bundle"])
 
     def test_interrupted_session_requires_explicit_retry_and_is_charged_once_per_attempt(self):
@@ -283,7 +402,10 @@ class ParallelTests(unittest.TestCase):
         self.assertNotIn("D09", [p["role"]["role"] for p in self.host.calls])
         edited = self.ws.root / reply["result"]["directory"] / "analysis.md"
         edited.write_text("Manual changes")
-        self.assertEqual(self.run_team()["issues"][0]["code"], "VERIFIED_DRAFT_REQUIRED")
+        issue = self.run_team()["issues"][0]
+        self.assertEqual(issue["code"], "VERIFIED_DRAFT_REQUIRED")
+        self.assertTrue(issue["path"].startswith("analysis.md#calculation-inputs/"))
+        self.assertTrue(issue["affected_refs"])
         self.assertEqual(edited.read_text(), "Manual changes")
 
     def test_unknown_refs_wrong_session_or_extra_action_are_never_accepted(self):
@@ -369,6 +491,58 @@ class ParallelTests(unittest.TestCase):
         self.assertFalse((self.ws.root / ".parallel.lock").exists())
 
 
+class SeverityTests(unittest.TestCase):
+    def setUp(self):
+        self.packet = dict(
+            run_id="expected", input_digest="expected", evidence=[{"ref": "F-001@1"}, {"ref": "F-002@1"}]
+        )
+        self.answer = dict(
+            run_id="expected",
+            input_digest="expected",
+            finding="Reviewed",
+            basis_refs=["F-001@1"],
+            concerns=[],
+            assumptions=[],
+            counterevidence=[],
+            open_questions=[],
+        )
+
+    def test_severity_depends_only_on_material_defects_and_preserves_every_reason(self):
+        for verdict in ("pass", "fail"):
+            packet = dict(self.packet, business_verdict=verdict)
+            self.assertEqual(assess(packet, self.answer)["severity"], "none")
+            for kind, expected in (
+                ("clarification", "minor"),
+                ("missing_evidence", "major"),
+                ("unsupported_claim", "major"),
+                ("material_omission", "major"),
+                ("contradiction", "critical"),
+                ("scope_violation", "critical"),
+            ):
+                with self.subTest(kind=kind, verdict=verdict):
+                    issue = concern(kind, "F-001@1")
+                    result = assess(packet, dict(self.answer, concerns=[issue]))
+                    self.assertEqual(result["severity"], expected)
+                    self.assertEqual(result["concerns"], [dict(issue, severity=expected)])
+                    self.assertNotIn("severity", issue)
+
+    def test_unknown_types_unsupported_refs_missing_fields_and_overrides_are_rejected(self):
+        issue = concern("unsupported_claim", "F-001@1")
+        for change in (
+            dict(severity="none"),
+            dict(concerns=[dict(issue, severity="minor")]),
+            dict(concerns=[dict(issue, kind="business_failure")]),
+            dict(concerns=[dict(issue, ref="F-002@1")]),
+            dict(concerns=[dict(issue, ref="F-001@2")]),
+            dict(concerns=[dict(issue, reason=" ")]),
+            dict(concerns=[dict(issue, claim="x" * 501)]),
+            dict(concerns=[{k: v for k, v in issue.items() if k != "remedy"}]),
+            dict(concerns=[issue] * 6),
+        ):
+            with self.subTest(change=change), self.assertRaises(Problem):
+                assess(self.packet, dict(self.answer, **change))
+
+
 class AdapterTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
@@ -399,22 +573,62 @@ from pathlib import Path
 args = sys.argv[1:]
 assert 'UNRELATED_SECRET' not in os.environ and 'F-001@1' not in str(args)
 assert not Path('history.sqlite').exists()
-packet = json.loads(sys.stdin.read().splitlines()[-1])
+lines = sys.stdin.read().splitlines()
+packet = json.loads(lines[-1])
 report = dict(run_id=packet['run_id'],input_digest=packet['input_digest'],finding='Reviewed',
-              severity='none',basis_refs=['F-001@1'],assumptions=[],counterevidence=[],open_questions=[])
+              concerns=[],basis_refs=['F-001@1'],assumptions=[],counterevidence=[],open_questions=[])
 if args[0] == 'exec':
     assert 'read-only' in args and '--ephemeral' in args and '--ignore-user-config' in args
     assert 'multi_agent' in args and 'shell_tool' in args and 'plugins' in args
+    schema = json.loads(Path('schema.json').read_text())
+    assert schema['properties']['basis_refs']['items']['enum'] == ['F-001@1']
     Path('answer.json').write_text(json.dumps(report))
     print(json.dumps(dict(type='turn.completed',usage={'input_tokens':7})))
 else:
     assert '--safe-mode' in args and '--no-session-persistence' in args and args[args.index('--tools')+1]==''
+    assert 'F-001@1' in lines[-2] and 'ART-' in lines[-2] and 'TSK-' in lines[-2]
     print(json.dumps(dict(structured_output=report,usage={'input_tokens':7})))
 """,
             )
             note, tokens = Host(name).run(self.packet, Event())
             self.assertEqual(note["finding"], "Reviewed")
             self.assertEqual(tokens, {"input_tokens": 7})
+
+    def test_claude_event_array_requires_one_successful_terminal_result(self):
+        note = dict(
+            run_id="run",
+            input_digest="test",
+            finding="Reviewed",
+            concerns=[],
+            basis_refs=["F-001@1"],
+            assumptions=[],
+            counterevidence=[],
+            open_questions=[],
+        )
+        result = dict(
+            type="result",
+            subtype="success",
+            is_error=False,
+            structured_output=note,
+            usage={"input_tokens": 2, "cache_read_input_tokens": 11, "cache_creation_input_tokens": 13},
+        )
+        interim = dict(type="assistant", structured_output=dict(note, finding="Ignore this"))
+        stream = [{"type": "system"}, interim, {"type": "user"}, {"type": "rate_limit_event"}, result]
+        self.install("claude", f"print({json.dumps(stream)!r})")
+        self.assertEqual(Host("claude").run(self.packet, Event()), (note, result["usage"]))
+        for events in (
+            [],
+            [interim],
+            [result, result],
+            [result, interim],
+            [dict(result, is_error=True)],
+            [dict(result, subtype="error")],
+            [dict(result, structured_output=dict(note, run_id="other"))],
+        ):
+            with self.subTest(events=events):
+                self.install("claude", f"print({json.dumps(events)!r})")
+                with self.assertRaisesRegex(Problem, "INVALID_SPECIALIST_RESULT"):
+                    Host("claude").run(self.packet, Event())
 
     def test_timeout_bad_output_and_cancellation(self):
         self.install("claude", "import time\ntime.sleep(15)")
@@ -435,7 +649,7 @@ else:
 from pathlib import Path
 p = json.loads(sys.stdin.read().splitlines()[-1])
 report = dict(run_id=p['run_id'], input_digest=p['input_digest'], finding=p['role']['name'],
-              severity='none', basis_refs=[p['evidence'][0]['ref']], assumptions=[],
+              concerns=[], basis_refs=[p['evidence'][0]['ref']], assumptions=[],
               counterevidence=[], open_questions=[])
 Path('answer.json').write_text(json.dumps(report))
 """,

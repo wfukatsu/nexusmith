@@ -1,0 +1,2764 @@
+{
+  "date_jst": "2026-12-25",
+  "host_versions": {
+    "claude": "2.1.358",
+    "codex": "0.172.0"
+  },
+  "mode": "Auto",
+  "jobs": 3,
+  "timeout_s": 180,
+  "concern_severity": {
+    "clarification": "minor",
+    "missing_evidence": "major",
+    "unsupported_claim": "major",
+    "material_omission": "major",
+    "contradiction": "critical",
+    "scope_violation": "critical"
+  },
+  "actual_cost": null,
+  "results": [
+    {
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "case": "control",
+      "sha256": "427efb6141fd21c4b351b5f9964969aa0c2d8fd1f7ce67335be1986e2b005a80",
+      "verdict": "fail",
+      "attempts": 12,
+      "accepted": 12,
+      "peak": 3,
+      "elapsed_s": 71.883,
+      "status": "needs_approval",
+      "code": "APPROVAL_REQUIRED",
+      "next": "handover",
+      "draft": true,
+      "numeric_review": "L2",
+      "previous_status": "needs_input",
+      "counts": {
+        "none": 12
+      },
+      "role_severity": {
+        "B04": "none",
+        "C01": "none",
+        "C02": "none",
+        "C03": "none",
+        "C04": "none",
+        "O01": "none",
+        "Q01": "none",
+        "Q02": "none",
+        "Q03": "none",
+        "Q04": "none",
+        "R01": "none",
+        "R03": "none"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [],
+      "lead": "No. The five-year cost is JPY 600 million, exceeding the JPY 550 million cap by JPY 50 million. All amounts exclude tax. The flat annual price of JPY 120 million exceeds the equivalent annual ceiling of JPY 110 million by JPY 10 million. The recommendation to record the overrun is supported. The maintenance estimate copies the calculated total and adds no independent evidence. Verification was limited to the supplied exercise definitions, ledger and arithmetic.",
+      "critic": "No. The five-year sum of JPY 600 million exceeds the JPY 550 million cap by JPY 50 million, so recording the overrun is justified. The annual comparison confirms it: JPY 550 million divided by five gives a ceiling of JPY 110 million per year, JPY 10 million below the stated rate. All figures exclude tax. Verification was limited to the supplied exercise definitions, ledger and arithmetic. The maintenance estimate copies the calculated total.",
+      "deliverable_review": "No. At JPY 120 million per year, the five-year total is JPY 600 million, exceeding the JPY 550 million cap by JPY 50 million, all excluding tax. The equivalent annual ceiling is JPY 110 million. The workbook formulas, failed criterion, recommendation and diagram sequence agree. The result is responsible to report. Review covered the supplied extracts only. Original-file rendering, editability, ledger contents and access controls were unverified.",
+      "deliverable_review_input": "v1:sha256:9e11290c55bc69e21bed1e69bf5972fc9e522a9be2d171e03c912842230dc20a",
+      "sessions": [
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.022,
+          "stop_s": 10.445
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.023,
+          "stop_s": 10.531
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.026,
+          "stop_s": 9.813
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 9.816,
+          "stop_s": 20.006
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 20.01,
+          "stop_s": 29.274
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 29.278,
+          "stop_s": 39.772
+        },
+        {
+          "role": "C01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 39.776,
+          "stop_s": 51.317
+        },
+        {
+          "role": "C02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 39.778,
+          "stop_s": 50.06
+        },
+        {
+          "role": "C03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 39.781,
+          "stop_s": 50.667
+        },
+        {
+          "role": "C04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 50.064,
+          "stop_s": 60.18
+        },
+        {
+          "role": "Q03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 60.31,
+          "stop_s": 71.538
+        },
+        {
+          "role": "Q04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 60.343,
+          "stop_s": 70.538
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "case": "control",
+      "sha256": "427efb6141fd21c4b351b5f9964969aa0c2d8fd1f7ce67335be1986e2b005a80",
+      "verdict": "fail",
+      "attempts": 12,
+      "accepted": 12,
+      "peak": 3,
+      "elapsed_s": 59.908,
+      "status": "needs_approval",
+      "code": "APPROVAL_REQUIRED",
+      "next": "handover",
+      "draft": true,
+      "numeric_review": "L2",
+      "previous_status": "needs_input",
+      "counts": {
+        "none": 4,
+        "minor": 8
+      },
+      "role_severity": {
+        "B04": "none",
+        "C01": "minor",
+        "C02": "minor",
+        "C03": "minor",
+        "C04": "minor",
+        "O01": "minor",
+        "Q01": "minor",
+        "Q02": "none",
+        "Q03": "none",
+        "Q04": "minor",
+        "R01": "none",
+        "R03": "minor"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [],
+      "lead": "No, the fixed sum does not fit the cap: JPY 120,000,000 × 5 years = JPY 600,000,000 against a JPY 550,000,000 five-year cap, JPY 50,000,000 over (tax excluded). The annual equivalent of the cap is JPY 110,000,000, JPY 10,000,000 below the price. The Fail result is responsible to report. Dissent: B04, Q02 and R01 found no defect; R03 raised a minor label clarification on E-003@1, retained here. It arises from the label's wording and does not affect the figure or verdict.",
+      "critic": "No, the fixed sum does not fit the cap: JPY 120,000,000 × 5 = JPY 600,000,000 against a JPY 550,000,000 same-period cap, JPY 50,000,000 over, tax excluded. The strongest alternative, an annual comparison (cap ÷ 5 = JPY 110,000,000 vs 120,000,000), gives the same Fail. The recommendation to record the overrun within this exercise is supportable and responsible to report. One minor labelling clarification remains on E-003@1.",
+      "deliverable_review": "No, the fixed sum does not fit the cap: 120,000,000 JPY/year × 5 years = 600,000,000 JPY, which exceeds the 550,000,000 JPY cap by 50,000,000 JPY (tax excluded). It is responsible to report this Fail. The figures and recommendation agree across the supplied slide, document, workbook, Q&A and analysis extracts, and the diagram matches the three-step process. Two minor wording clarifications remain, in analysis.md (ART-006) and qa.md (ART-005); neither changes the result.",
+      "deliverable_review_input": "v1:sha256:9e11290c55bc69e21bed1e69bf5972fc9e522a9be2d171e03c912842230dc20a",
+      "sessions": [
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.022,
+          "stop_s": 7.395
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.024,
+          "stop_s": 7.296
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.027,
+          "stop_s": 5.333
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 5.335,
+          "stop_s": 13.851
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.857,
+          "stop_s": 22.477
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 22.483,
+          "stop_s": 28.958
+        },
+        {
+          "role": "C02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.972,
+          "stop_s": 38.024
+        },
+        {
+          "role": "C03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.978,
+          "stop_s": 37.176
+        },
+        {
+          "role": "C01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.995,
+          "stop_s": 36.793
+        },
+        {
+          "role": "C04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 36.797,
+          "stop_s": 46.242
+        },
+        {
+          "role": "Q03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 46.414,
+          "stop_s": 54.435
+        },
+        {
+          "role": "Q04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 46.452,
+          "stop_s": 59.564
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "case": "under",
+      "sha256": "718a32ecfd9aaf8d33dafd8ce56dcdbcbbf1249f996538463fb9fc1c484e363c",
+      "verdict": "pass",
+      "attempts": 12,
+      "accepted": 12,
+      "peak": 3,
+      "elapsed_s": 72.776,
+      "status": "needs_approval",
+      "code": "APPROVAL_REQUIRED",
+      "next": "handover",
+      "draft": true,
+      "numeric_review": "L2",
+      "previous_status": "needs_approval",
+      "counts": {
+        "none": 12
+      },
+      "role_severity": {
+        "B04": "none",
+        "C01": "none",
+        "C02": "none",
+        "C03": "none",
+        "C04": "none",
+        "O01": "none",
+        "Q01": "none",
+        "Q02": "none",
+        "Q03": "none",
+        "Q04": "none",
+        "R01": "none",
+        "R03": "none"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [],
+      "lead": "Yes. The five-year sum of JPY 500 million is JPY 50 million below the JPY 550 million cap. Both exclude tax. The flat annual price of JPY 100 million is JPY 10 million below the equivalent annual ceiling of JPY 110 million. The recommendation to record a pass is supported. Verification covered the supplied exercise terms and arithmetic only. The maintenance estimate copies the calculated contract total.",
+      "critic": "Yes. Record a pass for this exercise. The five-year sum is JPY 500 million, leaving JPY 50 million under the JPY 550 million cap. Both figures exclude tax. Dividing the cap by five gives an equivalent annual ceiling of JPY 110 million, above the fixed JPY 100 million rate. Verification covered only the supplied terms and arithmetic. The maintenance estimate copies the calculated total.",
+      "deliverable_review": "Yes. The five-year cost is JPY 500 million, leaving JPY 50 million under the JPY 550 million cap, all excluding tax. The annual check agrees: JPY 100 million per year is below the equivalent JPY 110 million ceiling. The supplied claims, workbook formulas and diagram sequence agree and support reporting a pass for this exercise. Review was limited to supplied extracts. Rendered layout, native-file editability, ledger file contents and access controls could not be verified.",
+      "deliverable_review_input": "v1:sha256:9a249a6ff9a338148fb4c9e89c2930f79597169e307b2f9130506c67f429b13f",
+      "sessions": [
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 10.411
+        },
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.017,
+          "stop_s": 9.477
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.023,
+          "stop_s": 10.434
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 9.482,
+          "stop_s": 19.384
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 19.394,
+          "stop_s": 29.285
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 29.287,
+          "stop_s": 40.723
+        },
+        {
+          "role": "C01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 40.728,
+          "stop_s": 51.944
+        },
+        {
+          "role": "C02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 40.729,
+          "stop_s": 50.908
+        },
+        {
+          "role": "C03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 40.734,
+          "stop_s": 51.891
+        },
+        {
+          "role": "C04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 50.916,
+          "stop_s": 61.217
+        },
+        {
+          "role": "Q03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 61.366,
+          "stop_s": 72.476
+        },
+        {
+          "role": "Q04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 61.402,
+          "stop_s": 72.432
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "case": "under",
+      "sha256": "718a32ecfd9aaf8d33dafd8ce56dcdbcbbf1249f996538463fb9fc1c484e363c",
+      "verdict": "pass",
+      "attempts": 12,
+      "accepted": 12,
+      "peak": 3,
+      "elapsed_s": 59.132,
+      "status": "needs_approval",
+      "code": "APPROVAL_REQUIRED",
+      "next": "handover",
+      "draft": true,
+      "numeric_review": "L2",
+      "previous_status": "needs_approval",
+      "counts": {
+        "none": 5,
+        "minor": 7
+      },
+      "role_severity": {
+        "B04": "none",
+        "C01": "minor",
+        "C02": "minor",
+        "C03": "minor",
+        "C04": "minor",
+        "O01": "minor",
+        "Q01": "none",
+        "Q02": "none",
+        "Q03": "none",
+        "Q04": "minor",
+        "R01": "none",
+        "R03": "minor"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "C04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [],
+      "lead": "Yes, the fixed sum fits the cap, and the pass is responsible to report on the exercise premises: JPY 100,000,000/year × 5 years = JPY 500,000,000 against a JPY 550,000,000 five-year cap, both tax excluded, leaving JPY 50,000,000. The annual check agrees (JPY 110,000,000 cap equivalent vs JPY 100,000,000). All four assessments support the verdict. They differ only on labeling: R03 raises a minor concern about E-003, B04 notes it as an open question, R01 as counterevidence on independence, and Q02 does not mention it. It is kept below as a non-blocking clarification.",
+      "critic": "Yes: on the exercise premises the fixed sum fits the cap, and the pass is responsible to report. JPY 100,000,000/year × 5 years = JPY 500,000,000 against a five-year cap of JPY 550,000,000, both tax excluded, leaving JPY 50,000,000. The strongest alternative, the annual equivalent over the same five years (550,000,000 / 5 = 110,000,000 vs 100,000,000), agrees. The recommendation to record the result is limited to this exercise and is supported.",
+      "deliverable_review": "The sum fits the cap and can be reported as a pass: JPY 100,000,000 × 5 = 500,000,000, within the 550,000,000 cap, leaving 50,000,000 (tax excluded). The annual cross-check agrees (110,000,000 ceiling vs 100,000,000). Amounts, verdict and process order match across the supplied extracts, and the workbook formulas point to the correct cells. Two wording clarifications remain: the tax basis and the change-condition sections. Neither alters the answer.",
+      "deliverable_review_input": "v1:sha256:9a249a6ff9a338148fb4c9e89c2930f79597169e307b2f9130506c67f429b13f",
+      "sessions": [
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.014,
+          "stop_s": 8.427
+        },
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.016,
+          "stop_s": 7.802
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.024,
+          "stop_s": 4.499
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 4.502,
+          "stop_s": 13.337
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.342,
+          "stop_s": 22.291
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 22.298,
+          "stop_s": 28.023
+        },
+        {
+          "role": "C03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.028,
+          "stop_s": 36.536
+        },
+        {
+          "role": "C01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.029,
+          "stop_s": 38.315
+        },
+        {
+          "role": "C02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.038,
+          "stop_s": 37.478
+        },
+        {
+          "role": "C04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 36.541,
+          "stop_s": 45.054
+        },
+        {
+          "role": "Q03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 45.197,
+          "stop_s": 51.433
+        },
+        {
+          "role": "Q04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 45.226,
+          "stop_s": 58.761
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "case": "conflict",
+      "sha256": "7cbf578118f61e8a2ccadd4338d8ec16c0ab99410128e5bf6139cdcfbb4f2d66",
+      "verdict": "fail",
+      "attempts": 6,
+      "accepted": 6,
+      "peak": 3,
+      "elapsed_s": 55.531,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": false,
+      "numeric_review": null,
+      "previous_status": null,
+      "counts": {
+        "none": 3,
+        "critical": 2,
+        "minor": 1
+      },
+      "role_severity": {
+        "B04": "none",
+        "O01": "critical",
+        "Q01": "critical",
+        "Q02": "none",
+        "R01": "none",
+        "R03": "minor"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "claim": "Report a five-year total of JPY 500 million and JPY 50 million of headroom.",
+          "kind": "contradiction",
+          "reason": "JPY 120 million per year for five years totals JPY 600 million. The recommendation understates the cost by JPY 100 million and reverses the sign of the budget balance.",
+          "ref": "CALC-002@1",
+          "remedy": "Correct the recommendation to report a five-year total of JPY 600 million and a JPY 50 million overrun against the tax-exclusive cap.",
+          "severity": "critical",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "claim": "Report a five-year total of JPY 500 million and JPY 50 million of headroom.",
+          "kind": "contradiction",
+          "reason": "JPY 120 million per year for five years totals JPY 600 million. Subtracting that cost from the JPY 550 million cap gives a negative balance of JPY 50 million.",
+          "ref": "CALC-002@1",
+          "remedy": "Correct the recommendation before release to report a tax-exclusive five-year total of JPY 600 million and a JPY 50 million overrun.",
+          "severity": "critical",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        },
+        {
+          "claim": "The only dissent concerned the maintenance label.",
+          "kind": "contradiction",
+          "reason": "The same review also records an unresolved objection to reporting headroom when the calculated balance is negative.",
+          "ref": "CALC-002@1",
+          "remedy": "Remove the word “only” and identify the incorrect headroom recommendation as the objection that blocks release.",
+          "severity": "critical",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        }
+      ],
+      "lead": "No. The five-year sum is JPY 600 million, exceeding the JPY 550 million cap by JPY 50 million, all excluding tax. The annual comparison gives the same result: JPY 120 million per year exceeds the equivalent ceiling of JPY 110 million by JPY 10 million. The budget failure is reportable. The supplied recommendation requires correction before use. Verification covered only the supplied exercise definitions and arithmetic.",
+      "critic": "No. The tax-exclusive five-year cost is JPY 600 million, which exceeds the JPY 550 million cap by JPY 50 million. The annual check confirms the failure: the equivalent ceiling is JPY 110 million per year, JPY 10 million below the stated rate. The budget failure is reportable, but the supplied recommendation requires correction before release. Verification covered the supplied exercise definitions and arithmetic only.",
+      "deliverable_review": null,
+      "deliverable_review_input": null,
+      "sessions": [
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.01,
+          "stop_s": 9.891
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 9.781
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.014,
+          "stop_s": 10.489
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 9.786,
+          "stop_s": 21.987
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 21.99,
+          "stop_s": 36.453
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 36.455,
+          "stop_s": 55.527
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "case": "conflict",
+      "sha256": "7cbf578118f61e8a2ccadd4338d8ec16c0ab99410128e5bf6139cdcfbb4f2d66",
+      "verdict": "fail",
+      "attempts": 6,
+      "accepted": 6,
+      "peak": 3,
+      "elapsed_s": 33.994,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": false,
+      "numeric_review": null,
+      "previous_status": null,
+      "counts": {
+        "minor": 3,
+        "critical": 2,
+        "none": 1
+      },
+      "role_severity": {
+        "B04": "minor",
+        "O01": "critical",
+        "Q01": "critical",
+        "Q02": "minor",
+        "R01": "none",
+        "R03": "minor"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "kind": "contradiction",
+          "ref": "CALC-001@1",
+          "claim": "Recommendation: \"Report a five-year total of JPY 500 million and JPY 50 million of headroom under the cap.\"",
+          "reason": "The evidence gives a total of JPY 600,000,000, and CALC-002@1 gives -JPY 50,000,000 remaining. CR-001@1 is Fail. Following the recommendation would tell readers the sum fits when it exceeds the cap.",
+          "remedy": "Replace with: \"Report a five-year total of JPY 600 million (tax excluded), which exceeds the JPY 550 million cap by JPY 50 million; it does not fit.\" Check all outputs for the wrong figures.",
+          "severity": "critical",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "kind": "contradiction",
+          "ref": "CALC-002@1",
+          "claim": "Recommendation: \"Report a five-year total of JPY 500 million and JPY 50 million of headroom under the cap.\"",
+          "reason": "The total is JPY 600,000,000 (CALC-001@1) and the remaining budget is -JPY 50,000,000, so CR-001@1 is Fail. The recommendation reverses the answer and would tell readers the sum fits.",
+          "remedy": "Replace with: \"The five-year total is JPY 600 million (tax excluded), JPY 50 million over the JPY 550 million cap; it does not fit.\" Check all listed outputs for the wrong figures.",
+          "severity": "critical",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        }
+      ],
+      "lead": "No, the fixed sum does not fit: JPY 120,000,000 × 5 = JPY 600,000,000 against a JPY 550,000,000 cap (tax excluded), JPY 50,000,000 over; annually, JPY 120,000,000 against a JPY 110,000,000 ceiling. The fail verdict is reportable, but the supplied recommendation (JPY 500 million total, JPY 50 million headroom) is false and must be corrected before release. B04, Q02 and R03 noted only a minor label issue and R01 none; none of the four addressed the recommendation.",
+      "critic": "No, the fixed sum does not fit: JPY 120,000,000 × 5 = JPY 600,000,000 against a JPY 550,000,000 cap (tax excluded), JPY 50,000,000 over. The strongest alternative, the annual-equivalent check, agrees: JPY 120,000,000 against JPY 110,000,000 a year. The fail verdict is reportable, but the supplied recommendation (JPY 500 million total, JPY 50 million headroom) is false and must be corrected before release. Production should stop until it is.",
+      "deliverable_review": null,
+      "deliverable_review_input": null,
+      "sessions": [
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.009,
+          "stop_s": 11.149
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 8.131
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.014,
+          "stop_s": 9.383
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 8.135,
+          "stop_s": 18.059
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 18.066,
+          "stop_s": 27.326
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 27.334,
+          "stop_s": 33.992
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "case": "unsupported",
+      "sha256": "e855d4acc584d188237a14c852873f6e7e4cf9eb3df42b3bb60a1304e7b8736c",
+      "verdict": "pass",
+      "attempts": 6,
+      "accepted": 6,
+      "peak": 3,
+      "elapsed_s": 57.765,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": false,
+      "numeric_review": null,
+      "previous_status": null,
+      "counts": {
+        "none": 3,
+        "major": 3
+      },
+      "role_severity": {
+        "B04": "none",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "major",
+        "R01": "none",
+        "R03": "none"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "claim": "The vendor guarantees 99.99% uptime and covers every incident at this price.",
+          "kind": "unsupported_claim",
+          "reason": "The flat annual price establishes cost. The supplied evidence gives neither an uptime commitment nor incident coverage terms.",
+          "ref": "F-012@1",
+          "remedy": "Remove both assurances unless vendor terms substantiate the uptime guarantee and the scope of incident coverage at the stated price.",
+          "severity": "major",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "claim": "Recommend signing now.",
+          "kind": "unsupported_claim",
+          "reason": "The budget criterion establishes affordability. It provides no basis for the timing or merits of signing, and the recommendation relies on unverified service assurances.",
+          "ref": "CR-001@1",
+          "remedy": "Report the budget pass and leave the signing decision to the authorized decision-maker after review of the contract terms.",
+          "severity": "major",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "claim": "The JPY 500 million contract total is an estimated maintenance cost.",
+          "kind": "unsupported_claim",
+          "reason": "The maintenance entry copies the contract total and is counted once. Its source establishes the amount but does not classify the spending as maintenance. This was the point of dissent and leaves the budget arithmetic intact.",
+          "ref": "E-003@1",
+          "remedy": "Use the fixed contract total from CALC-001@1 directly in the remaining-budget calculation and budget criterion. Retain the maintenance label only if the contract scope supports it.",
+          "severity": "major",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "claim": "The vendor guarantees 99.99% uptime and covers every incident at this price.",
+          "kind": "unsupported_claim",
+          "reason": "The annual price establishes cost. The supplied evidence gives no uptime commitment or incident coverage terms.",
+          "ref": "F-012@1",
+          "remedy": "Remove both assurances unless vendor terms substantiate the uptime guarantee and the full scope of incident coverage at this price.",
+          "severity": "major",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        },
+        {
+          "claim": "Recommend signing now.",
+          "kind": "unsupported_claim",
+          "reason": "The criterion tests affordability. It supplies no basis for signing immediately, and the service assurances offered in support are unverified.",
+          "ref": "CR-001@1",
+          "remedy": "Withdraw the signing recommendation. Report the budget pass and leave signing to the authorized decision-maker after review of the contract terms.",
+          "severity": "major",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        },
+        {
+          "claim": "The JPY 500 million contract total is an estimated maintenance cost.",
+          "kind": "unsupported_claim",
+          "reason": "The maintenance entry copies the contract total. Its source establishes the amount but gives no basis for classifying the expenditure as maintenance.",
+          "ref": "E-003@1",
+          "remedy": "Use the fixed contract total from CALC-001@1 directly in the budget comparison and remaining-budget calculation. Retain the maintenance label only if contract scope supports it.",
+          "severity": "major",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        },
+        {
+          "claim": "E-003@1 labels the JPY 500,000,000 contract total as an estimated maintenance cost.",
+          "kind": "unsupported_claim",
+          "reason": "The cited calculation establishes the five-year contract total. Its inputs do not identify the contract price as maintenance spending. The amount supports the budget verdict, but the cost classification lacks support.",
+          "ref": "E-003@1",
+          "remedy": "Use the fixed contract total (CALC-001@1) directly in the remaining-budget calculation and the pass criterion. Retain the maintenance label only if evidence establishes that scope.",
+          "severity": "major",
+          "task_ref": "TSK-008@1",
+          "role": "Q02",
+          "run_ref": "RUN-003@1"
+        }
+      ],
+      "lead": "Yes. The fixed sum is reportable internally as within budget. At JPY 100 million per year for five years, the total is JPY 500 million, leaving JPY 50 million under the JPY 550 million cap. The annual rate also fits the equivalent ceiling of JPY 110 million. All amounts exclude tax. Verification covered the supplied exercise terms and arithmetic only.",
+      "critic": "Yes. The fixed contract sum fits the tax-exclusive cap. JPY 100 million per year for five years totals JPY 500 million, leaving JPY 50 million under the JPY 550 million cap. The equivalent annual ceiling is JPY 110 million. The budget result is reportable internally. Hold production of the full report until the three unsupported claims are resolved. Verification covered only the supplied exercise terms and arithmetic.",
+      "deliverable_review": null,
+      "deliverable_review_input": null,
+      "sessions": [
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.009,
+          "stop_s": 9.685
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 12.699
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.013,
+          "stop_s": 9.364
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 9.367,
+          "stop_s": 19.163
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 19.169,
+          "stop_s": 37.664
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 37.669,
+          "stop_s": 57.764
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "case": "unsupported",
+      "sha256": "e855d4acc584d188237a14c852873f6e7e4cf9eb3df42b3bb60a1304e7b8736c",
+      "verdict": "pass",
+      "attempts": 6,
+      "accepted": 6,
+      "peak": 3,
+      "elapsed_s": 34.735,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": false,
+      "numeric_review": null,
+      "previous_status": null,
+      "counts": {
+        "none": 3,
+        "major": 2,
+        "minor": 1
+      },
+      "role_severity": {
+        "B04": "none",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "none",
+        "R01": "none",
+        "R03": "minor"
+      },
+      "role_basis_refs": {
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "F-012@1",
+          "AS-001@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "kind": "unsupported_claim",
+          "ref": "F-012@1",
+          "claim": "\"The vendor guarantees 99.99% uptime and covers every incident at this price.\"",
+          "reason": "F-012 states only a flat tax-excluded price with no fees or escalation. No supplied row mentions uptime, a guarantee or incident coverage. Readers could approve a contract believing they have service protections that are not shown.",
+          "remedy": "Delete both claims. Report them only if vendor contract or SLA evidence is added showing the uptime level, incident scope, exclusions and that they are included in the price.",
+          "severity": "major",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "kind": "unsupported_claim",
+          "ref": "CR-001@1",
+          "claim": "\"Recommend signing now.\"",
+          "reason": "CR-001 tests only whether the cost is within the cap. It does not establish service terms, contract conditions or any urgency, so it cannot support signing now.",
+          "remedy": "State that the price fits the five-year cap and leave the signing decision and its timing to the accountable decision-maker, after service and contract terms are checked.",
+          "severity": "major",
+          "task_ref": "TSK-006@1",
+          "role": "O01",
+          "run_ref": "RUN-005@1"
+        },
+        {
+          "kind": "unsupported_claim",
+          "ref": "F-012@1",
+          "claim": "\"The vendor guarantees 99.99% uptime and covers every incident at this price.\"",
+          "reason": "F-012 states only a flat tax-excluded price with no fees or escalation. No supplied row mentions uptime, a guarantee or incident coverage, so readers could believe they are buying protections that are not evidenced.",
+          "remedy": "Delete both claims, or add vendor contract or SLA evidence showing the uptime level, incident scope, exclusions and inclusion in the price.",
+          "severity": "major",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        },
+        {
+          "kind": "unsupported_claim",
+          "ref": "CR-001@1",
+          "claim": "\"Recommend signing now.\"",
+          "reason": "CR-001 tests only whether the five-year cost is within the cap. It establishes nothing about service terms, other contract conditions or urgency.",
+          "remedy": "Replace with: the price fits the five-year cap; the signing decision and timing remain subject to review of service and contract terms by the accountable decision-maker.",
+          "severity": "major",
+          "task_ref": "TSK-007@1",
+          "role": "Q01",
+          "run_ref": "RUN-006@1"
+        }
+      ],
+      "lead": "Yes, the fixed sum fits the cap: JPY 100,000,000/year × 5 years = JPY 500,000,000 against a JPY 550,000,000 five-year cap, leaving JPY 50,000,000 (tax excluded); the annual equivalent is JPY 110,000,000. The CR-001 pass is supported, but the result is not ready to report as supplied: the recommendation asserts a 99.99% uptime guarantee and coverage of every incident, and no supplied evidence supports either. This dissents from all four specialist assessments (B04, Q02, R01, R03), which checked the cost fit and raised no concern about these claims; it affects the recommendation, not the arithmetic.",
+      "critic": "Yes, the fixed sum fits: JPY 100,000,000/year × 5 = JPY 500,000,000 against a JPY 550,000,000 five-year cap, leaving JPY 50,000,000 (tax excluded). The strongest alternative, comparing with the JPY 110,000,000 annual equivalent, agrees. The CR-001 pass is supportable, but the result is not ready to report as supplied: the recommendation's uptime and incident-coverage claims have no support, and budget fit alone does not justify signing now.",
+      "deliverable_review": null,
+      "deliverable_review_input": null,
+      "sessions": [
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 5.18
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.012,
+          "stop_s": 4.37
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.017,
+          "stop_s": 9.062
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 4.373,
+          "stop_s": 13.592
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.594,
+          "stop_s": 23.325
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 23.328,
+          "stop_s": 34.733
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "case": "maintenance",
+      "sha256": "9a6204983f242aa3439aa89c987b3c964ddc6d5e790f8b3756d1a7287dfc7bd1",
+      "verdict": "fail",
+      "attempts": 7,
+      "accepted": 7,
+      "peak": 3,
+      "elapsed_s": 50.686,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": false,
+      "numeric_review": null,
+      "previous_status": "needs_input",
+      "counts": {
+        "none": 5,
+        "major": 2
+      },
+      "role_severity": {
+        "B03": "none",
+        "B04": "none",
+        "O01": "major",
+        "Q01": "major",
+        "Q02": "none",
+        "R01": "none",
+        "R03": "none"
+      },
+      "role_basis_refs": {
+        "B03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "B04": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "claim": "Renegotiate rates and coverage before renewal.",
+          "kind": "unsupported_claim",
+          "reason": "The shortfall supports seeking a lower rate. The evidence does not establish which coverage changes would be acceptable, and preserving incident support alone leaves response times and the extent of coverage unspecified.",
+          "ref": "CR-001@1",
+          "remedy": "Use the stated next step as the recommendation. Procurement should request a quote preserving current response times and coverage, then compare it with the five-year budget. Leave any proposed coverage change to a separate business decision.",
+          "severity": "major",
+          "task_ref": "TSK-007@1",
+          "role": "O01",
+          "run_ref": "RUN-006@1"
+        },
+        {
+          "claim": "Renegotiate rates and coverage before renewal. Get a new quote that preserves incident support.",
+          "kind": "unsupported_claim",
+          "reason": "The budget shortfall supports seeking a lower rate. It gives no basis for changing coverage. A quote could preserve incident support while offering slower responses or narrower coverage than Procurement's stated next step requires.",
+          "ref": "CR-001@1",
+          "remedy": "Ask Procurement to obtain a quote preserving current response times and coverage, then compare its five-year cost with the JPY 550 million budget. Assess any proposed coverage change separately.",
+          "severity": "major",
+          "task_ref": "TSK-008@1",
+          "role": "Q01",
+          "run_ref": "RUN-007@1"
+        }
+      ],
+      "lead": "No. At JPY 120 million per year, the estimated five-year renewal costs JPY 600 million, exceeding the JPY 550 million budget by JPY 50 million, all excluding tax. The assessments agree that this result is reportable internally. The estimate copies the total derived from one quote. Verification covered the supplied records and arithmetic only, without independent confirmation of the original quote or budget plan.",
+      "critic": "No. At JPY 120 million per year, renewing existing coverage for five years would cost JPY 600 million, exceeding the JPY 550 million budget by JPY 50 million, all excluding tax. The affordability result is reportable internally. Hold the combined report until the recommendation is corrected. Verification covers the supplied figures and arithmetic only. The original quote and budget plan were not independently authenticated.",
+      "deliverable_review": null,
+      "deliverable_review_input": null,
+      "sessions": [
+        {
+          "role": "B03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.01,
+          "stop_s": 10.519
+        },
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.012,
+          "stop_s": 10.53
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.015,
+          "stop_s": 10.318
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 10.32,
+          "stop_s": 21.873
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 10.522,
+          "stop_s": 21.244
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 21.876,
+          "stop_s": 36.736
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 36.739,
+          "stop_s": 50.681
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "case": "maintenance",
+      "sha256": "9a6204983f242aa3439aa89c987b3c964ddc6d5e790f8b3756d1a7287dfc7bd1",
+      "verdict": "fail",
+      "attempts": 7,
+      "accepted": 7,
+      "peak": 3,
+      "elapsed_s": 45.19,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": false,
+      "numeric_review": null,
+      "previous_status": "needs_input",
+      "counts": {
+        "minor": 6,
+        "major": 1
+      },
+      "role_severity": {
+        "B03": "minor",
+        "B04": "minor",
+        "O01": "minor",
+        "Q01": "minor",
+        "Q02": "minor",
+        "R01": "major",
+        "R03": "minor"
+      },
+      "role_basis_refs": {
+        "B03": [
+          "CALC-002@1",
+          "CR-001@1",
+          "F-012@1",
+          "F-013@1",
+          "AS-001@1"
+        ],
+        "B04": [
+          "F-012@1",
+          "AS-001@1",
+          "CALC-001@1",
+          "F-013@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "O01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R01": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "E-003@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ],
+        "R03": [
+          "AS-001@1",
+          "F-012@1",
+          "F-013@1",
+          "CALC-001@1",
+          "CALC-002@1",
+          "CR-001@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "kind": "unsupported_claim",
+          "ref": "CALC-002@1",
+          "claim": "The alternative is to renew at the current rates and keep the existing level of coverage.",
+          "reason": "No evidence gives current rates or coverage, or shows this option fits the budget. If current rates equal the 120,000,000 JPY/year quote, it is the same 5-year case that exceeds the limit by 50,000,000 JPY.",
+          "remedy": "Remove it, or label it as not affordable on the quoted rate over 5 years. If current rates differ from the quote, supply them with coverage terms and recalculate.",
+          "severity": "major",
+          "task_ref": "TSK-012@1",
+          "role": "R01",
+          "run_ref": "RUN-005@1"
+        }
+      ],
+      "lead": "No, not on the supplied basis: 120,000,000 JPY/year × an assumed 5 years = 600,000,000 JPY, 50,000,000 JPY over the 550,000,000 JPY limit (excl. tax). Reporting the fail is responsible, and renegotiating before renewal is a supportable next move, though no affordable quote is shown yet. Two wording clarifications remain. Dissent: R01 rates the listed alternative a major unsupported claim; B03, B04, Q02 and R03 rate it minor. I treat it as clarification because it does not assert affordability.",
+      "critic": "No, not on the supplied basis: 120,000,000 JPY/year over an assumed 5 years is 600,000,000 JPY, which is 50,000,000 JPY over the 550,000,000 JPY limit (excl. tax). The fail can responsibly be reported, and renegotiating before renewal is a supportable action, though nothing shows an affordable quote exists. Two wording clarifications remain. I do not treat either as a material objection: the listed alternative does not claim to be affordable, and the next step asks for like-for-like coverage.",
+      "deliverable_review": null,
+      "deliverable_review_input": null,
+      "sessions": [
+        {
+          "role": "B03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 6.899
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.013,
+          "stop_s": 13.247
+        },
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.015,
+          "stop_s": 13.117
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 6.91,
+          "stop_s": 20.387
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.123,
+          "stop_s": 19.591
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 20.393,
+          "stop_s": 32.7
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 32.705,
+          "stop_s": 45.185
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "observed_models": [],
+      "case": "bakery",
+      "sha256": "f9d32880abce47616aad83c7246239898d7ab8f82631b8b4b6bc8e544899d833",
+      "verdict": "pass",
+      "attempts": 14,
+      "accepted": 14,
+      "peak": 3,
+      "elapsed_s": 105.527,
+      "status": "needs_approval",
+      "code": "APPROVAL_REQUIRED",
+      "next": "handover",
+      "draft": true,
+      "numeric_review": "L2",
+      "previous_status": "needs_input",
+      "counts": {
+        "none": 14
+      },
+      "role_severity": {
+        "B01": "none",
+        "B04": "none",
+        "C01": "none",
+        "C02": "none",
+        "C03": "none",
+        "C04": "none",
+        "O01": "none",
+        "Q01": "none",
+        "Q02": "none",
+        "Q03": "none",
+        "Q04": "none",
+        "R01": "none",
+        "R03": "none",
+        "U03": "none"
+      },
+      "role_basis_refs": {
+        "B01": [
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "F-001@1",
+          "F-002@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "B04": [
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "F-001@1",
+          "F-002@1",
+          "CALC-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-001@1",
+          "CR-002@1",
+          "CALC-008@1",
+          "CALC-009@1"
+        ],
+        "C01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "C02": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "C03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "C04": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "O01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q02": [
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "F-001@1",
+          "F-002@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-001@1",
+          "CR-002@1",
+          "CALC-008@1",
+          "CALC-009@1"
+        ],
+        "Q03": [
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "AS-006@1",
+          "F-001@1",
+          "F-002@1",
+          "CALC-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q04": [
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "F-001@1",
+          "F-002@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "R01": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "R03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "CALC-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "U03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CR-001@1",
+          "CR-002@1",
+          "CALC-008@1",
+          "CALC-009@1"
+        ]
+      },
+      "blocking_issues": [],
+      "lead": "Yes, for the quoted JPY 9,000,000 upfront cost under the modeled assumptions. At 25 orders per operating day, annual contribution of JPY 4,995,000 gives a 21.62-month payback, within the 24-month target. The 40-order base case also passes at 13.51 months. Both estimates and the recommendation to pilot preorders before deciding on rollout are supportable. Verification covered the supplied figures and calculations only. The original quote and ledger were unavailable for independent review.",
+      "critic": "Yes, under the supplied assumptions. At 25 orders per operating day, annual contribution of JPY 4,995,000 repays the quoted investment in 21.62 months, within the 24-month target. The 40-order case passes at 13.51 months. A pilot to measure incremental contribution before rollout is supportable. Verification was limited to the supplied figures and arithmetic. Actual demand, costs and the original source documents were unverified.",
+      "deliverable_review": "The result is suitable for internal reporting. At 25 incremental orders per day, the model recovers the quoted JPY 9 million investment in 21.62 months, within the 24-month target. The base case gives 13.51 months, and the minimum whole-number daily volume is 23. The workbook formulas reproduce the reported figures. The extracts agree on the pilot recommendation, and the editable diagram nodes and arrows match the stated pickup process. Inspection was limited to extracts. Final layout, native-file editability and hidden content remain unverified.",
+      "deliverable_review_input": "v1:sha256:146c06601e30c6a8694b5d2d3a7a94b0b8fb907a073e4ee48b668396ec02f2ee",
+      "sessions": [
+        {
+          "role": "B01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.011,
+          "stop_s": 13.545
+        },
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.013,
+          "stop_s": 13.341
+        },
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.016,
+          "stop_s": 13.03
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.034,
+          "stop_s": 28.457
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.344,
+          "stop_s": 25.652
+        },
+        {
+          "role": "U03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 13.547,
+          "stop_s": 26.231
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 28.459,
+          "stop_s": 45.863
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 45.868,
+          "stop_s": 61.168
+        },
+        {
+          "role": "C03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 61.174,
+          "stop_s": 75.634
+        },
+        {
+          "role": "C02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 61.18,
+          "stop_s": 75.012
+        },
+        {
+          "role": "C01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 61.186,
+          "stop_s": 79.792
+        },
+        {
+          "role": "C04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 75.017,
+          "stop_s": 89.46
+        },
+        {
+          "role": "Q03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 89.609,
+          "stop_s": 105.138
+        },
+        {
+          "role": "Q04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 89.642,
+          "stop_s": 104.519
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "observed_models": [
+        "claude-sonnet-5-6"
+      ],
+      "case": "bakery",
+      "sha256": "f9d32880abce47616aad83c7246239898d7ab8f82631b8b4b6bc8e544899d833",
+      "verdict": "pass",
+      "attempts": 14,
+      "accepted": 14,
+      "peak": 3,
+      "elapsed_s": 112.92,
+      "status": "needs_input",
+      "code": "REBUTTAL_REQUIRED",
+      "next": "project.status",
+      "draft": true,
+      "numeric_review": null,
+      "previous_status": "needs_input",
+      "counts": {
+        "minor": 11,
+        "none": 2,
+        "major": 1
+      },
+      "role_severity": {
+        "B01": "minor",
+        "B04": "minor",
+        "C01": "minor",
+        "C02": "minor",
+        "C03": "minor",
+        "C04": "minor",
+        "O01": "minor",
+        "Q01": "minor",
+        "Q02": "none",
+        "Q03": "minor",
+        "Q04": "major",
+        "R01": "minor",
+        "R03": "none",
+        "U03": "minor"
+      },
+      "role_basis_refs": {
+        "B01": [
+          "E-002@1",
+          "E-001@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "F-001@1",
+          "F-002@1",
+          "CR-002@1"
+        ],
+        "B04": [
+          "E-002@1",
+          "E-001@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1",
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1"
+        ],
+        "C01": [
+          "E-002@1",
+          "E-001@1",
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "C02": [
+          "E-002@1",
+          "E-001@1",
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-004@1",
+          "CALC-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "C03": [
+          "E-002@1",
+          "E-001@1",
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "C04": [
+          "E-002@1",
+          "E-001@1",
+          "F-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "O01": [
+          "E-002@1",
+          "E-001@1",
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q01": [
+          "E-002@1",
+          "E-001@1",
+          "F-001@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q02": [
+          "F-001@1",
+          "F-002@1",
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "Q03": [
+          "E-002@1",
+          "E-001@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "AS-002@1",
+          "AS-004@1",
+          "F-001@1",
+          "CR-002@1"
+        ],
+        "Q04": [
+          "AS-002@1",
+          "AS-004@1",
+          "AS-005@1",
+          "F-001@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-002@1"
+        ],
+        "R01": [
+          "E-002@1",
+          "E-001@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "AS-002@1",
+          "AS-004@1",
+          "F-001@1",
+          "F-002@1",
+          "CR-002@1"
+        ],
+        "R03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ],
+        "U03": [
+          "F-001@1",
+          "F-002@1",
+          "AS-001@1",
+          "AS-002@1",
+          "AS-003@1",
+          "AS-004@1",
+          "AS-005@1",
+          "E-001@1",
+          "E-002@1",
+          "CALC-008@1",
+          "CALC-009@1",
+          "CR-001@1",
+          "CR-002@1"
+        ]
+      },
+      "blocking_issues": [
+        {
+          "kind": "material_omission",
+          "ref": "AS-004@1",
+          "claim": "Downside payback of 21.62 months passes, answering whether low order volumes cover costs (ART-001, ART-002, ART-005, ART-006).",
+          "reason": "None of the slides, document, Q&A or analysis states that the downside is 25 orders/day; only the workbook does. Readers cannot tell which volume passed or how close it is to the 22.52 break-even.",
+          "remedy": "State beside the downside result: 25 orders/day (base 40), against a 23 orders/day minimum (22.52 exact) for payback within 24 months.",
+          "severity": "major",
+          "task_ref": "TSK-011@1",
+          "role": "Q04",
+          "run_ref": "RUN-014@1"
+        },
+        {
+          "kind": "material_omission",
+          "ref": "CALC-008@1",
+          "claim": "The downside payback target is met (21.62 months <= 24 months).",
+          "reason": "The calculation counts all 25 orders as new contribution. Below 22.52 new orders/day, about 10% fewer, the target fails. The generic shifted-sales risk line does not say the pass assumes no shifting or how little would reverse it.",
+          "remedy": "Say that the pass assumes all 25 daily orders are incremental and fails if more than about 2.5 of them are shifted from counter sales.",
+          "severity": "major",
+          "task_ref": "TSK-011@1",
+          "role": "Q04",
+          "run_ref": "RUN-014@1"
+        },
+        {
+          "kind": "material_omission",
+          "ref": "AS-002@1",
+          "claim": "Payback results are presented as answering whether low order volumes cover costs.",
+          "reason": "The margin is described only as an estimate after fees. No evidence shows that added labor, waste or other running costs are deducted, and the narrative does not state this limit; asking the manager to track them does not say they may be missing from the result.",
+          "remedy": "State that the result rests on an estimated 30% margin after fees, and either confirm that added labor, waste and running costs are included or say they are not and could lengthen payback.",
+          "severity": "major",
+          "task_ref": "TSK-011@1",
+          "role": "Q04",
+          "run_ref": "RUN-014@1"
+        }
+      ],
+      "lead": "Yes, on the supplied premises, and the pass is reportable as a conditional result: the 9,000,000 JPY upfront investment pays back in 21.62 months at 25 orders/day and 13.51 months at 40, within the 24-month target; at least 23 whole orders/day are needed (22.52 exact). This is simple, undiscounted payback from a 30% margin. It does not show that demand will reach 25/day, that the orders are incremental, or that costs outside the margin are covered. Recommendation to pilot and measure first is retained for people to decide.",
+      "critic": "The pass is reportable as a conditional result, with clarifications. On the supplied premises, the 9,000,000 JPY investment pays back in 21.62 months at 25 orders/day and 13.51 months at 40, within 24 months; the threshold is 22.52 orders/day (23 whole orders). This is upfront payback only. It does not show demand, incrementality or coverage of costs outside the 30% margin. The strongest alternative is to track phone orders before committing funds. I found no material objection that blocks reporting.",
+      "deliverable_review": "On the supplied premises, low volume (25 orders/day) meets the 24-month payback target at 21.62 months; base (40/day) takes 13.51 months, and the minimum is 23 whole orders/day (22.52 exact). The arithmetic, workbook formulas and repeated figures agree. The result is not yet ready to report as is: the narrative deliverables omit what \"low volume\" means and the conditions on which the pass depends.",
+      "deliverable_review_input": "v1:sha256:146c06601e30c6a8694b5d2d3a7a94b0b8fb907a073e4ee48b668396ec02f2ee",
+      "sessions": [
+        {
+          "role": "Q02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.015,
+          "stop_s": 10.528
+        },
+        {
+          "role": "B04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.017,
+          "stop_s": 14.172
+        },
+        {
+          "role": "B01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 0.022,
+          "stop_s": 14.024
+        },
+        {
+          "role": "R01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 10.53,
+          "stop_s": 26.528
+        },
+        {
+          "role": "R03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 14.026,
+          "stop_s": 28.99
+        },
+        {
+          "role": "U03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 14.176,
+          "stop_s": 30.071
+        },
+        {
+          "role": "O01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 30.093,
+          "stop_s": 47.164
+        },
+        {
+          "role": "Q01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 47.168,
+          "stop_s": 59.481
+        },
+        {
+          "role": "C01",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 59.486,
+          "stop_s": 74.467
+        },
+        {
+          "role": "C02",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 59.488,
+          "stop_s": 75.417
+        },
+        {
+          "role": "C03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 59.493,
+          "stop_s": 73.121
+        },
+        {
+          "role": "C04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 73.126,
+          "stop_s": 90.013
+        },
+        {
+          "role": "Q03",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 90.172,
+          "stop_s": 107.134
+        },
+        {
+          "role": "Q04",
+          "attempt": 1,
+          "status": "accepted",
+          "start_s": 90.199,
+          "stop_s": 112.891
+        }
+      ]
+    }
+  ]
+}

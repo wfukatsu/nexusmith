@@ -10,8 +10,18 @@ from uuid import uuid4
 
 from .brief import Problem, digest, require, team
 from .changes import result, source_holds
-from .service import Service, blockers, failure, gate, register_note, request, validator, verify
-from .specialists import STAGES, inputs, stage, validated
+from .service import (
+    Service,
+    blockers,
+    failure,
+    gate,
+    register_note,
+    request,
+    require_verified_draft,
+    status,
+    validator,
+)
+from .specialists import STAGES, assess, inputs, stage
 
 
 @contextmanager
@@ -73,7 +83,7 @@ def authorize(workspace, s, phase):
     if phase == "verification":
         if s["mode"] == "Strict":
             gate(s, "review")
-        require(s.get("bundle") and not verify(workspace, s), "VERIFIED_DRAFT_REQUIRED")
+        require_verified_draft(workspace, s)
 
 
 def proposal_plan(s):
@@ -128,7 +138,9 @@ class Coordinator:
         reply = self.api.invoke(req)
         if reply["status"] != "ok":
             issue = reply["issues"][0]
-            raise Problem(issue["code"], issue.get("path", ""), reply["status"])
+            raise Problem(
+                issue["code"], issue.get("path", ""), reply["status"], issue.get("affected_refs", ())
+            )
         return reply["result"]
 
     def execute(self, dry_run=False):
@@ -167,6 +179,7 @@ class Coordinator:
             if self.base and snapshot(s) != self.base:
                 return failure(Problem("STALE_REVISION", status="conflict"))
             notes = {n["role"]: n for _, n in sorted(s["submissions"].items())}
+            progress, _ = status(self.ws, s)
             issues = failure(error)["issues"] if error else []
             next_step = "package.prepare"
             if error:
@@ -187,6 +200,8 @@ class Coordinator:
                     "pending": schedule(s),
                     "executions": s.get("executions", {}),
                     "specialists": notes,
+                    "verdict": progress["verdict"],
+                    "blocking_issues": progress["blocking_issues"],
                     "blocked": [s["tasks"][k]["role"] for k in blockers(s)],
                     "directory": (s.get("bundle") or {}).get("directory"),
                     "review": s.get("review"),
@@ -369,7 +384,7 @@ class Coordinator:
             error = None
             try:
                 answer, tokens = self.host.run(packet, self.cancelled)
-                validated(packet, answer)
+                answer = assess(packet, answer)
             except Problem as exc:
                 error = Problem(exc.code, key, "partial")
             except Exception:
