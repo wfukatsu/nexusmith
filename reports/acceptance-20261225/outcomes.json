@@ -1,0 +1,58 @@
+{
+  "limitations": [
+    "fictional_inputs_only",
+    "incomplete_cost"
+  ],
+  "eligible_for_business_reporting": false,
+  "observation_days": 90,
+  "human_totals": {
+    "before": 900,
+    "after": 540
+  },
+  "quality_change": 4.0,
+  "fictional": true,
+  "matched": 3,
+  "excluded": 0,
+  "human_minutes": {
+    "before": {
+      "research": 270,
+      "production": 360,
+      "review": 180,
+      "correction": 90
+    },
+    "after": {
+      "research": 175,
+      "production": 205,
+      "review": 120,
+      "correction": 40
+    }
+  },
+  "model_minutes": 48,
+  "wait_minutes": 27,
+  "measured_yen": null,
+  "unpriced": 1,
+  "major_omissions": 1,
+  "quality_means": [
+    77.0,
+    81.0
+  ],
+  "reduction_percent": 40.0,
+  "targets": {
+    "30": true,
+    "50": false
+  },
+  "prior": {
+    "proposals": 3,
+    "converted": 1,
+    "deals": 1,
+    "rate": 0.3333
+  },
+  "current": {
+    "proposals": 3,
+    "converted": 2,
+    "deals": 2,
+    "rate": 0.6667
+  },
+  "deal_count_change": 1,
+  "comparable_cohorts": true
+}

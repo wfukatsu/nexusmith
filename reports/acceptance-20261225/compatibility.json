@@ -1,0 +1,69 @@
+{
+  "sha256": "dc07bb308f9de50dc3a02dd4cbfa6d1e62833f6f012a1c79ad575834cc87ac5d",
+  "results": [
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "18354fb2c05b392f5bf432ab2048a0b777567a0e04e880c4f51c77617c9a5f4f",
+      "file_count": 8
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "60c64e38329e1523d0abe3067bf909396899772f2bc359097b2f313b9a28290f",
+      "file_count": 8
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "a2f98f095ff086ff2b71ea08bbfa227238c86151696e3e0677d740511783e6f2",
+      "file_count": 8
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "38d23057a8ebd0e6bfa7076a5154300302122849ec476f314c910370a11f2ba8",
+      "file_count": 8
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "18354fb2c05b392f5bf432ab2048a0b777567a0e04e880c4f51c77617c9a5f4f",
+      "file_count": 8
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "60c64e38329e1523d0abe3067bf909396899772f2bc359097b2f313b9a28290f",
+      "file_count": 8
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "a2f98f095ff086ff2b71ea08bbfa227238c86151696e3e0677d740511783e6f2",
+      "file_count": 8
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "installed_files": 56,
+      "skill_sha256": "29bf718a53173c62b81de7c9ac039ee5898e6a11914f15e18c2c6ddba40cd858",
+      "preserved_history_sha256": "38d23057a8ebd0e6bfa7076a5154300302122849ec476f314c910370a11f2ba8",
+      "file_count": 8
+    }
+  ]
+}
