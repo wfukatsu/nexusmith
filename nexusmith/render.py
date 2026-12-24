@@ -50,7 +50,48 @@ def input_rows(spec, report):
         yield input_fields(report["rows"][key])
 
 
+def option_rows(report):
+    for item in report.get("comparison", []):
+        row = report["rows"][item["ref"]]
+        tags = [item["verdict"]]
+        if item["baseline"]:
+            tags.append("status quo")
+        if item["selected"]:
+            tags.append("assessed")
+        title = f"{row['label']} • {row['display']} ({', '.join(tags)})"
+        yield "option." + item["ref"], title, item["benefit"] + " / Risk — " + item["risk"]
+
+
+def derivations(spec, report):
+    if spec.get("profile") == "technical":
+        for key, node in report["rows"].items():
+            if "op" in node and key not in report["criteria"]:
+                left = " " + SYMBOLS.get(node["op"], node["op"]) + " "
+                expression = (
+                    left.join(node["basis_refs"])
+                    if len(node["basis_refs"]) == 2
+                    else f"{node['op']}({node['basis_refs'][0]})"
+                )
+                yield (
+                    "formula." + key,
+                    node["label"] + " [" + node["ref"] + "]",
+                    expression + " = " + node["display"],
+                )
+
+
 def pages(spec, report):
+    if spec.get("profile") == "technical":
+        yield (
+            "Technical review",
+            spec["title"],
+            [
+                ("scope", "Decision question", spec["question"]),
+                ("process", "Process", " → ".join(spec["flow"])),
+            ],
+        )
+        details = list(derivations(spec, report))
+        for i in range(0, len(details), 3):
+            yield "Calculation details", "Calculation trace", details[i : i + 3]
     yield (
         "Decision summary",
         spec["question"],
@@ -64,6 +105,8 @@ def pages(spec, report):
         spec["title"],
         [(k, report["rows"][k]["label"], report["rows"][k]["display"]) for k in spec["metrics"]],
     )
+    if report.get("comparison"):
+        yield "Option comparison", spec["comparison"]["period"], list(option_rows(report))
     tests = list(criteria(report))
     for i in range(0, len(tests), 3):
         yield "Decision criteria", "Does the proposal meet the requirements?", tests[i : i + 3]
@@ -85,6 +128,7 @@ def pages(spec, report):
 
 
 def deck(path, spec, report):
+    accent = report.get("template", {}).get("accent", TEAL)
     book = Presentation()
     book.slide_width, book.slide_height = Inches(13.333), Inches(7.5)
 
@@ -114,8 +158,10 @@ def deck(path, spec, report):
     for number, (section, title, content) in enumerate(pages(spec, report), 1):
         slide = book.slides.add_slide(book.slide_layouts[6])
         prefix = f"page-{number}."
-        box(prefix + "accent", 0, 0, 13.333, 0.09, TEAL)
-        label(prefix + "section", f"{number:02d}     /     {section}", 0.76, 0.4, 10, 0.36, 14, TEAL, True)
+        box(prefix + "accent", 0, 0, 13.333, 0.09, accent)
+        label(
+            prefix + "section", f"{number:02d}     /     {section}", 0.76, 0.4, 10, 0.36, 14, accent, True
+        )
         label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, 29 if len(title) <= 26 else 21, INK, True)
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51
@@ -132,14 +178,14 @@ def deck(path, spec, report):
                     3.97,
                     0.57,
                     17 if len(body) <= 21 else 12,
-                    TEAL if i else "6DE0C8",
+                    accent if i else "6DE0C8",
                     True,
                 )
                 label(
                     key + ".basis", basis, 1.02, y + 0.62, 11.25, 0.62, 14 if len(basis) <= 95 else 11, fg
                 )
                 continue
-            label(key + ".title", title, 1.02, y + 0.10, 11.25, 0.37, 14, TEAL if i else "6DE0C8", True)
+            label(key + ".title", title, 1.02, y + 0.10, 11.25, 0.37, 14, accent if i else "6DE0C8", True)
             size = 24 if len(body) <= 30 else 16 if len(body) <= 80 else 13
             label(key, body, 1.02, y + 0.47, 11.25, 0.76, size, fg, len(body) <= 30)
         label(
@@ -156,15 +202,18 @@ def deck(path, spec, report):
 
 
 def document(path, spec, report):
+    accent = report.get("template", {}).get("accent", TEAL)
     doc = Document()
     for name in ("Normal", "Title", "Heading 1"):
         style = doc.styles[name]
         style.font.name = FONT
-        style.font.color.rgb = WordColor.from_string(TEAL if name == "Heading 1" else INK)
+        style.font.color.rgb = WordColor.from_string(accent if name == "Heading 1" else INK)
         style.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), FONT)
     doc.styles["Normal"].font.size = WordPt(10.5)
     doc.add_heading(spec["title"], 0)
     doc.add_paragraph(spec["question"])
+    for _, title, body in derivations(spec, report):
+        doc.add_paragraph(title + "\n" + body)
     doc.add_heading("Recommendation", 1)
     doc.add_paragraph(report["recommendation"])
     doc.add_paragraph("Alternative — " + spec["alternative"])
@@ -180,6 +229,10 @@ def document(path, spec, report):
             cell.text = value
     for _, title, body in criteria(report):
         doc.add_paragraph(title + "\n" + body)
+    if report.get("comparison"):
+        doc.add_heading("Option comparison — " + spec["comparison"]["period"], 1)
+        for _, title, body in option_rows(report):
+            doc.add_paragraph(title + "\n" + body)
     doc.add_heading(SECTION, 1).paragraph_format.page_break_before = True
     inputs = doc.add_table(rows=0, cols=4)
     inputs.style = "Light Shading Accent 1"
@@ -200,6 +253,7 @@ def document(path, spec, report):
 
 
 def workbook(path, report):
+    accent = report.get("template", {}).get("accent", TEAL)
     with Workbook(path, {"strings_to_formulas": False, "strings_to_urls": False}) as book:
         sheet = book.add_worksheet("Cost")
         sheet.freeze_panes(1, 2)
@@ -227,7 +281,7 @@ def workbook(path, report):
                     **style,
                     "num_format": fmt,
                     "bold": True,
-                    "font_color": "#" + (INK if "op" in node else TEAL),
+                    "font_color": "#" + (INK if "op" in node else accent),
                 }
             )
             sheet.write_string(i, 0, node["ref"], base)
@@ -288,6 +342,15 @@ def diagram(spec):
 
 def narrative(spec, report):
     tests = "\n".join(f"- {t}  \n  {b}" for _, t, b in criteria(report))
+    if spec.get("profile") == "technical":
+        tests += "\n\n### Calculation trace\n\n" + "\n".join(
+            f"- {markdown_cell(t)} — {markdown_cell(b)}" for _, t, b in derivations(spec, report)
+        )
+    if report.get("comparison"):
+        tests += "\n\n### Option comparison — " + markdown_cell(spec["comparison"]["period"]) + "\n\n"
+        tests += "\n".join(
+            f"- {markdown_cell(t)}  \n  {markdown_cell(b)}" for _, t, b in option_rows(report)
+        )
     table = ["| " + " | ".join(HEADINGS) + " |", "|---|---|---|---|"]
     for fields in input_rows(spec, report):
         table.append("| " + " | ".join(map(markdown_cell, fields)) + " |")
@@ -314,6 +377,13 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
         uses = [f"estimate.xlsx#Cost!C{i}"]
         if key in spec["metrics"] or key in report["criteria"]:
             uses += [f"proposal.pptx#{key}", f"proposal.docx#table/{row['ref']}"]
+        if report.get("comparison") and key in spec["metrics"]:
+            uses += [
+                f"proposal.pptx#option.{key}",
+                "proposal.docx#comparison",
+                "analysis.md#comparison",
+                "qa.md#comparison",
+            ]
         if key in report["criteria"]:
             uses += ["qa.md#what-supports-this-decision", "analysis.md#assessment-and-recommendation"]
         if key in required:
@@ -343,6 +413,8 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
         "question": spec["question"],
         "verdict": report["verdict"],
         "entries": entries,
+        **({"template": report["template"]} if report.get("template") else {}),
+        **({"citations": report["citations"]} if report.get("citations") else {}),
         "flow": {"nodes": spec["flow"], "used_in": ["flow.drawio", "proposal.pptx#flow", "proposal.docx"]},
     }
 

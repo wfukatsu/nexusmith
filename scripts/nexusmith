@@ -14,11 +14,15 @@ for p in [root / "pyproject.toml", *sorted((root / "nexusmith").rglob("*"))]:
 print(h.hexdigest()[:24])' "$root")
 envdir=$base/$key
 if [ "${1:-}" = setup ]; then
+    if [ -f "$envdir/ready" ] && [ -x "$envdir/bin/nexusmith" ]; then exit 0; fi
     "$py" -I -m venv "$envdir"
     "$envdir/bin/python" -I -m pip install --disable-pip-version-check "$root"
+    "$envdir/bin/python" -I -m pip check
+    "$envdir/bin/python" -I -m nexusmith roles --guides >/dev/null
+    printf '%s\n' "$key" >"$envdir/ready"
     exit
 fi
-if [ ! -x "$envdir/bin/nexusmith" ]; then
+if [ ! -x "$envdir/bin/nexusmith" ] || [ ! -f "$envdir/ready" ]; then
     echo 'Run sh scripts/nexusmith setup from the plugin root before using nexusmith.' >&2
     exit 22
 fi

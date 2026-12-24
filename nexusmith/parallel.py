@@ -56,6 +56,7 @@ def snapshot(s):
                 "brief",
                 "versions",
                 "sources",
+                "imports",
                 "tasks",
                 "goal",
                 "stages",
@@ -323,6 +324,9 @@ class Coordinator:
             return self.ws.transact(req, operation)
 
         def check(s):
+            from .protection import model_access
+
+            model_access(s, self.host, s["tasks"][key]["role"])
             require(
                 snapshot(s) == self.base and key not in s["submissions"], "STALE_REVISION", key, "conflict"
             )

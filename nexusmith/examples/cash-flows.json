@@ -1,0 +1,52 @@
+{
+  "currency": "JPY",
+  "tax": "excluding",
+  "owner": "Finance",
+  "scenarios": {
+    "Base": {
+      "investment": "100",
+      "discount": "0.10",
+      "source": "Fictional Base scenario, annual cash flow assumptions",
+      "years": [
+        {
+          "cost": "10",
+          "benefit": "75"
+        },
+        {
+          "cost": "10",
+          "benefit": "75"
+        }
+      ]
+    },
+    "Zero discount": {
+      "investment": "100",
+      "discount": "0",
+      "source": "Fictional Zero discount scenario, annual cash flow assumptions",
+      "years": [
+        {
+          "cost": "10",
+          "benefit": "75"
+        },
+        {
+          "cost": "10",
+          "benefit": "75"
+        }
+      ]
+    },
+    "Lower demand": {
+      "investment": "100",
+      "discount": "0.10",
+      "source": "Fictional Lower demand scenario, annual cash flow assumptions",
+      "years": [
+        {
+          "cost": "10",
+          "benefit": "55"
+        },
+        {
+          "cost": "10",
+          "benefit": "55"
+        }
+      ]
+    }
+  }
+}

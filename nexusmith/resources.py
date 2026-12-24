@@ -1,0 +1,223 @@
+"""Project-bound, read-only receipts from host connectors and architecture analysis."""
+
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .brief import Problem, decode, digest, phrase, require, encoded
+from .changes import invalidate, result
+from .intake import fragments
+from .service import request
+from .workspace import Workspace
+
+PROVIDERS = ("drive", "box", "mail", "slack", "github", "gitlab", "nexus-architect", "scalar")
+
+
+def configure(commands):
+    p = commands.add_parser(
+        "receive", help="Register a host connector receipt or a revocation from the project inbox"
+    )
+    p.add_argument("workspace", type=Path)
+    p.add_argument("receipt")
+    p.set_defaults(handler=receive)
+    p = commands.add_parser(
+        "fit", help="Reconcile independent, source-linked assessments of Scalar requirements"
+    )
+    p.add_argument("workspace", type=Path)
+    p.add_argument("assessment", help="An assessment JSON file in the project inbox")
+    p.set_defaults(handler=fit)
+
+
+def fit(args):
+    from .changes import source_holds
+
+    w = Workspace(args.workspace)
+    s = w.read()
+    require(not source_holds(w, s), "SOURCE_UNVERIFIED")
+    assessment = decode(w.read_file(w.inbox, args.assessment, 500_000))
+    require(
+        assessment["project_uid"] == s["project_uid"] and assessment["revision"] == s["content_rev"],
+        "SCOPE_DENIED",
+        status="denied",
+    )
+    return requirements(assessment, s.get("imports", {}).values())
+
+
+def requirements(assessment, imports):
+    sources = {
+        r["ref"]: r for r in imports if r["provider"] == "scalar" and not r["revoked"] and not expired(r)
+    }
+    require(phrase(assessment["non_scalar"], 500) and assessment["requirements"], "MISSING_ALTERNATIVE")
+    rows = []
+    for item in assessment["requirements"]:
+        require(phrase(item["question"], 500), "INVALID_REQUIREMENT")
+        opinions = [item[role] for role in ("D09", "D05")]
+        statuses = set()
+        references = []
+        for opinion in opinions:
+            status = opinion["status"]
+            require(status in ("met", "unmet", "unverified") and phrase(opinion["reason"], 500))
+            source = sources.get(opinion.get("ref"))
+            location = opinion.get("locator")
+            if (
+                not source
+                or location not in source["excerpts"]
+                or source["version"] != opinion.get("version")
+            ):
+                status = "unverified"
+            else:
+                references.append(
+                    dict(
+                        ref=source["ref"],
+                        resource=source["resource"],
+                        version=source["version"],
+                        as_of=source["retrieved_at"],
+                        locator=location,
+                        excerpt=source["excerpts"][location],
+                    )
+                )
+            statuses.add(status)
+        rows.append(
+            dict(
+                question=item["question"],
+                status=next(iter(statuses)) if len(statuses) == 1 else "unverified",
+                sources=references,
+                disagreement=len(statuses) > 1,
+                opinions=opinions,
+            )
+        )
+    return dict(requirements=rows, alternative=assessment["non_scalar"], needs_review=True)
+
+
+def expired(item):
+    return datetime.fromisoformat(item["valid_until"]) <= datetime.now(timezone.utc)
+
+
+def holds(workspace, state):
+    blocked = []
+    for item in state.get("imports", {}).values():
+        try:
+            if (
+                item["revoked"]
+                or expired(item)
+                or digest(workspace.read_file(workspace.inbox, item["file"], 8_000_000)) != item["digest"]
+            ):
+                blocked.append(item["ref"])
+        except (ValueError, OSError, Problem):
+            blocked.append(item["ref"])
+    return blocked
+
+
+def extract_source(receipt, data):
+    if receipt["provider"] == "nexus-architect":
+        doc = decode(data)
+        require(
+            doc.get("schema_version") == 1 and isinstance(doc.get("findings"), list), "UNSUPPORTED_VERSION"
+        )
+        rows = {}
+        for finding in doc["findings"]:
+            key = finding["id"]
+            require(phrase(key) and key not in rows, "AMBIGUOUS_ELEMENT")
+            rows[key] = {
+                k: finding[k]
+                for k in (
+                    "title",
+                    "description",
+                    "severity",
+                    "recommendation",
+                    "evidence_ref",
+                    "location",
+                    "runtime_outcome",
+                    "unresolved",
+                )
+                if k in finding
+            }
+            rows[key]["verification"] = finding.get("verification", "unverified")
+            rows[key]["withdrawn"] = key in doc.get("withdrawn", [])
+        return rows
+    return dict(fragments(data, Path(receipt["file"]).suffix.lower()))
+
+
+def receive(args):
+    from .organization import access
+
+    workspace = Workspace(args.workspace)
+    state = workspace.read()
+    access(state, "edit")
+    receipt = decode(workspace.read_file(workspace.inbox, args.receipt, 2_000_000))
+    require(
+        receipt["project_uid"] == state["project_uid"] and receipt["provider"] in PROVIDERS,
+        "SCOPE_DENIED",
+        status="denied",
+    )
+    identity = {k: receipt[k] for k in ("project_uid", "provider", "account", "resource")}
+    require(all(phrase(v, 300) for v in identity.values()))
+    key = digest(identity)
+    require(type(receipt["revoked"]) is bool)
+
+    def register(s, r):
+        sources = s.setdefault("imports", {})
+        old = sources.get(key)
+        if receipt["revoked"]:
+            require(old, "INVALID_REFERENCE")
+            old["revoked"] = True
+            invalidate(s)
+            return dict(ref=old["ref"], revoked=True), True
+        required = {
+            "version",
+            "retrieved_at",
+            "valid_until",
+            "scope",
+            "file",
+            "digest",
+            "bindings",
+            "revoked",
+        }
+        require(set(receipt) == required | identity.keys(), "INVALID_RECEIPT")
+        require(phrase(receipt["version"], 140) and receipt["scope"] in ("internal", "customer"))
+        now = datetime.now(timezone.utc)
+        require(
+            datetime.fromisoformat(receipt["retrieved_at"]) <= now and not expired(receipt),
+            "SOURCE_UNVERIFIED",
+        )
+        raw = workspace.read_file(workspace.inbox, receipt["file"], 8_000_000)
+        require(digest(raw) == receipt["digest"], "STALE_SOURCE")
+        rows = extract_source(receipt, raw)
+        bindings = receipt["bindings"]
+        require(
+            isinstance(bindings, dict) and bindings and set(bindings) <= rows.keys(), "INVALID_REFERENCE"
+        )
+        require(all(v in s["brief"]["nodes"] for v in bindings.values()), "INVALID_REFERENCE")
+        selected = {k: rows[k] for k in bindings}
+        require(len(encoded(selected)) <= 100_000, "TOO_MANY_FRAGMENTS")
+        if old and old["version"] == receipt["version"]:
+            require(not old["revoked"] and all(old[k] == v for k, v in receipt.items()), "VERSION_CONFLICT")
+            return dict(ref=old["ref"], reused=True), False
+        if old:
+            require(
+                datetime.fromisoformat(receipt["retrieved_at"])
+                > datetime.fromisoformat(old["retrieved_at"]),
+                "STALE_SOURCE",
+            )
+        index = old["index"] if old else len(sources) + 1
+        revision = old["revision"] + 1 if old else 1
+        ref = f"EXT-{index:03}@{revision}"
+        sources[key] = dict(receipt, ref=ref, index=index, revision=revision, excerpts=selected)
+        affected = set(bindings.values()) | (set(old["bindings"].values()) if old else set())
+        for k, row in result(s)["rows"].items():
+            if affected.intersection(row.get("inputs", [])):
+                affected.add(k)
+        invalidate(s)
+        s["content_rev"] += 1
+        return dict(
+            ref=ref, affected=sorted(affected), previous=old["ref"] if old else None, review_required=True
+        ), True
+
+    return workspace.transact(request(state, "resource.receive", receipt=receipt), register)
+
+
+def citations(state):
+    return [
+        {k: row[k] for k in ("ref", "provider", "resource", "version", "scope", "bindings", "excerpts")}
+        for row in state.get("imports", {}).values()
+        if not row["revoked"]
+    ]

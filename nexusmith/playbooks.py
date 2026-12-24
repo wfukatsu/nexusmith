@@ -1,0 +1,180 @@
+"""Versioned specialist guidance shared by the two host adapters."""
+
+import re
+from .brief import ROSTER, require
+
+# Inputs, procedure, failure pattern, escalation boundary and review output.
+GUIDES = {
+    "O": (
+        "Independent reports and business decision",
+        "Compare alternatives against mandatory constraints. Resolve differences in period and definitions.",
+        "Voting away dissent",
+        "Leave approval to the decision owner",
+        "Ranked options and reversal criteria",
+    ),
+    "AD": (
+        "Authorized locations and custody record",
+        "Verify requester, scope and resource version before identifying the operation. Check the receipt.",
+        "Repeating an ambiguous write",
+        "No external writes or access changes",
+        "Source ID, permission limits and pending actions",
+    ),
+    "R": (
+        "Primary records, metadata and counterclaims",
+        "Triangulate definitions, dates, authorship and sample bias. Look for independent contrary evidence.",
+        "Counting syndicated copies as independent",
+        "Escalate unresolved provenance to the owner",
+        "Claim, exact source location, uncertainty and next check",
+    ),
+    "B": (
+        "Decision owner, time horizon and operating baseline",
+        "Compare the status quo with viable alternatives, quantify the constraint and test a downside case.",
+        "Treating projections as actuals",
+        "Refer binding decisions to the owner",
+        "Decision, evidence, tradeoffs and change threshold",
+    ),
+    "I": (
+        "Application inventory, investment constraints and dates",
+        "Map capabilities to dependencies. Sequence transition, dual operation and retirement.",
+        "Leaving shared dependencies out of the timeline",
+        "Request implementation detail from engineering",
+        "Milestones, cost owners and exit criteria",
+    ),
+    "T": (
+        "Model assumptions and measurement units",
+        "Check dimensional consistency, boundary conditions and validation against observations.",
+        "Extrapolating outside calibration",
+        "Escalate safety decisions to engineers",
+        "Range of validity and test results",
+    ),
+    "D": (
+        "Data ownership, transaction boundaries and workload",
+        "Map authoritative writes, consistency requirements and failure paths. Compare a simpler baseline.",
+        "Inferring support from a product name",
+        "Leave product selection to the lead",
+        "Requirement fit, exceptions and proof of concept",
+    ),
+    "A": (
+        "Use case, data permissions and existing process",
+        "Benchmark a non-AI approach. Separate train, validation and test cases. Include abstention and rollback.",
+        "Using the evaluation cases to tune the model",
+        "Escalate consequential decisions to people",
+        "Quality, cost, risk and deployment gates",
+    ),
+    "S": (
+        "Asset inventory, data flow and control evidence",
+        "Identify trust boundaries, least privilege, control owner, residual exposure and recovery path.",
+        "Treating a configured control as proof of effectiveness",
+        "No active testing or access changes",
+        "Control gaps with evidence and remediation owners",
+    ),
+    "F": (
+        "Demand curve, regions, service targets and price date",
+        "Size capacity for peak and failover. Include transfer, commitment, support and operational costs.",
+        "Assuming full utilization or free data transfer",
+        "No purchase or provisioning",
+        "Sizing assumptions, recovery tradeoffs and cost range",
+    ),
+    "U": (
+        "Target users, representative tasks and observations",
+        "Trace the primary journey, error recovery and accessibility barriers. Check keyboard and assistive access.",
+        "Inferring intent from a single observation",
+        "Request validation from representative users",
+        "Observed friction, redesign and usability test",
+    ),
+    "C": (
+        "Reader, approved claims and deliverable constraints",
+        "Map each claim to an editable element. Check reading order, source placement and legibility.",
+        "Rasterizing editable content or reversing a diagram edge",
+        "Leave independent sign-off to a reviewer",
+        "Outline, bindings and layout risks",
+    ),
+    "Q": (
+        "Evidence version, claim and inspected extracts",
+        "Independently derive the expected result. Identify the smallest counterexample and material impact.",
+        "Treating an unfavorable business result as a reporting error",
+        "Do not edit the reviewed files",
+        "Claim, reference, defect, impact and correction",
+    ),
+    "B07": (
+        "Jurisdiction, governing text, clause version and effective date",
+        "Separate binding language from interpretations. Identify adverse readings and missing terms.",
+        "Applying a rule outside its jurisdiction",
+        "Defer legal opinions to qualified counsel",
+        "Clause-specific questions for counsel and primary authorities",
+    ),
+    "B04": (
+        "Cash flows, currency, tax, discount basis and timeline",
+        "Reconcile contribution, payback, TCO, ROI and discounted value where relevant.",
+        "Counting shifted sales or sunk costs as incremental",
+        "Defer investment decisions",
+        "Formulas, sensitivity and excluded costs",
+    ),
+    "D05": (
+        "Consistency and recovery requirements",
+        "Evaluate fit independently of the vendor proposal. Compare the existing database and a non-Scalar design.",
+        "Conflating atomicity and auditability",
+        "Do not recommend a vendor by default",
+        "Independent requirement matrix and disqualifiers",
+    ),
+    "S06": (
+        "Build provenance, dependency inventory and release policies",
+        "Trace changes from code review through artifact attestation, deployment gates and rollback.",
+        "Confusing a passing build with verified provenance",
+        "Do not change CI permissions",
+        "Control gaps, owners and verification steps",
+    ),
+    "F10": (
+        "Billing export, usage and shared-cost allocation",
+        "Allocate by owner and unit of business demand. Compare list, amortized and realized prices.",
+        "Double counting credits or commitments",
+        "Refer purchases to finance",
+        "Unit cost, variance drivers and accountable owner",
+    ),
+}
+PRODUCTS = {
+    "ScalarDB": dict(
+        version="3.20",
+        checked="2026-12-25",
+        url="https://scalardb.scalar-labs.com/docs/latest/",
+        capability="Middleware for transactions and analytics across heterogeneous databases.",
+    ),
+    "ScalarDL": dict(
+        version="3.14",
+        checked="2026-12-25",
+        url="https://scalardl.scalar-labs.com/docs/latest/",
+        capability="Middleware for detecting tampering in transactional systems.",
+    ),
+}
+
+
+def playbook(role):
+    entry = ROSTER[role]
+    family = re.sub("[0-9]+$", "", role)
+    source, method, trap, limit, output = GUIDES[role if role in GUIDES else family]
+    guide = dict(
+        id=role + "@1",
+        question=entry["question"],
+        inputs=source,
+        procedure=method,
+        check=entry["check"],
+        pitfall=trap,
+        boundary=limit,
+        deliverable=output,
+    )
+    if role in ("D09", "D10", "D11", "D12", "D13", "D05"):
+        guide["product_index"] = PRODUCTS
+        guide["qualification"] = (
+            "Require a dated primary source for each version, edition, backend, topology, support and licensing claim. Classify requirements as met, unmet or unverified. The index does not establish compatibility, license rights, pricing or guarantees. Compare a non-Scalar option."
+        )
+    return guide
+
+
+def catalogue():
+    guides = {role: playbook(role) for role in ROSTER}
+    require(
+        len({entry["id"] for entry in guides.values()}) == len(ROSTER)
+        and all(all(entry.values()) for entry in guides.values()),
+        "INVALID_PLAYBOOK",
+    )
+    return guides

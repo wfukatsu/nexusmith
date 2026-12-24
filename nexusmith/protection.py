@@ -1,0 +1,122 @@
+"""Opt-in protection at rest and explicit restrictions for model sessions."""
+
+from functools import lru_cache
+import os
+from pathlib import Path
+import re
+import subprocess
+
+from .brief import Problem, digest, require
+from .workspace import Workspace, read_local
+
+
+@lru_cache(maxsize=4)
+def keyring(ref):
+    from cryptography.fernet import Fernet
+
+    require(
+        re.fullmatch(r"op://API Key/[^/()\r\n]+/credential", ref), "VAULT_KEY_REQUIRED", status="denied"
+    )
+    try:
+        key = subprocess.run(
+            ["op", "read", ref], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=25, check=True
+        ).stdout.strip()
+        return Fernet(key)
+    except (ValueError, OSError, subprocess.SubprocessError):
+        raise Problem("VAULT_KEY_REQUIRED", status="denied") from None
+
+
+def cipher():
+    return keyring(os.environ.get("NEXUSMITH_KEY_REF", ""))
+
+
+def open_bytes(data):
+    from cryptography.fernet import InvalidToken
+
+    try:
+        return cipher().decrypt(data)
+    except InvalidToken:
+        raise Problem("VAULT_AUTHENTICATION_FAILED", status="denied") from None
+
+
+def model_access(state, host, role):
+    if "model_policy" not in state:
+        return
+    policy = state["model_policy"]
+    endpoint = os.environ.get(
+        "OPENAI_BASE_URL" if host.name == "codex" else "ANTHROPIC_BASE_URL", "default"
+    )
+    scopes = {
+        row.get("scope", state["brief"].get("scope", "internal"))
+        for row in state["brief"]["nodes"].values()
+    }
+    scopes.add(state["brief"].get("scope", "internal"))
+    scopes.update(i["scope"] for i in state.get("imports", {}).values())
+    scopes.update(i["scope"] for i in state.get("knowledge", {}).values())
+    require(
+        any(
+            rule.get("project") == state["project_id"]
+            and rule.get("customer") == state["customer_id"]
+            and rule.get("purpose") == state["purpose"]
+            and rule.get("audience") == state["audience"]
+            and rule.get("host") == host.name
+            and rule.get("model") == host.model
+            and host.model
+            and rule.get("endpoint") == endpoint
+            and role in rule.get("roles", [])
+            and scopes <= set(rule.get("scopes", []))
+            for rule in policy
+        ),
+        "MODEL_SCOPE_DENIED",
+        role,
+        "denied",
+    )
+
+
+def configure(commands):
+    p = commands.add_parser("ingest", help="Copy a selected file into a private project inbox")
+    p.add_argument("workspace", type=Path)
+    p.add_argument("file", type=Path)
+    p.set_defaults(handler=ingest)
+    p = commands.add_parser(
+        "export", help="Write a new private plaintext copy of a verified draft or package"
+    )
+    p.add_argument("workspace", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--package", action="store_true")
+    p.set_defaults(handler=export)
+
+
+def ingest(args):
+    from .organization import access
+
+    w = Workspace(args.workspace)
+    access(w.read(), "edit")
+    data = read_local(args.file.parent, args.file.name)
+    path = w.inbox / args.file.name
+    require(w.inbox.is_dir() and not w.inbox.is_symlink(), "INVALID_REFERENCE")
+    with path.open("xb") as f:
+        f.write(w.protect(data))
+    return dict(name=path.name, version=digest(data), protected=w.sealed)
+
+
+def export(args):
+    from .organization import access
+    from .service import status, verify
+
+    w = Workspace(args.workspace)
+    s = w.read()
+    access(s, "approve" if args.package else "export")
+    require(not verify(w, s), "RECHECK_REQUIRED")
+    bundle = s["bundle"]
+    if args.package:
+        progress, _ = status(w, s)
+        require((progress.get("package") or {}).get("status") == "ready", "PACKAGE_NOT_READY")
+        bundle = dict(bundle, directory=s["package"]["directory"])
+    files = w.files(bundle)
+    require({n: digest(v) for n, v in files.items()} == bundle["hashes"], "RECHECK_REQUIRED")
+    args.out.mkdir(mode=0o700, exist_ok=False)
+    for name, data in files.items():
+        with (args.out / name).open("xb") as stream:
+            stream.write(data)
+    return dict(directory=str(args.out), plaintext=True, files=list(files))

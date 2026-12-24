@@ -100,12 +100,15 @@ def extracts(files, role):
 
 
 def inputs(state, task_ref, report, files=None):
+    from .playbooks import playbook
+
     ticket = state["tasks"][task_ref]
     phase = stage(ticket["role"])
     spec = state["brief"]
     packet = {
         "task_ref": task_ref,
         "role": ticket,
+        "guide": playbook(ticket["role"]),
         "stage": phase,
         "content_rev": state["content_rev"],
         "question": spec["question"],
@@ -118,10 +121,29 @@ def inputs(state, task_ref, report, files=None):
         "criteria": report["criteria"],
         "outputs": state["outputs"],
     }
+    if state.get("knowledge"):
+        from .organization import invalid_knowledge
+
+        require(not invalid_knowledge(state), "INACTIVE_KNOWLEDGE")
+        packet["reviewed_procedures"] = list(state["knowledge"].values())
     if phase != "analysis":
         packet.update(
             recommendation=report["recommendation"], risk=spec["challenge"], next_step=spec["next"]
         )
+    if state.get("imports"):
+        from .resources import citations
+
+        packet["external_evidence"] = citations(state)
+    if "comparison" in report:
+        packet["comparison"] = dict(period=spec["comparison"]["period"], options=report["comparison"])
+        if state.get("comparison_review"):
+            packet["comparison_review"] = state["comparison_review"]
+    if ticket["role"] in ("Q01", "Q04"):
+        pending = [
+            obj for obj in state.get("objections", []) if obj.get("corrections") and not obj.get("resolved")
+        ]
+        if pending:
+            packet["recheck"] = pending
     # The lead sees each assessment. Preserve material dissent for the critic
     # even if the synthesis omits it. Peers never see one another's work.
     upstream = {
@@ -414,9 +436,11 @@ class Host:
             codex_endpoint()
 
     def run(self, packet, cancelled):
-        binary = shutil.which(self.name)
-        require(binary, "HOST_UNAVAILABLE", self.name, "unsupported")
         instructions = [SYSTEM, DIRECTIONS[packet["stage"]]]
+        if packet.get("recheck"):
+            instructions.append(
+                "Recheck each previous objection against this revision. Retain any unresolved defect in concerns. Explain your conclusion for each objection in finding."
+            )
         if self.name == "claude":
             # Supply the same list as the Codex schema over private stdin.
             allowed = [row["ref"] for row in packet["evidence"]]
@@ -426,12 +450,22 @@ class Host:
                 + encoded(allowed).decode()
             )
         prompt = "\n".join([*instructions, encoded(packet).decode()])
+        schema = output_schema(packet, enumerate_refs=self.name == "codex")
+        return self.structured(prompt, schema, cancelled, packet)
+
+    def structured(self, prompt, schema, cancelled, packet=None):
+        """Run with the same tool restrictions, stdin boundary and process timeout as a specialist."""
+        from jsonschema import Draft202012Validator
+
+        binary = shutil.which(self.name)
+        require(binary, "HOST_UNAVAILABLE", self.name, "unsupported")
+        require(len(prompt.encode()) <= 500_000, "SPECIALIST_INPUT_TOO_LARGE")
         with TemporaryDirectory(prefix="nexusmith-") as tmp, TemporaryFile() as src, TemporaryFile() as out:
             directory = Path(tmp)
             args = command(
                 self.name,
                 str(Path(binary).absolute()),
-                output_schema(packet, enumerate_refs=self.name == "codex"),
+                schema,
                 directory,
                 self.model,
             )
@@ -462,6 +496,9 @@ class Host:
                         child.wait()
             try:
                 output, tokens = read_response(self.name, directory, out)
+                if packet is None:
+                    require(Draft202012Validator(schema).is_valid(output), "INVALID_SPECIALIST_RESULT")
+                    return output, tokens
                 return validated(packet, output), tokens
             except (OSError, KeyError, TypeError, ValueError, AttributeError, RecursionError, Problem):
                 raise Problem("INVALID_SPECIALIST_RESULT") from None

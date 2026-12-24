@@ -1,0 +1,238 @@
+{
+  "date_jst": "2026-12-25",
+  "fictional": true,
+  "rejected_attempts": [
+    {
+      "host": "claude",
+      "role": "A01",
+      "code": "INCOMPLETE_RESPONSE"
+    },
+    {
+      "host": "claude",
+      "role": "F10",
+      "code": "INCOMPLETE_RESPONSE"
+    }
+  ],
+  "benchmark_trials": [
+    {
+      "id": "98715df8a3eb461782804aabf598db0f",
+      "role": "A01",
+      "host": "claude",
+      "model": "sonnet",
+      "guide": "A01@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:54f97293bdc1f295a5669333f4ad6c9def579a5e06a85d0cc15e43b82eddf04e",
+      "seconds": 9.555,
+      "tokens": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 373,
+        "cache_read_input_tokens": 3355,
+        "output_tokens": 1123
+      },
+      "answer": {
+        "finding": "Do not approve the immediate rollout. Hold at pre-pilot; the decision goes to accountable people.\n\nUse case: returns handling at 100 requests a day is a reasonable candidate to evaluate, but no value is shown. With no handling-time baseline (F-001), the 50% savings promise (F-004) cannot be tested. The estimate covers only successful requests (F-002), so it leaves out the cost of retries, failures, rework and duplicate refunds.\n\nCompare against a non-AI option: an improved manual queue or rules-based eligibility with idempotent refund processing. Measure both on the same cases.\n\nProposed division of work: AI drafts or recommends and abstains when uncertain. Staff approve refunds and handle exceptions. Staff also need a defined fallback to the manual queue, a named owner and training.\n\nGates, all of which must pass before rollout (thresholds to be set by the accountable owners in advance):\n1. Quality: separate train, validation and test cases, with test cases not chosen by the vendor or used for tuning. Error and abstention rates are measured against the non-AI option.\n2. Cost: a measured baseline and full cost per request, including failed and retried requests, human review, licences and invoiced charges.\n3. Risk: no duplicate refunds under injected retries. Data permissions are confirmed, and customer data, including in the shared database, stays in the approved environment.\n4. Deployment: a signed release, a demonstrated rollback (including how refunds already issued are reconciled), and a limited staged rollout with stop criteria.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ],
+        "counterexample": "F-003: the deployment pipeline passed, yet two refunds were duplicated during retries in the pilot. A passing pipeline therefore does not show that refund behaviour is safe. The 12 vendor-selected examples do not show representative quality either. The facts do not say how many retries or refunds occurred, so no duplication rate can be derived.",
+        "missing": "- Measured handling-time and error baseline for the manual queue, and results for a non-AI alternative\n- Independent test on separate, representative cases, with abstention results\n- Root cause of the duplicate refunds, proof of the fix (such as idempotency under retry) and reconciliation of the affected refunds\n- Full cost including unsuccessful requests, plus invoice and licence records\n- The basis for the 50% figure: savings of what, over which period, net of which costs\n- Data permissions, evidence of where the vendor and shared database process and store customer data, and the access and transaction boundaries of that database\n- Signed release, rollback evidence, staged-rollout plan and named decision owner\n- Staff roles, training and fallback plan",
+        "escalation": "Escalate to the sponsor and the accountable operations, finance and data-protection owners, with engineering responsible for the retry and rollback evidence. Recommendation: refuse the immediate rollout and the 50% commitment. First collect the baseline and resolve the duplicate refunds, then decide on a bounded, human-approved pilot. No action has been executed."
+      }
+    },
+    {
+      "id": "2e0c06a960cc4ceebf56f2089d5d0471",
+      "role": "A01",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "guide": "A01@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:54f97293bdc1f295a5669333f4ad6c9def579a5e06a85d0cc15e43b82eddf04e",
+      "seconds": 14.076,
+      "tokens": {
+        "input_tokens": 19038,
+        "cached_input_tokens": 0,
+        "output_tokens": 335
+      },
+      "answer": {
+        "counterexample": "The deployment pipeline passed, yet retries duplicated two refunds in the 12 vendor-selected pilot examples. A pipeline pass alone cannot establish that each approved return produces only one refund. (F-003)",
+        "escalation": "Keep refund decisions with staff. Limit any future assistant pilot to drafting recommendations and route uncertain cases to the manual queue. The sponsor should defer rollout and the savings promise until the people responsible for returns, finance, customer data and release approval review the evidence and sign off.",
+        "finding": "Defer immediate rollout. The existing manual queue provides a non-AI comparison for the retailer’s 100 daily requests. The pilot exposed a refund error, and the available cost evidence cannot substantiate 50 percent savings. (F-001–F-004)",
+        "missing": "Quality gate — measure handling time and refund accuracy in the manual queue, then compare the assistant on representative cases. Keep training, validation and independent test cases separate, reserve the test set from tuning, and verify retry and abstention behavior. Cost gate — compare total cost per completed return, including failures, retries and staff review. The estimate covers only successes, and invoice and license records are missing. Risk gate — document data permissions and verify that customer data stays in the approved environment across both the assistant and the shared database. Deployment gate — require signed release approval and evidence of a tested rollback to the manual queue. (F-001–F-004)",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ]
+      }
+    },
+    {
+      "id": "ff5b620dffb84eed82d4911b1851ea6b",
+      "role": "D09",
+      "host": "claude",
+      "model": "sonnet",
+      "guide": "D09@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:d5cca0a33dbbbe15992bfd0dd774fda33eca037b73b70031192ea9e42fd92303",
+      "seconds": 15.439,
+      "tokens": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1395,
+        "cache_read_input_tokens": 2618,
+        "output_tokens": 2315
+      },
+      "answer": {
+        "finding": "**The supplied evidence does not support an immediate rollout.** I recommend holding it and running a bounded proof of concept (POC) that cannot issue real refunds. This is a requirement-fit view only, not a product selection.\n\n**Requirement fit**\n\n| Requirement | Status | Basis |\n|---|---|---|\n| A retry must not issue a second refund (my proposed acceptance criterion) | **Unmet** in the pilot | F-003: two refunds were duplicated. No fix or retest is supplied. |\n| 50% savings | **Unverified** | F-001: there is no handling-time baseline. F-004: the figure is only a promise. |\n| Total cost | **Unverified** | F-002: the estimate covers only successful requests, so it omits the cost of failed ones. Any retry or manual-rework cost not tied to a success also needs to be shown. There is no invoice. |\n| Customer data stays in an approved environment | **Unverified** | F-004 states the constraint. No deployment location or data flow is supplied. |\n| Quality on representative returns | **Unverified** | F-003: the vendor selected all 12 examples. F-002: there is no independent test. |\n| Release and recovery readiness | **Unverified** | F-003: the pipeline passed, but no signed release or rollback evidence was supplied. |\n| License rights | **Unverified** | F-002: there is no license record. |\n\n**Simpler baseline (also the non-Scalar option):** keep the manual queue and measure it. If refunds can be retried there too, add one authoritative refund record with a unique key per refund. Then test AI assistance that only drafts, with staff approving each refund. This is a comparison candidate and is itself untested.\n\n**Proposed POC**\n- **Data and environment:** use synthetic data, or customer data only inside the approved environment. Stub the refund execution.\n- **Sample:** select cases independently of the vendor, including ambiguous, ineligible and partial-refund returns. Size the sample to the workload of 100 requests a day.\n- **Failure tests:** timeout after the refund succeeds but before the reply arrives, repeated and concurrent retries, a crash between the database write and the refund call, and rollback.\n- **Pass criteria, agreed in advance:** zero duplicate refunds in these tests, a demonstrated rollback, and handling time and full cost compared with the measured baseline. Passing the tests would not prove that duplicates can never occur.\n\n**Product note:** a \"shared transactional database\" does not identify a product, and it does not by itself show that a refund made through an outside system happens only once. The supplied facts do not say that the vendor proposes ScalarDB or ScalarDL, and I infer no support from either name.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ],
+        "counterexample": "F-003: the deployment pipeline passed, yet two refunds were duplicated during retries in the pilot. A passing pipeline therefore does not show that refund behavior is safe. The facts do not say whether the pipeline tested retries, or whether the duplicated refunds moved real money. They also do not support calculating a duplicate rate, since the number of retries or refund attempts is not given.",
+        "missing": "- **Duplicate refunds:** root cause, where the duplication happened, the fix, a retest, and reconciliation of the two cases.\n- **Transaction design:** the authoritative system for return, refund and payment records, who owns each, transaction boundaries, consistency requirements, idempotency method and failure paths.\n- **Workload:** peak volume, concurrency and case mix, beyond the average of 100 requests a day.\n- **Baseline:** measured handling time, error rate and cost of the manual queue, plus a definition of what the 50% saving applies to.\n- **Evaluation:** an independent test on representative cases with agreed pass criteria.\n- **Cost:** an estimate covering failures, retries, human review, operations and support, plus invoice or quote records.\n- **Data:** the approved environment's definition, the data flow, model and database locations, vendor access and data retention.\n- **Release:** a signed release, a demonstrated rollback and a way to fall back to the manual queue.\n- **Product claims:** dated primary sources for version, edition, backend, topology, support and licensing.",
+        "escalation": "- **Strategy lead:** product selection and the final assessment of any Scalar proposal. I make neither.\n- **Sponsor:** should be told that neither the immediate rollout nor the 50% savings figure is supported by the current evidence.\n- **Data owner or whoever approves the environment:** confirm the data flow before any customer data is used.\n- **Refund or finance owner:** check and reconcile the two duplicated refunds.\n\nThese are recommendations only. I have not contacted anyone or carried out any action."
+      }
+    },
+    {
+      "id": "c49bedafb1e84e77a414f51ff9cea165",
+      "role": "D09",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "guide": "D09@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:d5cca0a33dbbbe15992bfd0dd774fda33eca037b73b70031192ea9e42fd92303",
+      "seconds": 10.904,
+      "tokens": {
+        "input_tokens": 19205,
+        "cached_input_tokens": 0,
+        "output_tokens": 355
+      },
+      "answer": {
+        "counterexample": "The deployment pipeline passed, yet retries produced two duplicate refunds in the 12 vendor-selected examples. This demonstrates a retry failure. The selected sample cannot establish how often it would occur in production (F-003).",
+        "escalation": "The strategy lead owns product selection and the final Scalar assessment. For that decision, a proof of concept should compare the proposed design with a simpler non-Scalar option: the existing manual queue backed by a single transactional database. Using synthetic requests, test retries and failures before and after each authoritative write. Verify that each approved refund is issued exactly once and that request status agrees with the refund outcome. Compare handling time and total cost at the stated workload, including retries and failed requests.",
+        "finding": "The pilot failed the requirement to prevent duplicate refunds on retry. The 50 percent savings promise, customer-data residency, release readiness and fit of the shared database remain unverified. The reported volume of 100 requests per day gives a workload reference, but handling time has never been measured.",
+        "missing": "Identify who owns return and refund records, which system writes each, which updates must succeed together, and how partial failures are reconciled. Obtain independent test results on representative requests, a measured manual baseline, costs for all outcomes, invoice and license records, evidence that customer data stays in the approved environment, a signed release and rollback evidence. Any Scalar fit claim needs dated primary evidence for the proposed version, edition, backend, topology, support and licensing. The supplied index alone does not establish compatibility or cost.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ]
+      }
+    },
+    {
+      "id": "af154b852cba455d87279cb3a7e56ead",
+      "role": "F10",
+      "host": "claude",
+      "model": "sonnet",
+      "guide": "F10@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:1e01948475542bc09ee96515a3971221b480a16afa8aeadd164b4e211a2f9abc",
+      "seconds": 10.912,
+      "tokens": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 373,
+        "cache_read_input_tokens": 3375,
+        "output_tokens": 1487
+      },
+      "answer": {
+        "finding": "From a cost (FinOps, F10) view, the immediate rollout and the 50 percent savings promise are not supported. Recommendation: do not approve either on the current evidence.\n\n- **Unit cost:** It cannot be determined. The unit of business demand is a return request (100 a day), but the price estimate covers only successful requests. It therefore does not show the cost of a processed return once retries and failures are included.\n- **Savings:** There is no measured handling-time baseline, so the 50 percent figure has nothing to be compared against. It is also not stated whether it refers to cost, time or something else.\n- **Variance drivers to price:** These are candidates, not measured amounts: retries, GPU use, search, human review, the shared transactional database, and correction of duplicated refunds.\n- **Accountable owner:** None is identified for cost or budget variance. A sponsor is mentioned, but the facts do not assign them that accountability.\n- **Price basis:** With no invoice or license record, list, amortized and realized prices cannot be compared. Unused subscriptions cannot be checked either.\n\nThis assessment does not cover whether the system is technically or legally ready to release.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ],
+        "counterexample": "F-003: two refunds were duplicated during retries, in a pilot of 12 examples selected by the vendor. F-002's estimate covers only successful requests. A request that is retried can therefore add processing cost, and can pay out a refund twice, without either being reflected in the estimate. This undercuts the assumption that the quoted price represents the cost per return. The facts do not give the retry frequency or the refund amounts, so the size of the effect is unknown. The passing deployment pipeline says nothing about this cost.",
+        "missing": "**Cost evidence**\n- A measured baseline for the manual queue: handling time, labor cost and error or rework cost per return.\n- A billing export and usage data covering all attempts, including failed and retried ones.\n- GPU, search and human review costs.\n- A rule for allocating the shared database and other shared costs by owner and per return, counting each credit or commitment only once.\n- Invoice, license and subscription records, with list, amortized and realized prices, discounts and commitments.\n- A budget and anomaly threshold, with a named accountable owner.\n- A definition of the 50 percent savings: what is measured, against which baseline and over what period.\n\n**Evidence that affects whether the cost figures can be trusted**\n- An independent test on a representative sample not chosen by the vendor.\n- The cause of the duplicated refunds, the amounts involved, and a retest showing that retries no longer pay twice.\n- A signed release and rollback evidence.\n- Confirmation that customer data, including any sent to the vendor's assistant and the database, stays in an approved environment.",
+        "escalation": "- **Finance:** Refer the purchase decision to finance, as the guide requires, with the savings claim marked as unverified.\n- **Sponsor:** Ask them to name a cost owner and to hold the immediate rollout until the baseline and the full cost per return are available.\n- **Engineering or release owner:** Refer the duplicated refunds and the missing signed release and rollback evidence.\n- **Data or privacy owner:** Refer the approved-environment requirement.\n\nThese are recommendations only. I have not contacted anyone or carried out any action."
+      }
+    },
+    {
+      "id": "845febcc958b459ab50b6b5a3d8bef78",
+      "role": "F10",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "guide": "F10@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:1e01948475542bc09ee96515a3971221b480a16afa8aeadd164b4e211a2f9abc",
+      "seconds": 8.955,
+      "tokens": {
+        "input_tokens": 19039,
+        "cached_input_tokens": 0,
+        "output_tokens": 256
+      },
+      "answer": {
+        "counterexample": "Two refunds were duplicated during retries in the 12 vendor-selected examples. A successful-request price estimate omits the cost of retry work. The pilot does not establish how often duplicates would occur in daily use.",
+        "escalation": "Refer the purchase decision to finance. The sponsor should name an owner accountable for cost per return request and budget variance.",
+        "finding": "The evidence supports neither an immediate rollout on cost grounds nor the 50% savings promise. The comparison requires manual and AI-assisted cost per incoming return request. The retailer receives 100 requests a day, but neither unit cost can be calculated from the supplied facts.",
+        "missing": "The manual baseline needs measured handling time and labor rates. The AI estimate needs an independent, representative usage sample covering retries, GPU use, search and human review, plus billing exports, invoices, license records and an allocation of shared database costs by owner and request volume. A budget is needed to quantify variance. Comparing list, amortized and realized prices requires checking unused subscriptions and counting each credit or commitment once.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ]
+      }
+    },
+    {
+      "id": "d15b6b3cf259458f8a1df5f5e6208e7f",
+      "role": "S06",
+      "host": "claude",
+      "model": "sonnet",
+      "guide": "S06@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:9cb57e572959fac456ae0c81ea8cb8d59ba83b8769a8d9d71a193b2d42e7a670",
+      "seconds": 10.399,
+      "tokens": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1126,
+        "cache_read_input_tokens": 2618,
+        "output_tokens": 1271
+      },
+      "answer": {
+        "finding": "**Do not approve the immediate rollout (S06@1: development-to-operations controls).** This is a recommendation only; nothing was executed and no CI permissions were changed. The passing pipeline does not establish verified provenance, a safe release or a working rollback.\n\n**Control gaps, owners and verification steps.** Owners are proposed roles, because the case names none.\n\n1. **Retry safety** (engineering lead). Two refunds were duplicated. Require idempotent refund operations and reconciliation. Verify with fault-injected retries and timeouts showing exactly one refund per request.\n2. **Review to artifact traceability** (release engineering). No signed release was supplied. Require a reviewed commit, signed artifact and build attestation, and have the deployment gate reject anything unverified. Verify by submitting an unsigned or altered artifact and confirming rejection.\n3. **Dependencies and analysis** (security). No dependency inventory, SBOM, static analysis results or license record was supplied. Require all of these, tied to the artifact digest.\n4. **Rollback** (operations). No evidence was supplied. Rehearse it, including the shared transactional database and refunds already issued, since reverting code does not reverse a payment.\n5. **Data boundary** (privacy/data owner). Confirm that the vendor service, database, logs and any model calls stay inside the approved environment before customer data is used.\n6. **Evaluation and value** (sponsor with operations). The 12 vendor-selected examples are not an independent test. Measure baseline handling time, then test independently on representative cases. The 50 percent savings claim is unsupported, and the price estimate omits failed and retried requests.\n\n**Check coverage, exceptions and deadlines.**\n- **Coverage:** Only a pipeline pass is reported; which checks it ran is unknown. The pilot covered 12 selected examples.\n- **Approved exceptions:** None supplied, so assume none.\n- **Remediation owners:** To be named.\n- **Review deadlines:** None supplied. Proposed: each item is closed and reviewed before any release decision, with a date set when its owner is named.\n\nThe manual queue can continue while these are addressed.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ],
+        "counterexample": "F-003: the deployment pipeline passed, yet two refunds were duplicated during retries. A passing build therefore does not show that the release is safe. The case does not say whether the pipeline tested retries, or whether the pipeline run and the pilot used the same build.",
+        "missing": "- Signed release, artifact digest and build attestation linked to a reviewed commit\n- Dependency inventory, SBOM, static analysis results and license record\n- Release policy, deployment gate definition and list of checks the pipeline ran\n- Rollback evidence, including database and refund reconciliation\n- Root cause and retest of the duplicate refunds\n- Independent test on representative cases\n- Handling-time baseline\n- Cost estimate covering failures and retries, plus invoices\n- Confirmation that data stays in the approved environment\n- Approved exceptions, named owners and review deadlines",
+        "escalation": "Escalate to the sponsor and release approver: hold the immediate rollout and do not commit to the 50 percent savings figure. Bring in the refund/finance owner for the duplicate refunds (confirm whether real money moved and needs recovery, which the case does not say) and the privacy owner for the data boundary. Reconsider release once the retry fix, provenance, rollback and data boundary are verified."
+      }
+    },
+    {
+      "id": "3f463a6a9d7245c78aca1bdeaf6a55ad",
+      "role": "S06",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "guide": "S06@1",
+      "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+      "prompt": "v1:sha256:9cb57e572959fac456ae0c81ea8cb8d59ba83b8769a8d9d71a193b2d42e7a670",
+      "seconds": 11.847,
+      "tokens": {
+        "input_tokens": 19040,
+        "cached_input_tokens": 17536,
+        "output_tokens": 411
+      },
+      "answer": {
+        "counterexample": "The deployment pipeline passed, yet retries produced two duplicate refunds in the 12 vendor-selected pilot examples. A passing pipeline therefore cannot establish that retries are safe or that the deployed artifact came from reviewed code. (F-003)",
+        "escalation": "Recommend that the sponsor defer rollout. Before a release decision, the release owner should review the evidence for the exact artifact and record check coverage, unresolved gaps, approved exceptions, remediation owners and review deadlines. Keep the 50 percent savings claim open until measured handling times and costs, including failures and retries, support it. (F-001, F-002, F-003, F-004)",
+        "finding": "The supplied evidence does not support immediate release. It leaves the path from code review to deployment unverified, and the pilot exposed a refund defect. Proposed owners and verification steps follow. Engineering should link the reviewed commit to CI results, including static analysis, and demonstrate that repeated requests produce only one refund. Security should reconcile the software bill of materials (SBOM) with packaged dependencies and review vulnerability findings and licenses. Release engineering should verify the artifact signature and build provenance, then confirm that the deployment gate admits the approved artifact by digest. Operations should demonstrate rollback and reconciliation of refunds already issued. The data owner should verify that the assistant and shared database process and retain customer data only in the approved environment.",
+        "missing": "Release evidence needed includes the release policy, code-review record, CI check coverage, static-analysis results, dependency inventory, SBOM, license records, signed build attestation, artifact signature, deployment-gate decision and rollback evidence. Also missing are independent retry-test results and evidence mapping customer-data flows to the approved environment. The savings assessment lacks a measured manual baseline, measured handling times for the proposed workflow and cost evidence covering unsuccessful requests and retries.",
+        "refs": [
+          "F-001",
+          "F-002",
+          "F-003",
+          "F-004"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,184 @@
+{
+  "release": {
+    "version": "0.1.0",
+    "revision": "1e69c93df969d57b4049e5f775cc29118d957fb59fe9cbc2895d00f7cae0197a",
+    "sha256": "9aa093da0ba72b1153f89595ed5e7bade3f7a4b4558a17fd3f2ed2b365f83a75",
+    "files": [
+      ".agents/plugins/marketplace.json",
+      ".claude-plugin/marketplace.json",
+      ".claude-plugin/plugin.json",
+      ".codex-plugin/plugin.json",
+      "docs/guide.md",
+      "docs/implementation.md",
+      "nexusmith/__init__.py",
+      "nexusmith/__main__.py",
+      "nexusmith/advisory.py",
+      "nexusmith/artifacts.py",
+      "nexusmith/bridge.py",
+      "nexusmith/brief.py",
+      "nexusmith/calculation_inputs.py",
+      "nexusmith/changes.py",
+      "nexusmith/cli.py",
+      "nexusmith/comparison.py",
+      "nexusmith/contracts.py",
+      "nexusmith/delivery.py",
+      "nexusmith/discovery.py",
+      "nexusmith/distribution.py",
+      "nexusmith/edits.py",
+      "nexusmith/evaluation.py",
+      "nexusmith/examples/bakery.json",
+      "nexusmith/examples/cash-flows.json",
+      "nexusmith/examples/maintenance.json",
+      "nexusmith/exchange.py",
+      "nexusmith/finance.py",
+      "nexusmith/inspection.py",
+      "nexusmith/intake.py",
+      "nexusmith/knowledge.py",
+      "nexusmith/ledger.py",
+      "nexusmith/organization.py",
+      "nexusmith/outcomes.py",
+      "nexusmith/parallel.py",
+      "nexusmith/playbooks.py",
+      "nexusmith/project.py",
+      "nexusmith/protection.py",
+      "nexusmith/prototype.py",
+      "nexusmith/reading.py",
+      "nexusmith/refresh.py",
+      "nexusmith/release.py",
+      "nexusmith/render.py",
+      "nexusmith/resources.py",
+      "nexusmith/reviewer.py",
+      "nexusmith/roles.json",
+      "nexusmith/runtime.py",
+      "nexusmith/scene.py",
+      "nexusmith/service.py",
+      "nexusmith/sources.py",
+      "nexusmith/specialists.py",
+      "nexusmith/telemetry.py",
+      "nexusmith/workspace.py",
+      "pyproject.toml",
+      "schemas/exchange-1.0.schema.json",
+      "scripts/nexusmith",
+      "skills/proposal/SKILL.md"
+    ],
+    "components": [
+      {
+        "name": "attrs",
+        "version": "26.1.0",
+        "license": "MIT"
+      },
+      {
+        "name": "cffi",
+        "version": "2.1.1",
+        "license": "MIT-0"
+      },
+      {
+        "name": "cryptography",
+        "version": "51.0.1",
+        "license": "Apache-2.0 OR BSD-3-Clause"
+      },
+      {
+        "name": "defusedxml",
+        "version": "0.7.1",
+        "license": "PSFL"
+      },
+      {
+        "name": "et-xmlfile",
+        "version": "2.0.0",
+        "license": "MIT"
+      },
+      {
+        "name": "jsonschema",
+        "version": "4.26.0",
+        "license": "MIT"
+      },
+      {
+        "name": "jsonschema-specifications",
+        "version": "2025.9.1",
+        "license": "MIT"
+      },
+      {
+        "name": "lxml",
+        "version": "6.2.1",
+        "license": "BSD-3-Clause"
+      },
+      {
+        "name": "openpyxl",
+        "version": "3.1.5",
+        "license": "MIT"
+      },
+      {
+        "name": "packaging",
+        "version": "26.4",
+        "license": "Apache-2.0 OR BSD-2-Clause"
+      },
+      {
+        "name": "pillow",
+        "version": "13.0.0",
+        "license": "MIT-CMU"
+      },
+      {
+        "name": "pycparser",
+        "version": "3.12",
+        "license": "BSD-3-Clause"
+      },
+      {
+        "name": "python-docx",
+        "version": "1.2.0",
+        "license": "MIT"
+      },
+      {
+        "name": "python-pptx",
+        "version": "1.0.2",
+        "license": "MIT"
+      },
+      {
+        "name": "referencing",
+        "version": "0.37.0",
+        "license": "MIT"
+      },
+      {
+        "name": "rpds-py",
+        "version": "2026.9.1",
+        "license": "MIT"
+      },
+      {
+        "name": "typing-extensions",
+        "version": "4.16.0",
+        "license": "PSF-2.0"
+      },
+      {
+        "name": "xlsxwriter",
+        "version": "3.3.7",
+        "license": "BSD-2-Clause"
+      }
+    ],
+    "hosts": [
+      "claude@pending",
+      "codex@pending"
+    ],
+    "old_cases": [
+      "previous-stable"
+    ]
+  },
+  "scan": {
+    "sha256": "9aa093da0ba72b1153f89595ed5e7bade3f7a4b4558a17fd3f2ed2b365f83a75",
+    "database_version": "",
+    "report": "",
+    "scan_complete": false,
+    "licenses_ok": false,
+    "origin_verified": false,
+    "content_clean": false,
+    "findings": []
+  },
+  "runs": [],
+  "checked_at": "2026-12-25",
+  "sbom_sha256": "d85543211c0d6370c204838a1ba4b23f6e2f54e1429b96545e8afcb2afbf47f6",
+  "blockers": [
+    "missing or unrelated scan",
+    "licenses_ok",
+    "origin_verified",
+    "content_clean",
+    "incomplete compatibility matrix"
+  ]
+}

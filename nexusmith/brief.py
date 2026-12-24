@@ -126,7 +126,11 @@ def numeric(value, key):
 
 def compute(spec, revisions=None):
     """Use exact values for all decisions. Missing values propagate explicitly."""
-    require(isinstance(spec, dict) and REQUIRED <= spec.keys() <= REQUIRED | {"checks", "scope"})
+    require(
+        isinstance(spec, dict)
+        and REQUIRED <= spec.keys() <= REQUIRED | {"checks", "scope", "comparison", "profile"}
+    )
+    require(spec.get("profile", "executive") in ("executive", "technical"), "UNKNOWN_PROFILE")
     require(all(phrase(spec[k], 36 if k in ("title", "question", "owner") else 100) for k in TEXT))
     require(spec.get("scope", "internal") in ("internal", "customer"))
     flow, nodes, metrics = spec["flow"], spec["nodes"], spec["metrics"]
@@ -247,8 +251,28 @@ def compute(spec, revisions=None):
     checks = spec.get("checks", {})
     require(isinstance(checks, dict) and all(k in criteria and type(v) is bool for k, v in checks.items()))
     findings = [k for k, v in checks.items() if values[k] != v]
+    comparison = []
+    if "comparison" in spec:
+        group = spec["comparison"]
+        require(set(group) == {"period", "selected", "options"} and phrase(group["period"], 60))
+        require([o["ref"] for o in group["options"]] == metrics and len(metrics) == 3)
+        rule = rows["CR-001"]
+        selected, target = rule["inputs"]
+        require(selected == group["selected"] and selected in metrics and rule["op"] in ("le", "ge"))
+        for i, option in enumerate(group["options"]):
+            require(
+                set(option) == {"ref", "benefit", "risk"}
+                and all(phrase(option[k], 160) for k in ("benefit", "risk"))
+            )
+            key = option["ref"]
+            require(all(rows[key][f] == rows[target][f] for f in ("unit", "tax")), "UNIT_MISMATCH", key)
+            state = "unknown"
+            if values[key] is not None and values[target] is not None:
+                state = "pass" if BINARY["CR"][rule["op"]](values[key], values[target]) else "fail"
+            comparison.append(dict(**option, verdict=state, selected=key == selected, baseline=i == 0))
     return {
         "rows": rows,
+        **({"comparison": comparison} if comparison else {}),
         "criteria": criteria,
         "verdict": verdict,
         "questions": questions,

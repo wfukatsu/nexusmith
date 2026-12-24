@@ -1,0 +1,78 @@
+[
+  {
+    "benchmark": {
+      "fixture": "renewal@1",
+      "outputs": "proposal@1",
+      "rubric": "traceability@1",
+      "task": "review",
+      "minimum_quality": 80,
+      "minimum_independence": 2
+    },
+    "method": "lead@1",
+    "staffing": "solo",
+    "quality": 73,
+    "critical": 1,
+    "corrections": 2,
+    "retries": 0,
+    "cost": {
+      "kind": "unknown",
+      "yen": null
+    },
+    "permitted": true,
+    "independence": 1,
+    "elapsed_seconds": 150,
+    "ai_seconds": 40,
+    "wait_seconds": 20,
+    "work": [
+      {
+        "actor": "owner",
+        "start": 0,
+        "stop": 30
+      },
+      {
+        "actor": "owner",
+        "start": 20,
+        "stop": 50,
+        "correction": true
+      }
+    ]
+  },
+  {
+    "benchmark": {
+      "fixture": "renewal@1",
+      "outputs": "proposal@1",
+      "rubric": "traceability@1",
+      "task": "review",
+      "minimum_quality": 80,
+      "minimum_independence": 2
+    },
+    "method": "team@1",
+    "staffing": "team",
+    "quality": 87,
+    "critical": 0,
+    "corrections": 1,
+    "retries": 0,
+    "cost": {
+      "kind": "unknown",
+      "yen": null
+    },
+    "permitted": true,
+    "independence": 2,
+    "elapsed_seconds": 190,
+    "ai_seconds": 55,
+    "wait_seconds": 20,
+    "work": [
+      {
+        "actor": "owner",
+        "start": 0,
+        "stop": 30
+      },
+      {
+        "actor": "owner",
+        "start": 20,
+        "stop": 50,
+        "correction": true
+      }
+    ]
+  }
+]

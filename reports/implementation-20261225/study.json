@@ -1,0 +1,454 @@
+{
+  "host": "codex",
+  "model": "gpt-6.2-astra",
+  "documents": {
+    "S001-1": {
+      "name": "meeting.md",
+      "version": "v1:sha256:d4bf349486b419c940405005fdd5dc6caf75a214bad4981dadc6504f9ae71f5d",
+      "locator": "line-1",
+      "text": "# Fictional renewal discussion"
+    },
+    "S001-3": {
+      "name": "meeting.md",
+      "version": "v1:sha256:d4bf349486b419c940405005fdd5dc6caf75a214bad4981dadc6504f9ae71f5d",
+      "locator": "line-3",
+      "text": "The operations director must decide which support plan to use next year."
+    },
+    "S001-4": {
+      "name": "meeting.md",
+      "version": "v1:sha256:d4bf349486b419c940405005fdd5dc6caf75a214bad4981dadc6504f9ae71f5d",
+      "locator": "line-4",
+      "text": "Spending must stay within the annual budget of 550000 JPY, excluding tax."
+    },
+    "S001-5": {
+      "name": "meeting.md",
+      "version": "v1:sha256:d4bf349486b419c940405005fdd5dc6caf75a214bad4981dadc6504f9ae71f5d",
+      "locator": "line-5",
+      "text": "Service hours and coverage must stay unchanged. All three quotes have the same coverage."
+    },
+    "S001-6": {
+      "name": "meeting.md",
+      "version": "v1:sha256:d4bf349486b419c940405005fdd5dc6caf75a214bad4981dadc6504f9ae71f5d",
+      "locator": "line-6",
+      "text": "The current plan costs 600000 JPY per year excluding tax. Increased fees may reflect either inflation or support demand."
+    },
+    "S001-7": {
+      "name": "meeting.md",
+      "version": "v1:sha256:d4bf349486b419c940405005fdd5dc6caf75a214bad4981dadc6504f9ae71f5d",
+      "locator": "line-7",
+      "text": "A switch could save money but may require training. Ask procurement for the other two quotes."
+    },
+    "S002-1": {
+      "name": "terms.txt",
+      "version": "v1:sha256:289db8a0b181251de11cbe4cb7fb8937290e5b27c06c8fcfd952ae31f2ba37d6",
+      "locator": "line-1",
+      "text": "Fictional procurement and operations sign-off."
+    },
+    "S002-2": {
+      "name": "terms.txt",
+      "version": "v1:sha256:289db8a0b181251de11cbe4cb7fb8937290e5b27c06c8fcfd952ae31f2ba37d6",
+      "locator": "line-2",
+      "text": "The incumbent renewal offer for the coming year is confirmed at 600000 JPY excluding tax."
+    },
+    "S002-3": {
+      "name": "terms.txt",
+      "version": "v1:sha256:289db8a0b181251de11cbe4cb7fb8937290e5b27c06c8fcfd952ae31f2ba37d6",
+      "locator": "line-3",
+      "text": "All three options provide identical service hours, SLA, contract term, exclusions and coverage."
+    },
+    "S002-4": {
+      "name": "terms.txt",
+      "version": "v1:sha256:289db8a0b181251de11cbe4cb7fb8937290e5b27c06c8fcfd952ae31f2ba37d6",
+      "locator": "line-4",
+      "text": "All quoted totals include training, transition and all staffing costs. No other costs apply."
+    },
+    "S002-5": {
+      "name": "terms.txt",
+      "version": "v1:sha256:289db8a0b181251de11cbe4cb7fb8937290e5b27c06c8fcfd952ae31f2ba37d6",
+      "locator": "line-5",
+      "text": "The only remaining decision criterion is the all-in annual cost ceiling excluding tax. Prefer the cheapest eligible option."
+    },
+    "S003-1": {
+      "name": "quotes.txt",
+      "version": "v1:sha256:979a51365a7ea66cdc1c1b7daebae16f8264c0eaf1837eb66a74211ea529a732",
+      "locator": "line-1",
+      "text": "Fictional procurement confirmation for the coming year. All prices exclude tax."
+    },
+    "S003-2": {
+      "name": "quotes.txt",
+      "version": "v1:sha256:979a51365a7ea66cdc1c1b7daebae16f8264c0eaf1837eb66a74211ea529a732",
+      "locator": "line-2",
+      "text": "Plan B includes the same coverage for 525000 JPY per year."
+    },
+    "S003-3": {
+      "name": "quotes.txt",
+      "version": "v1:sha256:979a51365a7ea66cdc1c1b7daebae16f8264c0eaf1837eb66a74211ea529a732",
+      "locator": "line-3",
+      "text": "Plan C includes the same coverage for 510000 JPY per year. Training is included in both prices."
+    }
+  },
+  "runs": [
+    {
+      "role": "R01",
+      "input_digest": "v1:sha256:94970629bb6ba3c3e122b480710311d1b5cc0e7c38c620ed5a8b6a9d371674a2",
+      "tokens": {
+        "input_tokens": 20555,
+        "cached_input_tokens": 17920,
+        "output_tokens": 699
+      }
+    },
+    {
+      "role": "R01",
+      "input_digest": "v1:sha256:e03704a0ca55c9996c5563fc315220a9d039ff98f9a61f3c5bc4b8c1c73d3ac5",
+      "tokens": {
+        "input_tokens": 21870,
+        "cached_input_tokens": 17920,
+        "output_tokens": 582
+      }
+    },
+    {
+      "role": "Q01",
+      "input_digest": "v1:sha256:c330a48911e8795fee245f78382f8ad91019f83fae0e67f750a072836a81ba0e",
+      "tokens": {
+        "input_tokens": 20687,
+        "cached_input_tokens": 0,
+        "output_tokens": 295
+      }
+    },
+    {
+      "role": "O01",
+      "input_digest": "v1:sha256:a48ab5897c14f784d12b941574ce4036fb37c3441d9e2dcb46b37f5ce8f5972a",
+      "tokens": {
+        "input_tokens": 20098,
+        "cached_input_tokens": 0,
+        "output_tokens": 206
+      }
+    }
+  ],
+  "rounds": [
+    {
+      "frame": {
+        "constraints": [
+          "Keep service hours and coverage unchanged. All three quotes meet this condition.",
+          "Quoted totals include training, transition and staffing. No other costs apply.",
+          "Choose the cheapest plan within budget. The incumbent exceeds the ceiling, and both alternative prices are missing."
+        ],
+        "criterion": "All-in annual cost",
+        "direction": "le",
+        "gaps": [
+          {
+            "claim": "The first alternative's annual total is missing.",
+            "owner": "Procurement",
+            "question": "What is the first alternative's quoted annual total in JPY excluding tax?",
+            "reason": "missing"
+          },
+          {
+            "claim": "The second alternative's annual total is missing.",
+            "owner": "Procurement",
+            "question": "What is the second alternative's quoted annual total in JPY excluding tax?",
+            "reason": "missing"
+          }
+        ],
+        "hypotheses": [
+          {
+            "cause": "Inflation may have raised the incumbent's unit rates.",
+            "contrary": "Unchanged unit rates would rule out a rate increase as the cause.",
+            "issue": "Increased incumbent fees",
+            "supports": [
+              "S001-6"
+            ],
+            "test": "Compare historical rate cards and check the basis for any increase."
+          },
+          {
+            "cause": "Higher support demand may have increased billable usage.",
+            "contrary": "Stable billable usage and an unchanged usage tier would rule out this explanation.",
+            "issue": "Increased incumbent fees",
+            "supports": [
+              "S001-6"
+            ],
+            "test": "Compare historical invoices for changes in billable usage or pricing tier."
+          }
+        ],
+        "options": [
+          {
+            "ai": false,
+            "benefit": "Retains the current provider and service terms.",
+            "measure": {
+              "citation": "S002-2",
+              "kind": "fact",
+              "value": "600000"
+            },
+            "name": "Incumbent renewal",
+            "risk": "Confirmed cost exceeds the annual ceiling.",
+            "scalar": false
+          },
+          {
+            "ai": false,
+            "benefit": "Preserves service terms and could reduce spending.",
+            "measure": {
+              "citation": "S001-7",
+              "kind": "unknown",
+              "value": ""
+            },
+            "name": "First alternative quote",
+            "risk": "Budget eligibility is unknown until the price is available.",
+            "scalar": false
+          },
+          {
+            "ai": false,
+            "benefit": "Preserves service terms and could reduce spending.",
+            "measure": {
+              "citation": "S001-7",
+              "kind": "unknown",
+              "value": ""
+            },
+            "name": "Second alternative quote",
+            "risk": "Budget eligibility is unknown until the price is available.",
+            "scalar": false
+          }
+        ],
+        "owner": "Operations director",
+        "period": "Coming contract year",
+        "question": "Which eligible plan costs least?",
+        "target": {
+          "citation": "S001-4",
+          "kind": "fact",
+          "value": "550000"
+        },
+        "tax": "excluding",
+        "title": "Annual support plan renewal",
+        "topics": [
+          "recommendation",
+          "finance"
+        ],
+        "unit": "JPY"
+      },
+      "outcomes": {
+        "F-001": "fail",
+        "F-002": "unknown",
+        "F-003": "unknown"
+      },
+      "gaps": [
+        {
+          "claim": "The first alternative's annual total is missing.",
+          "owner": "Procurement",
+          "question": "What is the first alternative's quoted annual total in JPY excluding tax?",
+          "reason": "missing"
+        },
+        {
+          "claim": "The second alternative's annual total is missing.",
+          "owner": "Procurement",
+          "question": "What is the second alternative's quoted annual total in JPY excluding tax?",
+          "reason": "missing"
+        },
+        {
+          "claim": "First alternative quote",
+          "question": "Confirm First alternative quote in JPY",
+          "owner": "Operations director",
+          "reason": "missing"
+        },
+        {
+          "claim": "Second alternative quote",
+          "question": "Confirm Second alternative quote in JPY",
+          "owner": "Operations director",
+          "reason": "missing"
+        }
+      ],
+      "available": [
+        "S001-1",
+        "S001-3",
+        "S001-4",
+        "S001-5",
+        "S001-6",
+        "S001-7",
+        "S002-1",
+        "S002-2",
+        "S002-3",
+        "S002-4",
+        "S002-5"
+      ],
+      "assignment": {
+        "role": "AD02",
+        "questions": [
+          {
+            "claim": "The first alternative's annual total is missing.",
+            "owner": "Procurement",
+            "question": "What is the first alternative's quoted annual total in JPY excluding tax?",
+            "reason": "missing"
+          },
+          {
+            "claim": "The second alternative's annual total is missing.",
+            "owner": "Procurement",
+            "question": "What is the second alternative's quoted annual total in JPY excluding tax?",
+            "reason": "missing"
+          },
+          {
+            "claim": "First alternative quote",
+            "question": "Confirm First alternative quote in JPY",
+            "owner": "Operations director",
+            "reason": "missing"
+          },
+          {
+            "claim": "Second alternative quote",
+            "question": "Confirm Second alternative quote in JPY",
+            "owner": "Operations director",
+            "reason": "missing"
+          }
+        ],
+        "acquired": [
+          "S003-1",
+          "S003-2",
+          "S003-3"
+        ]
+      }
+    },
+    {
+      "frame": {
+        "constraints": [
+          "Prefer the lowest-cost plan within budget.",
+          "All three plans preserve service hours, SLA, contract term, exclusions and coverage.",
+          "Each quote includes training, transition and staffing. No other costs apply."
+        ],
+        "criterion": "All-in annual cost",
+        "direction": "le",
+        "gaps": [],
+        "hypotheses": [
+          {
+            "cause": "Inflation may have raised the incumbent's rates.",
+            "contrary": "Unchanged rates would rule out a rate increase.",
+            "issue": "Higher incumbent fees",
+            "supports": [
+              "S001-6"
+            ],
+            "test": "Compare past rate cards and check whether any increase followed an inflation adjustment."
+          },
+          {
+            "cause": "Higher support demand may have increased billable usage or triggered a higher pricing tier.",
+            "contrary": "Stable billable usage and an unchanged tier would rule out this explanation.",
+            "issue": "Higher incumbent fees",
+            "supports": [
+              "S001-6"
+            ],
+            "test": "Compare usage and pricing tiers on invoices before and after the fee increase."
+          }
+        ],
+        "options": [
+          {
+            "ai": false,
+            "benefit": "Keeps the current provider.",
+            "measure": {
+              "citation": "S002-2",
+              "kind": "fact",
+              "value": "600000"
+            },
+            "name": "Incumbent renewal",
+            "risk": "Exceeds the annual budget.",
+            "scalar": false
+          },
+          {
+            "ai": false,
+            "benefit": "Preserves service within budget.",
+            "measure": {
+              "citation": "S003-2",
+              "kind": "fact",
+              "value": "525000"
+            },
+            "name": "Plan B",
+            "risk": "Costs more than Plan C for identical service terms.",
+            "scalar": false
+          },
+          {
+            "ai": false,
+            "benefit": "Lowest eligible cost for the same service.",
+            "measure": {
+              "citation": "S003-3",
+              "kind": "fact",
+              "value": "510000"
+            },
+            "name": "Plan C",
+            "risk": "Switching may require staff training, included in the quote.",
+            "scalar": false
+          }
+        ],
+        "owner": "Operations director",
+        "period": "Coming contract year",
+        "question": "Which eligible plan costs least?",
+        "target": {
+          "citation": "S001-4",
+          "kind": "fact",
+          "value": "550000"
+        },
+        "tax": "excluding",
+        "title": "Choose Plan C for next year",
+        "topics": [
+          "recommendation",
+          "finance"
+        ],
+        "unit": "JPY"
+      },
+      "outcomes": {
+        "F-001": "fail",
+        "F-002": "pass",
+        "F-003": "pass"
+      },
+      "gaps": [],
+      "available": [
+        "S001-1",
+        "S001-3",
+        "S001-4",
+        "S001-5",
+        "S001-6",
+        "S001-7",
+        "S002-1",
+        "S002-2",
+        "S002-3",
+        "S002-4",
+        "S002-5",
+        "S003-1",
+        "S003-2",
+        "S003-3"
+      ]
+    }
+  ],
+  "review": {
+    "blockers": [],
+    "dissent": [
+      "Plan B is the strongest alternative. At 525,000 JPY it meets the budget, but costs 15,000 JPY more than Plan C for identical service terms (S001-4, S002-3, S003-2, S003-3).",
+      "Switching may require training. Both alternatives include it, and all three quotes cover transition and staffing with no additional costs (S001-7, S002-4, S003-3)."
+    ],
+    "findings": [
+      "Choose Plan C for the coming year. Its all-in annual cost is 510,000 JPY excluding tax, the lowest eligible quote and 40,000 JPY below the ceiling (S001-4, S002-5, S003-1, S003-3).",
+      "All three plans preserve the required service hours and coverage and have identical SLAs, contract terms and exclusions (S001-5, S002-3).",
+      "Renewal would retain the incumbent at 600,000 JPY excluding tax, 50,000 JPY over budget. The confirmed renewal matches the current annual cost. Inflation and support demand remain unverified explanations for earlier fee increases (S001-4, S001-6, S002-2)."
+    ]
+  },
+  "decision": {
+    "alternative": "Plan B is the strongest fallback. It meets the budget but costs more for identical service.",
+    "basis": [
+      "F-003",
+      "F-004",
+      "F-002",
+      "F-001"
+    ],
+    "challenge": "Switching may require staff training. Both Plan B and Plan C include it in their quotes.",
+    "defer": "Defer signing if revised terms put Plan C over budget or change the required service.",
+    "flow": [
+      "Compare service terms",
+      "Check costs against cap",
+      "Select Plan C",
+      "Schedule transition"
+    ],
+    "next_step": "The operations director should approve Plan C and schedule the transition and any staff training.",
+    "rationale": "Plan C has the lowest all-in annual cost excluding tax and preserves all required service terms. The incumbent renewal exceeds the budget.",
+    "selected": "F-003",
+    "support": "Choose Plan C for the coming contract year."
+  },
+  "ledger_keys": {
+    "F-001": "F-001",
+    "F-002": "F-002",
+    "F-003": "F-003",
+    "F-004": "F-004"
+  },
+  "brief_digest": "v1:sha256:4d108aaa0a658330a5fd80d0158e0279f9b04f9d573bc5b275bf150e7eb840b0",
+  "issues": []
+}
