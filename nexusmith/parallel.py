@@ -8,7 +8,7 @@ import os
 from threading import Event, Lock
 from uuid import uuid4
 
-from .brief import Problem, digest, require, team
+from .brief import Problem, digest, require, require_current_selection, team
 from .changes import result, source_holds
 from .service import (
     Service,
@@ -222,6 +222,7 @@ class Coordinator:
             s = self.ws.read()
         self.base = snapshot(s)
         report = result(s)
+        require_current_selection(report)
         require(report["verdict"] != "unknown", "UNKNOWN_VALUE")
         require(not report["findings"], "CONTRADICTORY_CLAIM")
         for phase in STAGES:

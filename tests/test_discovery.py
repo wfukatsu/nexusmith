@@ -109,6 +109,27 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(response["issues"][0]["owner"], "Director")
         self.assertFalse((self.args.out / "brief.json").exists())
 
+    def test_lowest_eligible_rule_records_the_reviewed_order(self):
+        self.args.selection_rule = "lowest_eligible"
+        self.assertEqual(discover(self.args, Script())["status"], "ok")
+        spec = decode((self.args.out / "brief.json").read_bytes())
+        self.assertEqual(spec["comparison"]["reviewed_ranking"]["eligible"], ["F-002", "F-003"])
+        spec["nodes"]["F-002"]["value"] = "550001"
+        self.assertEqual(compute(spec)["ranking"]["status"], "review")
+
+    def test_discovery_holds_a_non_minimal_choice(self):
+        class WrongBid(Script):
+            def structured(self, prompt, schema, cancelled):
+                reply, tokens = super().structured(prompt, schema, cancelled)
+                if "selected" in reply:
+                    reply["selected"] = "F-002"
+                return reply, tokens
+
+        self.args.selection_rule = "lowest_eligible"
+        response = discover(self.args, WrongBid())
+        self.assertEqual(response["issues"][0]["ranking"]["lowest"], ["F-003"])
+        self.assertFalse((self.args.out / "brief.json").exists())
+
     def test_reference_and_budget(self):
         self.args.max_runs = 1
         result = discover(self.args, Script())

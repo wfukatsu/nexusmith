@@ -109,15 +109,18 @@ def generate():
             names.update(branch["properties"])
     verdict = {"enum": ["pass", "fail", "unknown", "not_applicable"]}
     criterion = obj(dict(id=IDENTIFIER, before=verdict, after=verdict))
+    ranking = obj(dict(rule={"const": "lowest_eligible"}, order=array(array(IDENTIFIER)),
+                       eligible=array(IDENTIFIER), lowest=array(IDENTIFIER),
+                       status={"enum": ["current", "reselect", "review", "tie", "none", "unknown"]}))
     shared = dict(change_id=TYPES["change_id"], criterion=criterion, review_required=array(IDENTIFIER),
-                  conflicts=array(TEXT), unchanged=array(IDENTIFIER))
+                  conflicts=array(TEXT), unchanged=array(IDENTIFIER), ranking=ranking)
     preview = obj(dict(**shared, intent_digest=DIGEST, proposed_action={"const": "change.apply"},
-                       proposed_operation_id=OP))
+                       proposed_operation_id=OP), ("ranking",))
     applied = obj(dict(**shared, commit_id=TEXT, applied_approval_ref=REFERENCE,
                        changed_refs=array(REFERENCE), verified_refs=array(REFERENCE),
                        pending_artifacts=array(IDENTIFIER),
                        replacement_map={"type": "object", "propertyNames": REFERENCE,
-                                        "additionalProperties": REFERENCE}))
+                                        "additionalProperties": REFERENCE}), ("ranking",))
     issue = obj(dict(code=TEXT, path=TEXT, affected_refs=array(REFERENCE), next_action=ACTION,
                      retry={"enum": ["never", "after_input", "after_refresh", "after_reconcile"]}), ("path",))
     response = obj(dict(operation_id=OP, status={"enum": [

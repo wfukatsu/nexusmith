@@ -13,7 +13,7 @@ from pathlib import Path
 import json
 
 from jsonschema import Draft202012Validator
-from .brief import Problem, compute, decode, digest, phrase, require, team
+from .brief import Problem, compute, decode, digest, phrase, require, require_current_selection, team
 from .changes import apply, next_op, preview, result, source_action, source_holds
 from .contracts import Action
 from .edits import edit
@@ -113,6 +113,8 @@ def challenge(state, key):
     )
     if key != "question":
         report = result(state)
+        if key in ("recommendation", "production", "review", "handover"):
+            require_current_selection(report)
         info["workflow"] = state.get("workflow_id")
         info.update(
             recommendation=report["recommendation"],
@@ -336,6 +338,7 @@ def require_readback(issues):
 
 def produce(workspace, s, r):
     report = result(s)
+    require_current_selection(report)
     require(
         r["new_destination"] == "draft"
         and r["production_spec"].keys() <= {"media", "refresh"}
@@ -557,6 +560,8 @@ def status(workspace, s):
     )
     if s["brief"]:
         report = result(s)
+        if report.get("ranking") and not held:
+            info["ranking"] = report["ranking"]
         info.update(
             verdict="unknown" if held else report["verdict"],
             questions=report["questions"],
@@ -687,7 +692,9 @@ class Service:
         if a == Action.APPLY:
             return apply(w, s, r)
         if a == Action.DECIDE:
-            refs = {row["ref"] for row in result(s)["rows"].values()}
+            report = result(s)
+            require_current_selection(report)
+            refs = {row["ref"] for row in report["rows"].values()}
             require(
                 r["basis_refs"]
                 and set(r["basis_refs"]) <= refs

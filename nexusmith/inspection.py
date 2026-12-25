@@ -11,7 +11,9 @@ from pptx import Presentation
 
 from .brief import decode, digest, formula, require
 from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
-from .render import FILES, VIDEO, criteria, derivations, ledger, milestones, narrative, option_rows, pages
+from .render import (
+    FILES, VIDEO, comparison_caption, criteria, derivations, ledger, milestones, narrative, option_rows, pages,
+)
 
 
 def safe_office(data):
@@ -239,7 +241,7 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
         if report.get("comparison"):
             index = 6 + len(report["criteria"])
             expected[index:index] = [
-                "Option comparison — " + spec["comparison"]["period"],
+                "Option comparison — " + comparison_caption(spec),
                 *(t + "\n" + b for _, t, b in option_rows(report)),
             ]
         expected[2:2] = [t + "\n" + b for _, t, b in derivations(spec, report)]
@@ -355,6 +357,8 @@ def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False,
     from .brief import Problem
 
     issues = []
+    if report.get("ranking", {}).get("status", "current") != "current":
+        return [{"code": "RANKING_REVIEW_REQUIRED", "path": "comparison"}]
     for name in [*FILES.values(), *(VIDEO if media else ())]:
         try:
             require(name in files, "FILE_MISSING")

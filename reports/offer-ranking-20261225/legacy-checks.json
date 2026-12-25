@@ -1,0 +1,177 @@
+{
+  "fictional": true,
+  "simulated_approvals": true,
+  "original_unchanged": true,
+  "human_review": null,
+  "original_files": 23,
+  "current": {
+    "winner": "F-003",
+    "files": 7,
+    "recommendation": "Choose Plan C for the coming contract year.",
+    "formula": "=C2<=C3",
+    "level": "L2",
+    "refs": [
+      "CR-001@2",
+      "F-001@1",
+      "F-002@1",
+      "F-003@2"
+    ]
+  },
+  "results": [
+    {
+      "key": "F-003",
+      "value": "525001",
+      "criterion": "pass",
+      "status": "reselect",
+      "lowest": [
+        "F-002"
+      ],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true,
+      "after_simulated_review": {
+        "winner": "F-002",
+        "files": 7,
+        "recommendation": "Recommend Plan B at the lowest eligible cost.",
+        "formula": "=C2<=C3",
+        "level": "L2",
+        "refs": [
+          "CR-001@4",
+          "F-001@1",
+          "F-002@1",
+          "F-003@3"
+        ]
+      }
+    },
+    {
+      "key": "F-003",
+      "value": "525000",
+      "criterion": "pass",
+      "status": "tie",
+      "lowest": [
+        "F-002",
+        "F-003"
+      ],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true
+    },
+    {
+      "key": "F-003",
+      "value": "550001",
+      "criterion": "fail",
+      "status": "reselect",
+      "lowest": [
+        "F-002"
+      ],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true,
+      "after_simulated_review": {
+        "winner": "F-002",
+        "files": 7,
+        "recommendation": "Recommend Plan B at the lowest eligible cost.",
+        "formula": "=C2<=C3",
+        "level": "L2",
+        "refs": [
+          "CR-001@4",
+          "F-001@1",
+          "F-002@1",
+          "F-003@3"
+        ]
+      }
+    },
+    {
+      "key": "F-002",
+      "value": "514999",
+      "criterion": "pass",
+      "status": "reselect",
+      "lowest": [
+        "F-002"
+      ],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true,
+      "after_simulated_review": {
+        "winner": "F-002",
+        "files": 7,
+        "recommendation": "Recommend Plan B at the lowest eligible cost.",
+        "formula": "=C2<=C3",
+        "level": "L2",
+        "refs": [
+          "CR-001@3",
+          "F-001@1",
+          "F-002@2",
+          "F-003@2"
+        ]
+      }
+    },
+    {
+      "key": "F-001",
+      "value": "510000",
+      "criterion": "pass",
+      "status": "reselect",
+      "lowest": [
+        "F-001"
+      ],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true,
+      "after_simulated_review": {
+        "winner": "F-001",
+        "files": 7,
+        "recommendation": "Recommend Incumbent renewal at the lowest eligible cost.",
+        "formula": "=C2<=C3",
+        "level": "L2",
+        "refs": [
+          "CR-001@3",
+          "F-001@2",
+          "F-002@1",
+          "F-003@2"
+        ]
+      }
+    },
+    {
+      "key": "F-004",
+      "value": "514999",
+      "criterion": "fail",
+      "status": "none",
+      "lowest": [],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true
+    },
+    {
+      "key": "F-002",
+      "value": "550001",
+      "criterion": "pass",
+      "status": "review",
+      "lowest": [
+        "F-003"
+      ],
+      "build_blocked": true,
+      "package_held": true,
+      "model_calls": 0,
+      "export_blocked": true,
+      "after_simulated_review": {
+        "winner": "F-003",
+        "files": 7,
+        "recommendation": "Recommend Plan C at the lowest eligible cost.",
+        "formula": "=C2<=C3",
+        "level": "L2",
+        "refs": [
+          "CR-001@2",
+          "F-001@1",
+          "F-002@2",
+          "F-003@2"
+        ]
+      }
+    }
+  ]
+}

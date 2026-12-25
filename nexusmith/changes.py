@@ -5,7 +5,7 @@ from fractions import Fraction
 import re
 from secrets import randbits
 
-from .brief import Problem, compute, decode, digest, numeric, phrase, require
+from .brief import Problem, compute, decode, digest, numeric, phrase, ranking_basis, require
 from .ledger import parse_patch
 
 
@@ -139,6 +139,11 @@ def source_holds(workspace, state, *, allow_pending=False):
     return sorted(held)
 
 
+def price_evidence(spec, report):
+    keys = [*spec["metrics"], spec["nodes"]["CR-001"]["inputs"][1]]
+    return [report["rows"][key] for key in keys]
+
+
 def preview(workspace, state, req):
     old = result(state)
     spec = deepcopy(state["brief"])
@@ -232,6 +237,12 @@ def preview(workspace, state, req):
             changed.add(key)
             versions[key] += 1
     new = compute(spec, versions)
+    ranking = new.get("ranking")
+    if ranking and ranking_basis(old["ranking"]) != ranking_basis(ranking):
+        # Even when the winner stays unchanged, the fallback and budget claims can change.
+        spec["comparison"]["review_required"] = True
+        ranking = compute(spec, versions)["ranking"]
+    comparison_changed = bool(set(spec["metrics"]) & changed and new.get("comparison"))
     operation = next_op()
     criterion = next((k for k in old["criteria"] if k in changed), next(iter(old["criteria"])))
     impacts = {k: [old["criteria"][k], new["criteria"][k]] for k in old["criteria"] if k in changed}
@@ -251,10 +262,13 @@ def preview(workspace, state, req):
     response = dict(
         change_id=cid,
         criterion=dict(id=criterion, before=old["criteria"][criterion], after=new["criteria"][criterion]),
-        review_required=["REC-001"] if impacts else [],
+        review_required=["REC-001"] if impacts or comparison_changed else [],
         conflicts=[],
         unchanged=["ART-004"],
     )
+    if ranking:
+        payload["ranking"] = response["ranking"] = ranking
+        payload["price_evidence"] = price_evidence(spec, new)
     if reviews:
         payload["source_reviews"] = response["source_reviews"] = reviews
     state["changes"][cid] = dict(payload, intent=digest(payload), response=response)
@@ -266,14 +280,55 @@ def preview(workspace, state, req):
     ), False
 
 
+def reselect(spec, report, selected):
+    """Draft a fresh recommendation for approval without editing any quoted amount."""
+    ranking = report.get("ranking")
+    require(ranking and ranking["status"] in ("reselect", "review"), "NO_UNIQUE_RESELECTION")
+    require(ranking["lowest"] == [selected], "NOT_LOWEST_ELIGIBLE")
+    comparison = deepcopy(spec["comparison"])
+    comparison.pop("review_required", None)
+    comparison.update(
+        selection_rule="lowest_eligible", selected=selected, reviewed_ranking=ranking_basis(ranking)
+    )
+    rows = report["rows"]
+    name = rows[selected]["label"]
+    eligible = ranking["eligible"]
+    other = [key for tier in ranking["order"] for key in tier if key in eligible and key != selected]
+    if not other:
+        alternative = "No other offer meets the cost ceiling. Request revised terms if needed."
+    elif len(other) == 2 and ranking["order"][1] == other:
+        alternative = "The other two eligible offers tie for the next lowest cost."
+    else:
+        alternative = f"{rows[other[0]]['label']} is the next lowest eligible offer."
+    for item in comparison["options"]:
+        key = item["ref"]
+        if key == selected:
+            item.update(benefit="Lowest eligible cost.", risk="Confirm comparable terms and exclusions.")
+        elif key in eligible:
+            item.update(benefit="Within the cost ceiling.", risk=f"Costs more than {name}.")
+        else:
+            item.update(benefit="Available for comparison.", risk="Exceeds the cost ceiling.")
+    return {
+        "comparison": comparison,
+        "title": "Eligible cost comparison",
+        "pass": f"Recommend {name} at the lowest eligible cost.",
+        "fail": "Defer the decision and review eligibility and revised costs.",
+        "alternative": alternative,
+        "challenge": "Confirm equivalent terms and exclusions. Reassess if prices or terms change.",
+        "next": f"Verify the terms of {name} and submit the choice to the decision owner.",
+        "flow": ["Verify terms", "Check eligibility", "Rank eligible costs", "Confirm selection"],
+    }
+
+
 def revise(workspace, state, patch, reason):
-    """Preview prose changes without granting the model permission to edit ledger values."""
+    """Preview prose or an explicit reselection without granting write access to quoted values."""
     from .service import request
 
     require(
         isinstance(patch, dict)
         and patch
-        and patch.keys() <= {"title", "flow", "pass", "fail", "challenge", "alternative", "next"},
+        and (set(patch) == {"reselect"}
+             or patch.keys() <= {"title", "flow", "pass", "fail", "challenge", "alternative", "next"}),
         "INVALID_REVISION",
     )
     require(phrase(reason, 500) and state.get("workflow_id"), "INVALID_REVISION")
@@ -284,10 +339,22 @@ def revise(workspace, state, patch, reason):
             "SPECIALIST_RUNNING",
         )
         spec = deepcopy(s["brief"])
-        edits = {k: {"before": spec[k], "after": v} for k, v in patch.items() if spec[k] != v}
+        versions = dict(s["versions"])
+        affected = []
+        updates = patch
+        if "reselect" in patch:
+            updates = reselect(spec, result(s), patch["reselect"])
+            criterion = spec["nodes"]["CR-001"]
+            if criterion["inputs"][0] != patch["reselect"]:
+                criterion["inputs"][0] = patch["reselect"]
+                versions["CR-001"] += 1
+                affected.append("CR-001")
+        edits = {k: {"before": spec[k], "after": v} for k, v in updates.items() if spec[k] != v}
+        for key in affected:
+            edits[key] = {"before": s["brief"]["nodes"][key], "after": spec["nodes"][key]}
         require(edits, "UNCHANGED")
-        spec.update(patch)
-        compute(spec, s["versions"])
+        spec.update(updates)
+        proposed = compute(spec, versions)
         cid = f"CHG-{len(s['changes']) + 1:03}"
         changes = dict(
             reason=reason,
@@ -300,14 +367,28 @@ def revise(workspace, state, patch, reason):
             scope=digest(s["sources"]),
             spec=spec,
             workflow=s["workflow_id"],
-            versions=s["versions"],
+            versions=versions,
             operation=next_op(),
-            affected=[],
+            affected=affected,
             changes=changes,
             notes=digest(s["submissions"]),
         )
         response = dict(change_id=cid, **changes, review_required=["Q01", "Q04"])
-        s["changes"][cid] = dict(payload, intent=digest(payload), response=response)
+        applied = response
+        if "reselect" in patch:
+            payload["price_evidence"] = price_evidence(spec, proposed)
+            payload["ranking"] = proposed["ranking"]
+            applied = dict(
+                change_id=cid,
+                criterion=dict(
+                    id="CR-001", before=result(s)["criteria"]["CR-001"], after=proposed["criteria"]["CR-001"]
+                ),
+                ranking=proposed["ranking"],
+                review_required=["REC-001"],
+                unchanged=[] if "flow" in edits else ["ART-004"],
+                conflicts=[],
+            )
+        s["changes"][cid] = dict(payload, intent=digest(payload), response=applied)
         return dict(
             response, intent_digest=digest(payload), proposed_operation_id=payload["operation"]
         ), False
@@ -357,14 +438,14 @@ def apply(workspace, state, req):
         status="conflict",
     )
     new = result(state)
-    if new.get("comparison") and prev["rows"] != new["rows"]:
+    if new.get("comparison") and prev["rows"] != new["rows"] and "notes" not in plan:
         state["comparison_review"] = dict(
             change=plan["id"],
             before=prev["comparison"],
             after=new["comparison"],
             review=["decision", "option ranking", "benefits", "risks", "title", "process", "next step"],
         )
-    elif "notes" in plan:
+    elif "notes" in plan and new.get("ranking", {}).get("status", "current") == "current":
         state.pop("comparison_review", None)
     if new["rows"] != prev["rows"] or "notes" in plan:
         for item in state.get("objections", []):
@@ -379,13 +460,14 @@ def apply(workspace, state, req):
                 )
     invalidate(state)
     state["last_change"] = plan["id"]
+    flow_changed = "notes" in plan and "flow" in plan["changes"]["edits"]
     return dict(
         plan["response"],
         commit_id=f"CMT-{state['content_rev']:03}",
         applied_approval_ref=proof["ref"],
         changed_refs=[new["rows"][k]["ref"] for k in plan["affected"] if k in new["rows"]],
         verified_refs=[],
-        pending_artifacts=["ART-001", "ART-002", "ART-003", "ART-005", "ART-006", "ART-007"],
+        pending_artifacts=[f"ART-{i:03}" for i in range(1, 8) if i != 4 or flow_changed],
         replacement_map={
             prev["rows"][k]["ref"]: new["rows"][k]["ref"]
             for k in plan["affected"]

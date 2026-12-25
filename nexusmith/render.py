@@ -15,7 +15,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR
 from xlsxwriter import Workbook
 
-from .brief import RATIO_UNITS, SYMBOLS, formula
+from .brief import RATIO_UNITS, SYMBOLS, formula, require_current_selection
 from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
 from fractions import Fraction
 
@@ -62,6 +62,13 @@ def option_rows(report):
         yield "option." + item["ref"], title, item["benefit"] + " / Risk — " + item["risk"]
 
 
+def comparison_caption(spec):
+    group = spec["comparison"]
+    if group.get("selection_rule") and group.get("sources"):
+        return group["period"] + " · " + group["sources"]["selection"]
+    return group["period"]
+
+
 def derivations(spec, report):
     if spec.get("profile") == "technical":
         for key, node in report["rows"].items():
@@ -91,6 +98,7 @@ def milestones(spec, report):
 
 
 def pages(spec, report):
+    require_current_selection(report)
     if spec.get("profile") == "technical":
         yield (
             "Technical review",
@@ -117,7 +125,7 @@ def pages(spec, report):
         [(k, report["rows"][k]["label"], report["rows"][k]["display"]) for k in spec["metrics"]],
     )
     if report.get("comparison"):
-        yield "Option comparison", spec["comparison"]["period"], list(option_rows(report))
+        yield "Option comparison", comparison_caption(spec), list(option_rows(report))
     tests = list(criteria(report))
     for i in range(0, len(tests), 3):
         yield "Decision criteria", "Does the proposal meet the requirements?", tests[i : i + 3]
@@ -176,7 +184,8 @@ def deck(path, spec, report):
         label(
             prefix + "section", f"{number:02d}     /     {section}", 0.76, 0.4, 10, 0.36, 14, accent, True
         )
-        label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, 29 if len(title) <= 26 else 21, INK, True)
+        title_size = 29 if len(title) <= 26 else 21 if len(title) <= 90 else 14
+        label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, title_size, INK, True)
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51
             highlight = i == 0 and section != SECTION
@@ -248,7 +257,7 @@ def document(path, spec, report):
     for _, title, body in criteria(report):
         doc.add_paragraph(title + "\n" + body)
     if report.get("comparison"):
-        doc.add_heading("Option comparison — " + spec["comparison"]["period"], 1)
+        doc.add_heading("Option comparison — " + comparison_caption(spec), 1)
         for _, title, body in option_rows(report):
             doc.add_paragraph(title + "\n" + body)
     doc.add_heading(SECTION, 1).paragraph_format.page_break_before = True
@@ -381,7 +390,7 @@ def narrative(spec, report):
     if report.get("comparison"):
         if report.get("comparison_sources"):
             tests += '\n\n<a id="comparison"></a>'
-        tests += "\n\n### Option comparison — " + markdown_cell(spec["comparison"]["period"]) + "\n\n"
+        tests += "\n\n### Option comparison — " + markdown_cell(comparison_caption(spec)) + "\n\n"
         tests += "\n".join(
             f"- {markdown_cell(t)}  \n  {markdown_cell(b)}" for _, t, b in option_rows(report)
         )
@@ -404,9 +413,9 @@ def narrative(spec, report):
     return {"analysis.md": analysis.encode(), "qa.md": qa.encode()}
 
 
-def recommendation_basis(report):
+def recommendation_basis(spec, report):
     keys = list(report["criteria"])
-    if report.get("comparison_sources"):
+    if report.get("comparison_sources") or spec.get("comparison", {}).get("selection_rule"):
         keys.extend(item["ref"] for item in report["comparison"])
     return [report["rows"][key]["ref"] for key in keys]
 
@@ -452,15 +461,22 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
     entries["REC-001"] = dict(
         type="recommendation",
         statement=report["recommendation"],
-        basis_refs=recommendation_basis(report),
+        basis_refs=recommendation_basis(spec, report),
         **({"source": sources["selection"]} if sources else {}),
         used_in=["proposal.pptx#REC-001", "proposal.docx", "analysis.md", "qa.md"],
     )
+    comparison = spec.get("comparison", {})
+    decision = {}
+    if comparison.get("selection_rule"):
+        decision["selection"] = dict(
+            rule=comparison["selection_rule"], options=spec["metrics"], selected=comparison["selected"]
+        )
     return {
         "content_rev": revision,
         "question": spec["question"],
         "verdict": report["verdict"],
         "entries": entries,
+        **decision,
         **({"template": report["template"]} if report.get("template") else {}),
         **({"citations": report["citations"]} if report.get("citations") else {}),
         "flow": {"nodes": spec["flow"], "used_in": ["flow.drawio", "proposal.pptx#flow", "proposal.docx"]},
@@ -468,6 +484,7 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
 
 
 def render(spec, report, revision, media=False):
+    require_current_selection(report)
     files = narrative(spec, report)
     files["flow.drawio"] = diagram(spec)
     for filename, writer, args in (
