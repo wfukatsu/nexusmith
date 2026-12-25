@@ -1,6 +1,7 @@
 """Opt-in protection at rest and explicit restrictions for model sessions."""
 
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 import re
 import subprocess
@@ -84,6 +85,14 @@ def model_access(state, host, role):
 
 def configure(commands):
     p = commands.add_parser(
+        "retention-audit", help="Inventory or recheck a dedicated private storage directory without deleting data"
+    )
+    p.add_argument("directory", type=Path)
+    audit = p.add_mutually_exclusive_group(required=True)
+    audit.add_argument("--deadline", help="Record the retention deadline as an ISO timestamp with offset")
+    audit.add_argument("--baseline", type=Path, help="Recheck the directory against a previous inventory")
+    p.set_defaults(handler=retention_audit)
+    p = commands.add_parser(
         "access-check", help="Check the configured test key or project grant without writing files"
     )
     p.add_argument("--key", action="store_true", help="Test encryption and a fresh read from 1Password")
@@ -101,6 +110,47 @@ def configure(commands):
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--package", action="store_true")
     p.set_defaults(handler=export)
+
+
+def retention_audit(args):
+    """Check only immediate directory entries, including hidden files and dangling links."""
+    now = datetime.now(UTC)
+    directory = args.directory
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        require(
+            info.st_uid == os.getuid() and not info.st_mode & 0o077,
+            "PRIVATE_DIRECTORY_REQUIRED", status="denied",
+        )
+        identity = digest([str(directory.resolve()), info.st_dev, info.st_ino, info.st_uid])
+        with os.scandir(fd) as items:
+            count = sum(1 for _ in items)
+    finally:
+        os.close(fd)
+    if args.baseline:
+        baseline = decode(read_local(args.baseline.parent, args.baseline.name, 8192))
+        require(
+            isinstance(baseline, dict) and baseline.get("directory_id") == identity
+            and baseline.get("phase") == "inventory" and type(baseline.get("entries")) is int
+            and baseline["entries"] > 0,
+            "INVALID_RETENTION_BASELINE",
+        )
+        deadline = baseline.get("deadline")
+    else:
+        require(count > 0, "EMPTY_RETENTION_BASELINE")
+        deadline = args.deadline
+    try:
+        expires = datetime.fromisoformat(deadline)
+    except (TypeError, ValueError):
+        raise Problem("INVALID_RETENTION_DEADLINE") from None
+    require(expires.tzinfo is not None, "INVALID_RETENTION_DEADLINE")
+    return {
+        "phase": "recheck" if args.baseline else "inventory",
+        "directory_id": identity, "entries": count, "observed_at": now.isoformat(),
+        "deadline": expires.isoformat(), "overdue": bool(count and expires <= now),
+        "empty": count == 0, "physical_erasure_verified": False,
+    }
 
 
 def access_check(args):
@@ -136,13 +186,25 @@ def ingest(args):
     from .organization import access
 
     w = Workspace(args.workspace)
-    access(w.read(), "edit")
+    initial = w.read()
+    grant = access(initial, "edit")
     data = read_local(args.file.parent, args.file.name)
     path = w.inbox / args.file.name
     require(w.inbox.is_dir() and not w.inbox.is_symlink(), "INVALID_REFERENCE")
     payload = w.protect(data)
-    with os.fdopen(os.open(path, os.O_EXCL | os.O_WRONLY | os.O_CREAT, 0o600), "wb") as f:
-        f.write(payload)
+    # Never leave a partially written source at the name used by a receipt.
+    with TemporaryDirectory(dir=w.inbox) as scratch:
+        pending = Path(scratch) / "payload"
+        with os.fdopen(os.open(pending, os.O_EXCL | os.O_WRONLY | os.O_CREAT, 0o600), "wb") as f:
+            f.write(payload)
+        current = w.read()
+        require(
+            current["project_uid"] == initial["project_uid"]
+            and current["workflow_rev"] == initial["workflow_rev"]
+            and access(current, "edit") == grant,
+            "RECHECK_REQUIRED", status="denied",
+        )
+        os.link(pending, path)
     return dict(name=path.name, version=digest(data), protected=w.sealed)
 
 

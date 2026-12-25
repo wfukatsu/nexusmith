@@ -48,6 +48,14 @@ def configure(commands):
     p.add_argument(
         "--ratings", action="append", type=Path, help="Repeat for independently saved score files"
     )
+    p.add_argument(
+        "--ai-ratings", action="append", type=Path,
+        help="Compare independent AI reviews without counting them as human grades",
+    )
+    p.add_argument(
+        "--attention-only", action="store_true",
+        help="Prepare a blind packet of ungraded answers with conflicting or failing AI assessments",
+    )
     p.add_argument("--bills", type=Path, help="Private invoice entries by trial ID, independent of grades")
     p.add_argument(
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
@@ -205,9 +213,59 @@ def observations(doc):
             )
 
 
+def valid_grade(row):
+    return (
+        isinstance(row, dict) and phrase(row.get("reviewer"))
+        and type(row.get("critical")) is bool
+        and all(type(row.get(k)) is int and 0 <= row[k] <= 2 for k in RUBRIC)
+    )
+
+
+def passes(row):
+    points = [row[k] for k in RUBRIC]
+    return not row["critical"] and min(points) > 0 and sum(points) >= 7
+
+
+def ai_reviews(paths):
+    from .knowledge import normalized
+
+    reviews = defaultdict(dict)
+    for path in paths or []:
+        incoming = decode(path.read_bytes())
+        require(isinstance(incoming, dict), "INVALID_AI_RATING")
+        for key, value in incoming.items():
+            rows = value if isinstance(value, list) else [value]
+            require(rows, "INVALID_AI_RATING")
+            for row in rows:
+                require(valid_grade(row) and row.get("kind") == "ai", "INVALID_AI_RATING")
+                reviewer = normalized(row["reviewer"])
+                require(reviewer and reviewer not in reviews[key], "DUPLICATE_AI_REVIEWER")
+                reviews[key][reviewer] = row
+    return reviews
+
+
+def compare_ai(rows, trial):
+    require(
+        trial and all(row.get("answer_digest") == digest(trial) for row in rows),
+        "STALE_AI_RATING",
+    )
+    differences = [k for k in (*RUBRIC, "critical") if len({r[k] for r in rows}) > 1]
+    return {
+        "reviewers": len(rows), "differences": differences,
+        "critical": any(r["critical"] for r in rows),
+        "failed": any(not passes(r) for r in rows),
+        "split_verdict": len({passes(r) for r in rows}) > 1,
+    }
+
+
 def scorecard(args):
     pending_only = getattr(args, "pending_only", False)
-    require(not pending_only or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
+    attention = getattr(args, "attention_only", False)
+    require(not (pending_only or attention) or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
+    machine = ai_reviews(getattr(args, "ai_ratings", None))
+    require(not attention or machine, "AI_RATINGS_REQUIRED")
+    comparisons = {}
+    priority = set()
     guides = catalogue()
     roles = {
         k: dict(
@@ -228,6 +286,7 @@ def scorecard(args):
         incoming = decode(path.read_bytes())
         require(isinstance(incoming, dict), "INVALID_RATING")
         for key, entry in incoming.items():
+            require(isinstance(entry, dict) and entry.get("kind", "human") == "human", "INVALID_RATING")
             require(key not in ratings or encoded(entry) == encoded(ratings[key]), "RATING_CONFLICT")
             ratings[key] = entry
     bills = decode(args.bills.read_bytes()) if getattr(args, "bills", None) else {}
@@ -255,13 +314,22 @@ def scorecard(args):
             )
             seen.add(key)
             target = roles[row["role"]]
+            if key in machine:
+                review = compare_ai(list(machine[key].values()), trials.get(key))
+                if row["guide"] == target["guide"] and row["case"] == target["fixture"]:
+                    comparisons[key] = review
+                    if key not in ratings and (review["differences"] or review["failed"]):
+                        priority.add(key)
             if key in trials and row["guide"] == target["guide"]:
                 # A renamed old trial must not count towards a new playbook's coverage.
                 require(
                     trials[key].get("prompt") == digest(assignment(row["role"])[1]),
                     "TRIAL_PROMPT_MISMATCH",
                 )
-                if getattr(args, "review_pack", None) and not (pending_only and key in ratings):
+                if (
+                    getattr(args, "review_pack", None) and not (pending_only and key in ratings)
+                    and (not attention or key in priority)
+                ):
                     blinded[key] = dict(role=row["role"], guide=row["guide"], answer=trials[key]["answer"])
                     fingerprints[key] = digest(trials[key])
             target["sessions"].append(row)
@@ -281,10 +349,7 @@ def scorecard(args):
                 continue
             rating = ratings[key]
             require(
-                isinstance(rating, dict)
-                and phrase(rating.get("reviewer"))
-                and type(rating.get("critical")) is bool
-                and all(type(rating.get(k)) is int and 0 <= rating[k] <= 2 for k in RUBRIC)
+                valid_grade(rating)
                 and (rating.get("yen") is None or type(rating["yen"]) is int and rating["yen"] >= 0),
                 "INVALID_RATING",
             )
@@ -299,23 +364,26 @@ def scorecard(args):
                 require(rating.get("yen") in (None, row["yen"]), "BILL_CONFLICT")
             else:
                 row["yen"] = rating.get("yen")
-            row["passed"] = (
-                not rating["critical"]
-                and min(row["scores"].values()) > 0
-                and sum(row["scores"].values()) >= 7
-            )
+            row["passed"] = passes(rating)
             if row["guide"] == target["guide"] and row["case"] == target["fixture"]:
                 target["quality"] = (
                     "failed" if not row["passed"] or target["quality"] == "failed" else "passed"
                 )
     require(set(ratings) <= seen, "UNKNOWN_TRIAL")
+    require(set(machine) <= seen, "UNKNOWN_TRIAL")
     require(set(bills) <= seen, "UNKNOWN_TRIAL")
+    ranked = sorted(priority, key=lambda k: (
+        not comparisons[k]["critical"], not comparisons[k]["split_verdict"],
+        not comparisons[k]["failed"], -len(comparisons[k]["differences"]), k,
+    ))
     if getattr(args, "review_pack", None):
         from .review_forms import score_page
 
+        if attention:
+            require(blinded, "NO_ATTENTION_TRIALS")
         require(blinded, "NO_PENDING_TRIALS" if pending_only else "NO_CURRENT_TRIALS")
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
-        ordered = dict(sorted(blinded.items()))
+        ordered = {k: blinded[k] for k in ranked} if attention else dict(sorted(blinded.items()))
         save(args.review_pack, "answers.json", dict(case=CASE, rubric=list(RUBRIC), answers=ordered))
         save(
             args.review_pack,
@@ -393,6 +461,15 @@ def scorecard(args):
         rated=len(ratings),
         current_sessions=current_sessions,
         pending_reviews=sum(len(v["pending_reviews"]) for v in roles.values()),
+        ai_review={
+            "covered": len(comparisons),
+            "double_checked": sum(r["reviewers"] >= 2 for r in comparisons.values()),
+            "disagreements": sum(bool(r["differences"]) for r in comparisons.values()),
+            "split_verdicts": sum(r["split_verdict"] for r in comparisons.values()),
+            "critical": sum(r["critical"] for r in comparisons.values()),
+            "priority": ranked,
+            "assessments": comparisons,
+        },
         billed=len(bills),
         invoice_total_yen=sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
         failed=[k for k, v in roles.items() if v["quality"] == "failed"],

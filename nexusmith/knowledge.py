@@ -24,6 +24,9 @@ def configure(commands):
     review.add_argument("--review-pack", type=Path, help="Write an isolated review copy only after screening")
     review.add_argument("--review", type=Path, help="Check a completed independent review without publishing it")
     p.add_argument("--owner", help="Candidate owner's identifier for the independence check")
+    approval = p.add_mutually_exclusive_group()
+    approval.add_argument("--approval-pack", type=Path, help="Prepare a blank decision for a separate approver")
+    approval.add_argument("--approval", type=Path, help="Check a decision without granting access")
     p.set_defaults(handler=screen)
     p = commands.add_parser(
         "knowledge-impact", help="Check a reviewed version across authorized workspaces"
@@ -40,6 +43,7 @@ def screen(args):
 
     data = decode(read_local(args.candidate.parent, args.candidate.name, 500_000))
     require(bool(args.review) == (args.owner is not None), "REVIEW_OWNER_REQUIRED")
+    require(args.review or not (args.approval_pack or args.approval), "KNOWLEDGE_REVIEW_REQUIRED")
     require(
         set(data) == {"procedure", "identifiers", "combinations"}
         and phrase(data["procedure"], 500)
@@ -115,6 +119,37 @@ def screen(args):
             open_findings=len(record["findings"]),
             next="redact" if flags or unresolved or record["findings"] else "approval_required",
         )
+        if args.approval_pack or args.approval:
+            require(result["next"] == "approval_required", "KNOWLEDGE_REVIEW_REQUIRED")
+            binding = {
+                "procedure": text, "review_digest": result["review_digest"],
+                "owner_digest": digest(normalized(args.owner)),
+            }
+            fields = ("approver", "decision", "ref", "scope", "expires")
+            if args.approval_pack:
+                args.approval_pack.mkdir(mode=0o700, exist_ok=False)
+                with (args.approval_pack / "approval.json").open("xb") as stream:
+                    stream.write(encoded({**binding, **dict.fromkeys(fields)}))
+            else:
+                row = decode(read_local(args.approval.parent, args.approval.name, 500_000))
+                require(
+                    isinstance(row, dict) and row.keys() == binding.keys() | set(fields)
+                    and all(row[k] == v for k, v in binding.items()),
+                    "STALE_KNOWLEDGE_APPROVAL",
+                )
+                require(phrase(row["approver"]) and row["decision"] in ("approve", "reject"),
+                        "INCOMPLETE_KNOWLEDGE_APPROVAL")
+                require(independent(args.owner, record["reviewer"], row["approver"]),
+                        "SELF_APPROVAL_DENIED", status="denied")
+                if row["decision"] == "approve":
+                    require(
+                        phrase(row["ref"]) and re.fullmatch(r"[\w.-]+@[1-9]\d*", row["ref"])
+                        and phrase(row["scope"]) and type(row["expires"]) is int and row["expires"] > time(),
+                        "INVALID_KNOWLEDGE_SCOPE",
+                    )
+                    result.update(next="signed_grant_required", approval_digest=digest(row))
+                else:
+                    result.update(next="rejected")
     return result
 
 

@@ -140,9 +140,8 @@ def approved_knowledge(grant):
             and item.get("expires", 0) > time.time()
             and item.get("sanitized") is True
             and item.get("reidentification_reviewed") is True
-            and independent(item.get("owner"), item.get("approver"))
-            and ("reviewer" not in item or independent(item["owner"], item["reviewer"], item["approver"]))
-            and all(phrase(item.get(k), 500) for k in ("ref", "owner", "approver", "test", "procedure"))
+            and independent(item.get("owner"), item.get("reviewer"), item.get("approver"))
+            and all(phrase(item.get(k), 500) for k in ("ref", "owner", "reviewer", "approver", "test", "procedure"))
         ):
             continue
         entries[item["ref"]] = {k: item[k] for k in ("ref", "scope", "procedure", "expires")}

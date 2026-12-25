@@ -262,6 +262,52 @@ class Followup(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "SUPERSEDED_SOURCE"):
             command("extract", self.case, "v1.txt")
 
+    def test_observations_compare_versions_and_reject_extra_data(self):
+        self.start()
+        for provider in ("drive", "box", "gitlab", "github"):
+            ticket = self.receipt(provider, b"Initial quote", provider + ".txt")
+            ref = self.submit(ticket)["ref"]
+            scope = {k: ticket[k] for k in ("project_uid", "provider", "account", "resource")}
+            row = dict(scope, status=200, version="1", observed_at="2026-01-02T00:00:00Z")
+            before = self.w.history()
+            self.assertEqual(self.submit(row, "--observe"), {"ref": ref, "reused": True, "held": False})
+            self.assertEqual(self.w.history(), before)
+            for change, code in (
+                ({"project_uid": "other"}, "SCOPE_DENIED"),
+                ({"account": "other"}, "INVALID_REFERENCE"),
+                ({"secret": "forbidden"}, "INVALID_OBSERVATION"),
+                ({"status": 403}, "INVALID_OBSERVATION"),
+                ({"observed_at": "bad"}, "INVALID_NOTICE"),
+                ({"observed_at": ticket["retrieved_at"]}, "STALE_NOTICE"),
+            ):
+                with self.assertRaisesRegex(Problem, code):
+                    self.submit(dict(row, **change), "--observe")
+            newer = dict(row, version="2")
+            self.assertTrue(self.submit(newer, "--observe")["held"])
+            self.assertTrue(self.submit(newer, "--observe")["reused"])
+            self.assertTrue(self.submit(dict(row, observed_at="2026-01-03T00:00:00Z"), "--observe")["held"])
+            with self.assertRaisesRegex(Problem, "STALE_SOURCE"):
+                self.submit(dict(ticket, retrieved_at="2026-01-04T00:00:00Z"))
+
+    def test_failed_metadata_requests_hold_without_opening_the_source(self):
+        self.start()
+        for status in (0, 401, 403, 404, 429, 503):
+            ticket = self.receipt("drive", b"Quote", f"source-{status}.txt")
+            ticket["resource"] = f"file-{status}"
+            self.submit(ticket)
+            (self.w.inbox / ticket["file"]).unlink()
+            scope = {k: ticket[k] for k in ("project_uid", "provider", "account", "resource")}
+            failed = dict(scope, status=status, observed_at="2026-01-02T00:00:00Z")
+            result = self.submit(failed, "--observe")
+            self.assertEqual(result["event"], "revoked" if status in (401, 403) else "unavailable")
+            self.assertTrue(result["held"])
+            self.assertTrue(self.submit(failed, "--observe")["reused"])
+            ok = dict(failed, status=200, version="1", observed_at="2026-01-03T00:00:00Z")
+            self.assertTrue(self.submit(ok, "--observe")["held"])
+            if status in (401, 403):
+                with self.assertRaisesRegex(Problem, "REAUTHORIZATION_REQUIRED"):
+                    self.submit(dict(ticket, retrieved_at="2026-01-04T00:00:00Z"))
+
     def test_connector_notices_hold_without_reopening_revoked_content(self):
         self.start()
         for provider in ("drive", "box", "mail", "slack", "github", "gitlab"):
@@ -560,6 +606,35 @@ class Followup(unittest.TestCase):
             self.assertTrue(self.w.sealed)
             self.assertFalse(self.w.private_metadata)
 
+    def test_retention_checks_keep_paths_private_and_detect_leftovers(self):
+        self.case.mkdir(mode=0o700)
+        with self.assertRaisesRegex(Problem, "EMPTY_RETENTION_BASELINE"):
+            command("retention-audit", self.case, "--deadline", "2025-01-01T00:00:00Z")
+        copy = self.case / "private-marker"
+        copy.mkdir()
+        with self.assertRaisesRegex(Problem, "INVALID_RETENTION_DEADLINE"):
+            command("retention-audit", self.case, "--deadline", "2025-01-01")
+        initial = command("retention-audit", self.case, "--deadline", "2025-01-01T00:00:00Z")
+        self.assertTrue(initial["overdue"])
+        self.assertNotIn("private-marker", str(initial))
+        self.assertNotIn(str(self.case), str(initial))
+        record = self.root / "baseline.json"
+        record.write_bytes(encoded(initial))
+        with self.assertRaisesRegex(Problem, "INVALID_RETENTION_BASELINE"):
+            command("retention-audit", self.root, "--baseline", record)
+        copy.rmdir()
+        link = self.case / ".cache"
+        link.symlink_to(copy)
+        args = ("retention-audit", self.case, "--baseline", record)
+        self.assertFalse(command(*args)["empty"])
+        link.unlink()
+        check = command(*args)
+        self.assertTrue(check["empty"])
+        self.assertFalse(check["physical_erasure_verified"])
+        self.case.chmod(0o755)
+        with self.assertRaisesRegex(Problem, "PRIVATE_DIRECTORY_REQUIRED"):
+            command(*args)
+
     def test_key_withdrawal_blocks_reads_in_the_same_host(self):
         from subprocess import CompletedProcess, TimeoutExpired
 
@@ -659,11 +734,43 @@ class Followup(unittest.TestCase):
         held = command(*args)
         self.assertEqual(held["next"], "redact")
         self.assertNotIn("Private finding", str(held))
+        decisions = self.root / "decisions"
+        with self.assertRaisesRegex(Problem, "KNOWLEDGE_REVIEW_REQUIRED"):
+            command(*args, "--approval-pack", decisions)
+        self.assertFalse(decisions.exists())
         row.update(findings=[])
         form.write_bytes(encoded(row))
         screened = command(*args)
         self.assertFalse(screened["approved"])
         self.assertEqual(screened["next"], "approval_required")
+        command(*args, "--approval-pack", decisions)
+        form2 = decisions / "approval.json"
+        template = decode(form2.read_bytes())
+        self.assertIsNone(template["decision"])
+        for private in ("Example Inc", "north", "writer", "other"):
+            self.assertNotIn(private, str(template))
+        review = (*args, "--approval", form2)
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_KNOWLEDGE_APPROVAL"):
+            command(*review)
+        allowed = dict(template, decision="approve", approver="independent", ref="rule@1",
+                       scope="sales", expires=4102444800)
+        for overrides, code in (
+            ({"approver": "ＯＴＨＥＲ"}, "SELF_APPROVAL_DENIED"),
+            ({"approver": "Wri.ter"}, "SELF_APPROVAL_DENIED"),
+            ({"expires": 0}, "INVALID_KNOWLEDGE_SCOPE"),
+            ({"ref": "rule"}, "INVALID_KNOWLEDGE_SCOPE"),
+            ({"review_digest": "old"}, "STALE_KNOWLEDGE_APPROVAL"),
+        ):
+            form2.write_bytes(encoded(dict(allowed, **overrides)))
+            with self.assertRaisesRegex(Problem, code):
+                command(*review)
+        form2.write_bytes(encoded(dict(template, decision="reject", approver="independent")))
+        self.assertEqual(command(*review)["next"], "rejected")
+        form2.write_bytes(encoded(allowed))
+        self.assertFalse(command(*review)["approved"])
+        self.assertEqual(command(*review)["next"], "signed_grant_required")
+        with self.assertRaisesRegex(Problem, "STALE_KNOWLEDGE_APPROVAL"):
+            command(*review, "--owner", "new author")
         check("Changed procedure")
         with self.assertRaisesRegex(Problem, "STALE_KNOWLEDGE_REVIEW"):
             command(*args)

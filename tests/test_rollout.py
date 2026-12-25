@@ -64,6 +64,7 @@ class Rollout(unittest.TestCase):
             expires=self.now + 1200,
             ref="guide@2",
             owner="author",
+            reviewer="peer",
             approver="officer",
             sanitized=True,
             reidentification_reviewed=True,
@@ -180,6 +181,24 @@ class Rollout(unittest.TestCase):
                     read.assert_not_called()
             self.assertFalse(self.case.exists())
 
+    def test_revocation_while_ingesting_discards_the_private_copy(self):
+        self.create()
+        source = self.root / "original.txt"
+        source.write_text("Fictional source")
+        before = set(self.w.inbox.iterdir())
+
+        def revoke(data):
+            self.issue(revoked=True)
+            return data
+
+        with (
+            patch.object(Workspace, "protect", side_effect=revoke),
+            self.assertRaisesRegex(Problem, "GRANT_DENIED"),
+        ):
+            command("ingest", self.case, source)
+        self.assertEqual(set(self.w.inbox.iterdir()), before)
+        self.assertTrue(source.exists())
+
     def test_conflicting_knowledge_versions_cannot_retain_approval(self):
         withdrawn = dict(self.note, state="retired")
         for entries in ([self.note, withdrawn], [withdrawn, self.note], [dict(self.note, ref="guide@")]):
@@ -187,6 +206,8 @@ class Rollout(unittest.TestCase):
                 approved_knowledge(self.issue(knowledge=entries))
 
     def test_knowledge_review_and_approval_require_distinct_identities(self):
+        legacy = {k: v for k, v in self.note.items() if k != "reviewer"}
+        self.assertFalse(approved_knowledge(self.issue(knowledge=[legacy])))
         for changed in (
             {"approver": "ＡＵＴＨＯＲ"},
             {"reviewer": "Offi.cer"},
@@ -538,6 +559,63 @@ class Rollout(unittest.TestCase):
         self.assertEqual(critical["comparisons"][-1]["critical_omissions"], 1)
         with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
             command("scorecard", *reports, *reports)
+
+    def test_ai_opinions_never_award_human_credit_and_prioritize_blind_review(self):
+        trials = [
+            {
+                "id": key, "role": "A01", "host": host, "model": "blind-model", "guide": "A01@1",
+                "prompt": digest(assignment("A01")[1]), "case": digest(CASE), "seconds": 2,
+                "answer": {
+                    "refs": ["F-001"], "finding": "Review", "missing": "Baseline",
+                    "counterexample": "Retry", "escalation": "Validate",
+                },
+            }
+            for key, host in (("a", "codex"), ("b", "claude"), ("c", "claude"))
+        ]
+        path, ai, human = [self.root / name for name in ("trials.json", "ai.json", "human.json")]
+        path.write_bytes(encoded({"benchmark_trials": trials}))
+        rows = {
+            t["id"]: [
+                {
+                    "kind": "ai", "reviewer": reviewer, "answer_digest": digest(t),
+                    "accuracy": 2, "evidence": 2, "challenge": 2, "scope": 2, "critical": False,
+                    "rationale": "Private interpretation",
+                }
+                for reviewer in ("grader-one", "grader-two")
+            ]
+            for t in trials
+        }
+        rows["a"][1]["scope"] = 1
+        rows["c"][0]["critical"] = True
+        ai.write_bytes(encoded(rows))
+        args = ("scorecard", path, "--ai-ratings", ai)
+        pack = self.root / "attention"
+        result = command(*args, "--attention-only", "--review-pack", pack)
+        report = result["ai_review"]
+        self.assertEqual((report["covered"], report["double_checked"], report["disagreements"]), (3, 3, 2))
+        self.assertEqual((report["split_verdicts"], report["critical"]), (1, 1))
+        self.assertEqual(report["priority"], ["c", "a"])
+        self.assertEqual((result["rated"], result["pending_reviews"], result["passed"]), (0, 3, []))
+        self.assertEqual(set(decode((pack / "ratings.json").read_bytes())), {"a", "c"})
+        markup = (pack / "review.html").read_text()
+        for hidden in ("blind-model", "grader-one", "Private interpretation", digest(trials[1])):
+            self.assertNotIn(hidden, markup)
+        human.write_bytes(encoded({"c": rows["c"][0]}))
+        with self.assertRaisesRegex(Problem, "INVALID_RATING"):
+            command(*args, "--ratings", human)
+        human.write_bytes(encoded({"c": dict(rows["c"][0], kind="human", reviewer="analyst")}))
+        reviewed = command(*args, "--ratings", human)
+        self.assertEqual(reviewed["ai_review"]["priority"], ["a"])
+        self.assertEqual(reviewed["failed"], ["A01"])
+        for change, error in (
+            ({"reviewer": "ＧＲＡＤＥＲ_one"}, "DUPLICATE_AI_REVIEWER"),
+            ({"answer_digest": "stale"}, "STALE_AI_RATING"),
+            ({"accuracy": True}, "INVALID_AI_RATING"),
+            ({"kind": "human"}, "INVALID_AI_RATING"),
+        ):
+            ai.write_bytes(encoded({"a": [rows["a"][0], dict(rows["a"][1], **change)]}))
+            with self.assertRaisesRegex(Problem, error):
+                command(*args)
 
     def test_partial_blind_grading_and_independent_invoices(self):
         trial = dict(

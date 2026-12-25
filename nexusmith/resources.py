@@ -28,6 +28,10 @@ def configure(commands):
         "--notice", action="store_true", help="Process a scoped metadata-only notice from a trusted host"
     )
     options.add_argument(
+        "--observe", action="store_true",
+        help="Compare a host metadata lookup with a registered source, without fetching its body",
+    )
+    options.add_argument(
         "--reauthorized", action="store_true", help="Record a fresh host grant after revocation"
     )
     p.set_defaults(handler=receive)
@@ -181,6 +185,8 @@ def receive(args):
     identity = {k: receipt[k] for k in ("project_uid", "provider", "account", "resource")}
     require(all(phrase(v, 300) for v in identity.values()))
     key = digest(identity)
+    if getattr(args, "observe", False):
+        return observe_remote(workspace, state, key, identity, receipt)
     if getattr(args, "notice", False):
         return record_notice(workspace, state, key, receipt)
     require(type(receipt["revoked"]) is bool)
@@ -350,6 +356,61 @@ def receive(args):
     return workspace.transact(request(state, "resource.receive", receipt=receipt), register)
 
 
+def observe_remote(workspace, state, key, identity, observation):
+    """Translate the authorized host's lookup into a hold, never a grant."""
+    code = observation.get("status")
+    required = set(identity) | {"observed_at", "status"}
+    require(
+        identity["provider"] in ("drive", "box", "github", "gitlab")
+        and type(code) is int and (code in (0, 200) or 400 <= code <= 599)
+        and set(observation) == (required | {"version"} if code == 200 else required)
+        and (code != 200 or phrase(observation["version"], 140)),
+        "INVALID_OBSERVATION",
+    )
+    old = state.get("imports", {}).get(key)
+    require(old, "INVALID_REFERENCE")
+    event = "changed" if code == 200 else "revoked" if code in (401, 403) else "unavailable"
+    notice = dict(identity, event=event, observed_at=observation["observed_at"])
+    if code == 200:
+        notice["version"] = observation["version"]
+        if notice["version"] == old["version"]:
+            # An available response after a hold cannot override the expected
+            # version, clear an interruption, or renew an expired receipt.
+            seen = notice_time(notice["observed_at"])
+            require(seen > last_event(old), "STALE_NOTICE")
+
+            # No content is returned. Recheck the grant even on a held source.
+            from .organization import access
+
+            latest = workspace.read()
+            access(latest, "edit")
+            require(latest["workflow_rev"] == state["workflow_rev"], "STALE_REVISION")
+            return {
+                "operation_id": request(state, "resource.receive")["operation_id"],
+                "status": "ok", "committed": False, "issues": [], "content_rev": state["content_rev"],
+                "workflow_rev": state["workflow_rev"],
+                "result": {"ref": old["ref"], "reused": True, "held": old["ref"] in holds(workspace, state)},
+            }
+    return record_notice(workspace, state, key, notice)
+
+
+def notice_time(timestamp):
+    try:
+        observed = datetime.fromisoformat(timestamp)
+    except (ValueError, TypeError):
+        raise Problem("INVALID_NOTICE") from None
+    require(observed.tzinfo and observed <= datetime.now(timezone.utc), "INVALID_NOTICE")
+    return observed
+
+
+def last_event(item):
+    return max(
+        datetime.fromisoformat(stamp)
+        for stamp in (item["retrieved_at"], item.get("notice", {}).get("observed_at"), item.get("revoked_at"))
+        if stamp
+    )
+
+
 def record_notice(workspace, state, key, notice):
     """Hold on a connector event without requesting any restricted file contents."""
     fields = {"project_uid", "provider", "account", "resource", "event", "observed_at"}
@@ -360,8 +421,7 @@ def record_notice(workspace, state, key, notice):
         and (not changed or phrase(notice["version"], 140)),
         "INVALID_NOTICE",
     )
-    observed = datetime.fromisoformat(notice["observed_at"])
-    require(observed.tzinfo and observed <= datetime.now(timezone.utc), "INVALID_NOTICE")
+    observed = notice_time(notice["observed_at"])
 
     def hold(s, _):
         old = s.get("imports", {}).get(key)
@@ -369,12 +429,7 @@ def record_notice(workspace, state, key, notice):
         prior = old.get("notice")
         if prior == notice:
             return dict(ref=old["ref"], reused=True, held=True), False
-        previous = max(
-            datetime.fromisoformat(timestamp)
-            for timestamp in (old["retrieved_at"], (prior or {}).get("observed_at"), old.get("revoked_at"))
-            if timestamp
-        )
-        require(observed > previous, "STALE_NOTICE")
+        require(observed > last_event(old), "STALE_NOTICE")
         # While revoked, retain later events so an earlier receipt cannot restore
         # access or supersede a more recent change to the expected version.
         if not old["revoked"] and changed and notice["version"] == old["version"]:
