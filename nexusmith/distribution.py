@@ -1,8 +1,10 @@
 """Build a reproducible, local review candidate. No signing, publishing or license decision."""
 
+from collections import Counter
 from datetime import date
 from dataclasses import replace
 import re
+import sys
 from hashlib import sha256
 from importlib.metadata import distribution
 from io import BytesIO
@@ -13,7 +15,7 @@ from zipfile import ZipFile, ZipInfo
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-from .brief import decode, encoded, require
+from .brief import Problem, decode, encoded, require
 from .release import Component, PLUGIN_FILES, Release, Scan, Run, Finding, evidence
 from .workspace import read_local
 
@@ -117,6 +119,92 @@ def assemble(root):
     return release, bundle, encoded(dict(sha256=release.sha256, files=hashes, dependencies=edges))
 
 
+def package_gaps(runtime, raw, row, release):
+    """Validate a runtime's installed CycloneDX inventory before comparing PURLs."""
+    errors = []
+    if sha256(raw).hexdigest() != row["sbom_sha256"]:
+        errors.append("SBOM hash mismatch")
+    bom = decode(raw)
+    app = bom["metadata"]["component"]
+    if (
+        bom["bomFormat"] != "CycloneDX"
+        or app["name"] != "nexusmith"
+        or [h["content"] for h in app["hashes"] if h["alg"] == "SHA-256"] != [release.sha256]
+    ):
+        errors.append("SBOM for different candidate")
+    expected = []
+    for component in bom["components"]:
+        name, version = component["name"], component["version"]
+        require(isinstance(name, str) and name and isinstance(version, str) and version)
+        purl = f"pkg:pypi/{canonicalize_name(name)}@{version}"
+        if component["purl"] != purl:
+            errors.append(f"inconsistent SBOM PURL for {purl}")
+        expected.append(purl)
+    actual = row["packages"]
+    require(isinstance(actual, list) and all(isinstance(p, str) and p for p in actual))
+    if runtime == f"{sys.version_info.major}.{sys.version_info.minor}":
+        installed = {f"pkg:pypi/{c.name}@{c.version}" for c in release.components}
+        errors.extend(f"missing from SBOM {p}" for p in sorted(installed - set(expected)))
+        errors.extend(f"not installed {p}" for p in sorted(set(expected) - installed))
+    for label, packages in (("SBOM", expected), ("scanner", actual)):
+        if not packages:
+            errors.append(f"empty {label} inventory")
+        for purl, count in sorted(Counter(packages).items()):
+            if count > 1:
+                errors.append(f"duplicate {label} package {purl}")
+    errors.extend(f"missing {p}" for p in sorted(set(expected) - set(actual)))
+    errors.extend(f"unexpected {p}" for p in sorted(set(actual) - set(expected)))
+    return [f"python{runtime}: {error}" for error in errors]
+
+
+def checked_scan(directory, release, scan):
+    """Derive coverage from the requested hosts, not a caller's success flag."""
+    runtimes = {re.search(r"/python(\d+\.\d+)", host)[1] for host in release.hosts}
+    errors = []
+    found = {f.identifier: f for f in scan.findings}
+    report_hash = ""
+    invalid = (OSError, ValueError, TypeError, KeyError, AttributeError, Problem, RecursionError)
+    try:
+        raw = read_local(directory, scan.report)
+        report_hash = sha256(raw).hexdigest()
+        report = decode(raw)
+        if report["sha256"] != release.sha256:
+            errors.append("scan for different candidate")
+        rows = report["scans"]
+        require(isinstance(rows, list))
+        seen = Counter(row["runtime"] for row in rows)
+        for runtime in sorted(runtimes - seen.keys()):
+            errors.append(f"missing python{runtime} scan")
+        for runtime, count in sorted(seen.items()):
+            if runtime not in runtimes:
+                errors.append(f"unexpected python{runtime} scan")
+            if count > 1:
+                errors.append(f"duplicate python{runtime} scan")
+        for row in rows:
+            runtime = row["runtime"]
+            if runtime not in runtimes:
+                continue
+            try:
+                require(row["tool"] and row["created"] and isinstance(row["findings"], list))
+                for result in row["findings"]:
+                    key = result["VulnerabilityID"]
+                    require(isinstance(key, str) and key)
+                    found.setdefault(key, Finding(key, "Review scanner finding", None))
+                raw = read_local(directory, f"sbom-{runtime}.cdx.json")
+                errors.extend(package_gaps(runtime, raw, row, release))
+            except invalid:
+                errors.append(f"python{runtime}: missing or invalid SBOM or scanner data")
+    except invalid:
+        errors.append("missing or invalid scan report")
+    return replace(
+        scan,
+        findings=tuple(found.values()),
+        scan_complete=scan.scan_complete is True and not errors,
+        coverage_errors=tuple(errors),
+        report_sha256=report_hash,
+    )
+
+
 def verification_inputs(release, path):
     if path is None:
         return release, Scan(release.sha256, "", "", False, False, False, False), []
@@ -128,7 +216,10 @@ def verification_inputs(release, path):
         and len(set(previous)) == len(previous)
         and {h.partition("@")[0] for h in hosts} == {"claude", "codex"}
         and previous
-        and all(re.fullmatch(r"(?:claude|codex)@[0-9][\w.-]*/[\w.-]+/python[0-9.]+", h) for h in hosts)
+        and all(
+            re.fullmatch(r"(?:claude|codex)@[0-9][\w.-]*/[\w.-]+/python\d+\.\d+(?:\.\d+)?", h)
+            for h in hosts
+        )
         and all(re.fullmatch(r"[\w.-]+", version) for version in previous),
         "INVALID_MATRIX",
     )
@@ -140,7 +231,8 @@ def verification_inputs(release, path):
     )
     findings = tuple(Finding(row["identifier"], row["remediation"], None) for row in source["findings"])
     scan = Scan(**dict(source, findings=findings))
-    return replace(release, hosts=hosts, old_cases=previous), scan, runs
+    release = replace(release, hosts=hosts, old_cases=previous)
+    return release, checked_scan(path.parent, release, scan), runs
 
 
 def write(folder, release, bundle, manifest, day, results=None):

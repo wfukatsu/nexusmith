@@ -97,7 +97,7 @@ def expired(item):
     return datetime.fromisoformat(item["valid_until"]) <= datetime.now(timezone.utc)
 
 
-def holds(workspace, state):
+def holds(workspace, state, *, allow_pending=False):
     blocked = []
     for item in state.get("imports", {}).values():
         try:
@@ -105,6 +105,7 @@ def holds(workspace, state):
                 item["revoked"]
                 or item.get("interrupted")
                 or item.get("unconfirmed")
+                or (not allow_pending and item.get("pending_targets"))
                 or expired(item)
                 or digest(workspace.read_file(workspace.inbox, item["file"], 8_000_000)) != item["digest"]
             ):
@@ -203,8 +204,10 @@ def receive(args):
         require(set(receipt) == required | identity.keys(), "INVALID_RECEIPT")
         require(phrase(receipt["version"], 140) and receipt["scope"] in ("internal", "customer"))
         now = datetime.now(timezone.utc)
+        retrieved = datetime.fromisoformat(receipt["retrieved_at"])
+        until = datetime.fromisoformat(receipt["valid_until"])
         require(
-            datetime.fromisoformat(receipt["retrieved_at"]) <= now and not expired(receipt),
+            retrieved.tzinfo and until.tzinfo and retrieved <= now < until,
             "SOURCE_UNVERIFIED",
         )
         raw = workspace.read_file(workspace.inbox, receipt["file"], 8_000_000)
@@ -246,22 +249,38 @@ def receive(args):
                 return dict(
                     ref=old["ref"],
                     resumed=True,
-                    held=bool(old.get("unconfirmed")),
+                    held=bool(old.get("unconfirmed") or old.get("pending_targets")),
                     **impact(s, bindings.values()),
                 ), True
             require(not old["revoked"] and all(old[k] == v for k, v in receipt.items()), "VERSION_CONFLICT")
-            return dict(ref=old["ref"], reused=True, held=bool(old.get("unconfirmed"))), False
+            return dict(
+                ref=old["ref"], reused=True, held=bool(old.get("unconfirmed") or old.get("pending_targets"))
+            ), False
+        pending = set()
         if old:
             require(
                 datetime.fromisoformat(receipt["retrieved_at"])
                 > datetime.fromisoformat(old.get("revoked_at", old["retrieved_at"])),
                 "STALE_SOURCE",
             )
+            if receipt["provider"] not in ("nexus-architect", "scalar"):
+                pending.update(old.get("pending_targets", []))
+                for location in old["bindings"].keys() | bindings.keys():
+                    if old["bindings"].get(location) != bindings.get(location) or (
+                        old["excerpts"].get(location) != selected.get(location)
+                    ):
+                        pending.update(m[location] for m in (old["bindings"], bindings) if location in m)
         index = old["index"] if old else len(sources) + 1
         revision = old["revision"] + 1 if old else 1
         ref = f"EXT-{index:03}@{revision}"
         sources[key] = dict(
-            receipt, ref=ref, index=index, revision=revision, excerpts=selected, unconfirmed=unconfirmed
+            receipt,
+            ref=ref,
+            index=index,
+            revision=revision,
+            excerpts=selected,
+            unconfirmed=unconfirmed,
+            pending_targets=sorted(pending),
         )
         affected = set(bindings.values()) | (set(old["bindings"].values()) if old else set())
         invalidate(s)
@@ -271,7 +290,8 @@ def receive(args):
             **impact(s, affected),
             previous=old["ref"] if old else None,
             review_required=True,
-            held=bool(unconfirmed),
+            held=bool(unconfirmed or pending),
+            pending_targets=sorted(pending),
             unconfirmed=unconfirmed,
         ), True
 
@@ -282,5 +302,5 @@ def citations(state):
     return [
         {k: row[k] for k in ("ref", "provider", "resource", "version", "scope", "bindings", "excerpts")}
         for row in state.get("imports", {}).values()
-        if not row["revoked"] and not row.get("interrupted") and not row.get("unconfirmed")
+        if not any(row.get(flag) for flag in ("revoked", "interrupted", "unconfirmed", "pending_targets"))
     ]

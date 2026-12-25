@@ -230,10 +230,11 @@ class Workspace:
                 require(req["workflow_id"] == state.get("workflow_id"), "STALE_WORKFLOW", status="conflict")
             result, committed = operation(state, req)
             readonly = req["action"] in ("project.status", "project.open", "project.resume")
+            if actor:
+                require(actor == access(state, permission), "GRANT_CHANGED", status="denied")
             if not readonly:
                 state["workflow_rev"] += 1
                 if actor:
-                    require(actor == access(state, permission), "GRANT_CHANGED", status="denied")
                     subject = actor["subject"]
                     if permission == "edit" and subject not in state["authors"]:
                         state["authors"].append(subject)

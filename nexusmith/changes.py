@@ -114,11 +114,11 @@ def current(item):
     return item["versions"][int(item["ref"].split("@")[1]) - 1]
 
 
-def source_holds(workspace, state):
+def source_holds(workspace, state, *, allow_pending=False):
     from .resources import holds
     from .organization import invalid_knowledge
 
-    held = set(holds(workspace, state)) | set(invalid_knowledge(state))
+    held = set(holds(workspace, state, allow_pending=allow_pending)) | set(invalid_knowledge(state))
     for item in state["sources"].values():
         try:
             known = current(item)
@@ -220,6 +220,13 @@ def preview(workspace, state, req):
                     nodes[key]["source"] = f"{cid} / correction of {ref} / {reason}"[:140]
                 versions[key] += 1
         changed.add(key)
+    # Bind the approval to the exact receipt and directly edited ledger rows.
+    # A recalculated dependent or an unrelated edit cannot clear a source hold.
+    reviews = [
+        dict(ref=item["ref"], version=item["version"], targets=sorted(targets))
+        for item in state.get("imports", {}).values()
+        if (targets := changed.intersection(item.get("pending_targets", [])))
+    ]
     for key, row in old["rows"].items():
         if changed.intersection(row.get("inputs", [])):
             changed.add(key)
@@ -248,6 +255,8 @@ def preview(workspace, state, req):
         conflicts=[],
         unchanged=["ART-004"],
     )
+    if reviews:
+        payload["source_reviews"] = response["source_reviews"] = reviews
     state["changes"][cid] = dict(payload, intent=digest(payload), response=response)
     return dict(
         response,
@@ -336,7 +345,17 @@ def apply(workspace, state, req):
             "SPECIALIST_RUNNING",
         )
     state.update(brief=plan["spec"], versions=plan["versions"], content_rev=state["content_rev"] + 1)
-    require(not source_holds(workspace, state), "SOURCE_UNVERIFIED", status="conflict")
+    for review in plan.get("source_reviews", []):
+        for item in state.get("imports", {}).values():
+            if item["ref"] == review["ref"] and item["version"] == review["version"]:
+                item["pending_targets"] = sorted(set(item["pending_targets"]) - set(review["targets"]))
+    # A multi-row change may take several approvals. Other holds still block
+    # every edit, and any outstanding review still prevents build and delivery.
+    require(
+        not source_holds(workspace, state, allow_pending=bool(plan.get("source_reviews"))),
+        "SOURCE_UNVERIFIED",
+        status="conflict",
+    )
     new = result(state)
     if new.get("comparison") and prev["rows"] != new["rows"]:
         state["comparison_review"] = dict(

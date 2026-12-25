@@ -17,6 +17,7 @@ def configure(commands):
     )
     p.add_argument("ref")
     p.add_argument("workspaces", type=Path, nargs="+")
+    p.add_argument("--registry", type=Path, help="Compare authorized uses with a trusted project UID list")
     p.set_defaults(handler=impact)
 
 
@@ -66,15 +67,39 @@ def impact(args):
 
     require(re.fullmatch(r"[\w.-]+@[1-9]\d*", args.ref), "INVALID_KNOWLEDGE")
     uses = {}
+    seen = set()
     for path in args.workspaces:
         state = Workspace(path).read()
+        require(state["project_uid"] not in seen, "DUPLICATE_PROJECT")
+        seen.add(state["project_uid"])
         if args.ref in state.get("knowledge", {}):
             uses[state["project_uid"]] = dict(
                 revision=state["content_rev"],
                 held=args.ref in invalid_knowledge(state),
                 files=sorted((state.get("bundle") or {}).get("hashes", {})),
             )
-    return dict(ref=args.ref, checked=len(args.workspaces), uses=uses)
+    result = dict(ref=args.ref, checked=len(seen), uses=uses)
+    if args.registry:
+        from .brief import decode, phrase
+        from .workspace import read_local
+
+        registry = decode(read_local(args.registry.parent, args.registry.name, 500_000))
+        require(
+            isinstance(registry, dict)
+            and registry.get("ref") == args.ref
+            and isinstance(registry.get("projects"), list)
+            and all(phrase(uid) for uid in registry["projects"])
+            and len(set(registry["projects"])) == len(registry["projects"]),
+            "INVALID_REGISTRY",
+        )
+        expected = set(registry["projects"])
+        result["inventory"] = dict(
+            matched=expected == uses.keys(),
+            unchecked=sorted(expected - seen),
+            no_longer_used=sorted((expected & seen) - uses.keys()),
+            unregistered=sorted(uses.keys() - expected),
+        )
+    return result
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,5 @@
 from base64 import b64encode
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -6,11 +7,14 @@ from tempfile import TemporaryDirectory
 from time import time
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from pptx import Presentation
 
 from nexusmith.brief import ROOT, Problem, decode, digest, encoded
-from nexusmith.changes import source_holds
+from nexusmith.changes import result, source_holds
+from nexusmith.inspection import check_inputs
 from nexusmith.evaluation import CASE
 from nexusmith.organization import access, approved_knowledge, select_template
 from nexusmith.outcomes import summarize
@@ -177,6 +181,21 @@ class Rollout(unittest.TestCase):
         self.issue(customer_id="another", project_id="beta", knowledge=[])
         results = command("knowledge-impact", "guide@2", original, second)
         self.assertEqual(sorted(use["held"] for use in results["uses"].values()), [False, True])
+        registry = self.root / "registry.json"
+        projects = list(results["uses"])
+        registry.write_bytes(encoded(dict(ref="guide@2", projects=projects)))
+        args = ("knowledge-impact", "guide@2", original)
+        audit = command(*args, second, "--registry", registry)
+        self.assertTrue(audit["inventory"]["matched"])
+        partial = command(*args, "--registry", registry)
+        self.assertEqual(partial["inventory"]["unchecked"], projects[1:])
+        self.assertFalse(partial["inventory"]["matched"])
+        registry.write_bytes(encoded(dict(ref="guide@2", projects=projects[:1])))
+        self.assertEqual(
+            command(*args, second, "--registry", registry)["inventory"]["unregistered"], projects[1:]
+        )
+        with self.assertRaisesRegex(Problem, "DUPLICATE_PROJECT"):
+            command(*args, original)
         self.assertNotIn("another", json.dumps(results))
         self.assertEqual(first_token, first_grant.read_bytes())
 
@@ -231,6 +250,97 @@ class Rollout(unittest.TestCase):
         self.assertNotIn(b"193765", two["ledger.json"])
         self.assertNotIn(b'"client"', two["ledger.json"])
         self.assertFalse(verify(w, w.read()))
+
+    def test_versioned_templates_isolate_industries_and_preserve_input_checks(self):
+        combinations = (("Orchard", "food"), ("Foundry", "steel"))
+        catalog = [
+            dict(template("renewal", customer, industry, color), version=version)
+            for (customer, industry), colors in zip(
+                combinations, (("183456", "297851"), ("533846", "804052"))
+            )
+            for version, color in zip(("1", "2"), colors)
+        ]
+        path = self.root / "catalog.json"
+        path.write_bytes(encoded(catalog))
+        for row in catalog:
+            customer, industry = row["customer"], row["industry"]
+            other = next(c for c, _ in combinations if c != customer)
+            version = "renewal@" + row["version"]
+            with self.subTest(customer=customer, version=version):
+                with self.assertRaisesRegex(Problem, "NO_AUTHORIZED_TEMPLATE"):
+                    select_template(catalog, other, industry, "internal", version)
+                spec = decode((ROOT / "examples/bakery.json").read_bytes())
+                spec["title"] = customer + " planning"
+                brief = self.root / "brief.json"
+                brief.write_bytes(encoded(spec))
+                case = self.root / (customer + row["version"])
+                self.issue(customer_id=customer)
+                self.assertEqual(
+                    command(
+                        "run",
+                        brief,
+                        "--mode",
+                        "Auto",
+                        "--customer",
+                        customer,
+                        "--project",
+                        "alpha",
+                        "--authority",
+                        self.authority,
+                        "--templates",
+                        path,
+                        "--template",
+                        version,
+                        "--industry",
+                        industry,
+                        "--out",
+                        case,
+                    )["status"],
+                    "ok",
+                )
+                workspace = Workspace(case)
+                state = workspace.read()
+                self.assertFalse(verify(workspace, state))
+                files = workspace.files(state["bundle"])
+                ledger = decode(files["ledger.json"])
+                self.assertEqual(ledger["template"]["digest"], digest(row))
+                for name in ("proposal.pptx", "proposal.docx", "estimate.xlsx"):
+                    with ZipFile(BytesIO(files[name])) as package:
+                        xml = b" ".join(package.read(f) for f in package.namelist() if f.endswith(".xml"))
+                    if name != "estimate.xlsx":
+                        self.assertIn(customer.encode(), xml)
+                    self.assertNotIn(other.encode(), xml)
+                    self.assertIn(row["accent"].encode(), xml)
+                    for foreign in catalog:
+                        if foreign != row:
+                            self.assertNotIn(foreign["accent"].encode(), xml)
+                slides = Presentation(BytesIO(files["proposal.pptx"])).slides
+                target = next(
+                    s
+                    for p in slides
+                    for s in p.shapes
+                    if s.name.startswith("input.") and s.name.endswith(".basis")
+                )
+                key = target.name.split(".")[1]
+                target.text = ""
+                (issue,) = check_inputs("proposal.pptx", slides, state["brief"], result(state))
+                self.assertEqual(issue["code"], "MISSING_CALCULATION_INPUT")
+                self.assertEqual(issue["ref"], ledger["entries"][key]["ref"])
+
+    def test_role_revocation_during_resume_denies_the_result(self):
+        from nexusmith.service import request
+
+        self.create()
+        state = self.w.read()
+
+        def during_read(s, _):
+            self.issue(revoked=True)
+            return {"title": s["brief"]["title"]}, False
+
+        with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
+            self.w.transact(request(state, "project.resume"), during_read)
+        with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
+            self.w.read()
 
     def test_only_approved_procedures_survive_between_projects(self):
         for override in (
