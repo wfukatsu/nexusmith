@@ -144,7 +144,20 @@ def price_evidence(spec, report):
     return [report["rows"][key] for key in keys]
 
 
+def require_active_inputs(workspace, state):
+    """Permit evidence corrections without exposing withdrawn external inputs."""
+    from .organization import invalid_knowledge
+    from .resources import holds
+
+    require(
+        not holds(workspace, state, allow_pending=True) and not invalid_knowledge(state),
+        "SOURCE_UNVERIFIED",
+        status="denied",
+    )
+
+
 def preview(workspace, state, req):
+    require_active_inputs(workspace, state)
     old = result(state)
     spec = deepcopy(state["brief"])
     nodes = spec["nodes"]
@@ -334,6 +347,7 @@ def revise(workspace, state, patch, reason):
     require(phrase(reason, 500) and state.get("workflow_id"), "INVALID_REVISION")
 
     def prepare(s, r):
+        require_active_inputs(workspace, s)
         require(
             not any(a["status"] == "running" for a in s.get("executions", {}).values()),
             "SPECIALIST_RUNNING",

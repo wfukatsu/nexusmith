@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from tempfile import TemporaryDirectory
 
 from .brief import Problem, decode, digest, require
 from .workspace import Workspace, read_local
@@ -139,9 +140,44 @@ def ingest(args):
     data = read_local(args.file.parent, args.file.name)
     path = w.inbox / args.file.name
     require(w.inbox.is_dir() and not w.inbox.is_symlink(), "INVALID_REFERENCE")
-    with path.open("xb") as f:
-        f.write(w.protect(data))
+    payload = w.protect(data)
+    with os.fdopen(os.open(path, os.O_EXCL | os.O_WRONLY | os.O_CREAT, 0o600), "wb") as f:
+        f.write(payload)
     return dict(name=path.name, version=digest(data), protected=w.sealed)
+
+
+def check_output(workspace, state, permission):
+    """Recheck the current grant, revision and sources after long-running work."""
+    from .changes import source_holds
+    from .organization import access
+
+    current = workspace.read()
+    access(current, permission)
+    require(
+        current["project_uid"] == state["project_uid"]
+        and current["workflow_rev"] == state["workflow_rev"]
+        and current["content_rev"] == state["content_rev"]
+        and not source_holds(workspace, current),
+        "RECHECK_REQUIRED",
+        status="denied",
+    )
+
+
+def write_output(workspace, state, directory, files, permission="export"):
+    """Keep incomplete plaintext private and discard it on failure or withdrawal."""
+    require(not os.path.lexists(directory), "DIRECTORY_NOT_EMPTY")
+    check_output(workspace, state, permission)
+    with TemporaryDirectory(dir=directory.parent) as scratch:
+        stage = Path(scratch) / "files"
+        stage.mkdir(mode=0o700)
+        for name, data in files.items():
+            require(Path(name).name == name and name not in ("", ".", ".."), "INVALID_REFERENCE")
+            fd = os.open(stage / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(data)
+        check_output(workspace, state, permission)
+        require(not os.path.lexists(directory), "DIRECTORY_NOT_EMPTY")
+        stage.rename(directory)
 
 
 def export(args):
@@ -159,8 +195,5 @@ def export(args):
         bundle = dict(bundle, directory=s["package"]["directory"])
     files = w.files(bundle)
     require({n: digest(v) for n, v in files.items()} == bundle["hashes"], "RECHECK_REQUIRED")
-    args.out.mkdir(mode=0o700, exist_ok=False)
-    for name, data in files.items():
-        with (args.out / name).open("xb") as stream:
-            stream.write(data)
+    write_output(w, s, args.out, files, "approve" if args.package else "export")
     return dict(directory=str(args.out), plaintext=True, files=list(files))

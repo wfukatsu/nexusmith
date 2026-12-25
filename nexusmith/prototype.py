@@ -6,6 +6,7 @@ from pathlib import Path
 from .brief import RATIO_UNITS, digest, encoded, require
 from .changes import result
 from .organization import access
+from .protection import check_output, write_output
 from .service import verify
 from .scene import scene
 from .workspace import Workspace, read_local
@@ -79,11 +80,9 @@ def prototype(args):
     if args.check:
         for name, data in files.items():
             require(read_local(args.check, name) == data, "STALE_PROTOTYPE", name)
+        check_output(w, s, "read")
     else:
-        args.out.mkdir(mode=0o700, exist_ok=False)
-        for name, data in files.items():
-            with (args.out / name).open("xb") as f:
-                f.write(data)
+        write_output(w, s, args.out, files)
     return dict(revision=s["content_rev"], files=list(files), plaintext=True, checked=bool(args.check))
 
 

@@ -127,6 +127,58 @@ class Followup(unittest.TestCase):
         self.assertFalse(self.w.read()["confirmations"])
         self.assertIsNone(self.w.read()["package"])
 
+    def test_expired_same_version_requires_new_observation_and_preserves_review(self):
+        self.start()
+        first = self.receipt("box", b"Original")
+        self.submit(first)
+        replacement = self.receipt("box", b"Correction")
+        replacement.update(version="2", retrieved_at="2026-01-02T00:00:00+00:00")
+        prior = self.submit(replacement)
+
+        def expire(state, _):
+            item = next(iter(state["imports"].values()))
+            item["valid_until"] = "2026-01-04T00:00:00+00:00"
+            return {}, True
+
+        self.w.transact(request(self.w.read(), "resource.receive"), expire)
+        with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+            self.submit(dict(replacement, retrieved_at="2026-01-03T00:00:00+00:00"))
+        fresh = dict(replacement, retrieved_at="2026-01-05T00:00:00+00:00")
+        for changed in ({"scope": "customer"}, {"bindings": {"line-1": "CR-001"}}):
+            with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+                self.submit(dict(fresh, **changed))
+        restored = self.submit(fresh)
+        self.assertTrue(restored["refreshed"])
+        self.assertTrue(restored["held"])
+        self.assertEqual(restored["ref"], prior["ref"])
+        self.assertTrue(self.submit(fresh)["reused"])
+        self.assertEqual(len(self.w.read()["imports"]), 1)
+        self.assertEqual(next(iter(self.w.read()["imports"].values()))["pending_targets"], ["F-012"])
+
+    def test_revocation_withholds_decision_details_and_change_previews(self):
+        self.start()
+        receipt = self.receipt("drive", b"Private input")
+        self.submit(receipt)
+
+        def mark(state, _):
+            state["decisions"] = [{"ref": "DEC-001@1", "decision": "Sensitive marker"}]
+            state["last_change"] = {"reason": "Sensitive marker"}
+            state["objections"] = [{"id": "OBJ-001", "reason": "Sensitive marker", "resolved": False}]
+            return {}, True
+
+        self.w.transact(request(self.w.read(), "resource.receive"), mark)
+        self.submit(dict(receipt, revoked=True))
+        for operation in ("resume", "status"):
+            result = command(operation, self.case)["result"]
+            self.assertEqual(result["held_sources"], ["EXT-001@1"])
+            self.assertNotIn(b"Sensitive marker", encoded(result))
+            self.assertIsNone(result["bundle"])
+            self.assertEqual(result["verdict"], "unknown")
+        preview = command("preview", self.case, "F-012", "150000000", "--reason", "Check")
+        self.assertEqual(preview["issues"][0]["code"], "SOURCE_UNVERIFIED")
+        self.assertIsNone(preview["result"])
+        self.assertFalse(self.w.read()["changes"])
+
     def test_extraction_rechecks_revocation_after_parsing_and_scopes_the_hold(self):
         self.start()
         first = self.receipt("drive", b"Restricted", "first.txt")
@@ -144,6 +196,55 @@ class Followup(unittest.TestCase):
         self.assertTrue(command("extract", self.case, "second.txt")["fragments"])
         with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
             command("extract", self.case, "FIRST.txt")
+
+    def test_no_partial_export_or_forge_on_late_revocation(self):
+        from nexusmith.protection import check_output
+
+        self.start()
+        receipt = self.receipt("github", b"Approved source")
+        self.submit(receipt)
+        self.assertEqual(command("build", self.case)["status"], "ok")
+        target = self.root / "output"
+        before = set(self.root.iterdir())
+        checks = []
+
+        def withdraw(workspace, state, permission):
+            checks.append(permission)
+            if len(checks) == 2:
+                self.submit(dict(receipt, revoked=True))
+            check_output(workspace, state, permission)
+
+        with patch("nexusmith.protection.check_output", side_effect=withdraw):
+            with self.assertRaisesRegex(Problem, "RECHECK_REQUIRED"):
+                command("export", self.case, "--out", target)
+        self.assertEqual(checks, ["export", "export"])
+        self.assertEqual(set(self.root.iterdir()), before)
+        with self.assertRaisesRegex(Problem, "RECHECK_REQUIRED"):
+            command("forge", self.case, "--out", target)
+        self.assertFalse(target.exists())
+
+    def test_output_respects_existing_files_and_private_modes(self):
+        self.start()
+        target = self.root / "out"
+        command("export", self.case, "--out", target)
+        for item in [target, *target.iterdir()]:
+            self.assertEqual(item.stat().st_mode & 0o077, 0)
+        original = (target / "analysis.md").read_bytes()
+        with self.assertRaisesRegex(Problem, "DIRECTORY_NOT_EMPTY"):
+            command("export", self.case, "--out", target)
+        self.assertEqual(original, (target / "analysis.md").read_bytes())
+
+    def test_vault_refusal_during_ingest_does_not_leave_an_empty_file(self):
+        key = Fernet(Fernet.generate_key())
+        with patch("nexusmith.protection.cipher", return_value=key):
+            self.start("--sealed", "--defer-build")
+            with (
+                patch.object(Workspace, "protect", side_effect=Problem("VAULT_KEY_REQUIRED")),
+                self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"),
+            ):
+                command("ingest", self.case, self.root / "brief.json")
+            self.assertFalse((self.w.inbox / "brief.json").exists())
+            self.assertTrue(command("ingest", self.case, self.root / "brief.json")["protected"])
 
     def test_legacy_import_history_blocks_an_old_filename(self):
         self.start()
@@ -194,6 +295,31 @@ class Followup(unittest.TestCase):
             self.assertTrue(self.submit(revoked, "--notice")["reused"])
         self.assertEqual(len(source_holds(self.w, self.w.read())), 6)
         self.assertEqual(command("build", self.case)["status"], "needs_input")
+
+    def test_later_events_during_revocation_require_a_new_grant_and_current_version(self):
+        self.start()
+        receipt = self.receipt("drive", b"Fictional offer")
+        self.submit(receipt)
+        identity = {k: receipt[k] for k in ("project_uid", "provider", "account", "resource")}
+        for day, event in ((2, "revoked"), (4, "revoked"), (6, "changed"), (8, "unavailable")):
+            observed = f"2026-01-{day:02}T00:00:00+00:00"
+            notice = dict(identity, event=event, observed_at=observed)
+            if event == "changed":
+                notice["version"] = "2"
+            self.assertTrue(self.submit(notice, "--notice")["held"])
+            self.assertTrue(self.submit(notice, "--notice")["reused"])
+            stale = dict(receipt, retrieved_at=f"2026-01-{day-1:02}T12:00:00+00:00")
+            with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+                self.submit(stale, "--reauthorized")
+            self.assertTrue(next(iter(self.w.read()["imports"].values()))["revoked"])
+        fresh = dict(receipt, retrieved_at="2026-01-09T00:00:00+00:00")
+        with self.assertRaisesRegex(Problem, "STALE_SOURCE"):
+            self.submit(fresh, "--reauthorized")
+        fresh["version"] = "2"
+        with self.assertRaisesRegex(Problem, "REAUTHORIZATION_REQUIRED"):
+            self.submit(fresh)
+        self.assertFalse(self.submit(fresh, "--reauthorized")["held"])
+        self.assertFalse(source_holds(self.w, self.w.read()))
 
     def test_architecture_holds_and_trace(self):
         self.start()
@@ -395,6 +521,45 @@ class Followup(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "INVALID_ROADMAP"):
             compute(self.spec)
 
+    def test_sealed_identity_history_and_replay_keep_identifiers_private(self):
+        with patch("nexusmith.protection.cipher", return_value=Fernet(Fernet.generate_key())):
+            state = self.start("--sealed", "--defer-build")
+            req = request(state, "resource.receive", operation_id="private-operation-001")
+            response = self.w.transact(req, lambda *_: ({"ok": True}, True))
+            self.assertEqual(self.w.transact(req, None), response)
+            with self.assertRaisesRegex(Problem, "OPERATION_CONFLICT"):
+                self.w.transact(dict(req, payload="changed"), None)
+            with self.assertRaisesRegex(Problem, "SCOPE_DENIED"):
+                self.w.transact(dict(req, customer_id="other"), None)
+            item = command("history", self.case)["history"][-1]
+            self.assertEqual((item["op"], item["intent"]), (req["operation_id"], digest(req)))
+            raw = self.w.db.read_bytes()
+            for marker in (state["project_uid"], item["op"], item["intent"], digest("sample"),
+                           digest("pilot"), digest(state["purpose"])):
+                self.assertNotIn(marker.encode(), raw)
+        with (
+            patch("nexusmith.protection.cipher", side_effect=Problem("VAULT_KEY_REQUIRED")),
+            self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"),
+        ):
+            self.w.history()
+
+    def test_legacy_sealed_case_remains_readable_and_writable_without_migration(self):
+        with patch("nexusmith.protection.cipher", return_value=Fernet(Fernet.generate_key())):
+            state = self.start("--sealed", "--defer-build")
+            with self.w.connect() as db:
+                db.execute("PRAGMA user_version=2")
+                db.execute("UPDATE identity SET uid=?, customer=?, project=?, purpose=?",
+                           (state["project_uid"], digest("sample"), digest("pilot"), digest(state["purpose"])))
+                for row in db.execute("SELECT seq,intent FROM log").fetchall():
+                    op, intent = self.w.unpack(row["intent"])
+                    db.execute("UPDATE log SET op=?,intent=? WHERE seq=?", (op, intent, row["seq"]))
+            req = request(state, "resource.receive")
+            response = self.w.transact(req, lambda *_: ({"legacy": True}, True))
+            self.assertEqual(self.w.transact(req, None), response)
+            self.assertEqual(self.w.history()[-1]["op"], req["operation_id"])
+            self.assertTrue(self.w.sealed)
+            self.assertFalse(self.w.private_metadata)
+
     def test_key_withdrawal_blocks_reads_in_the_same_host(self):
         from subprocess import CompletedProcess, TimeoutExpired
 
@@ -449,7 +614,16 @@ class Followup(unittest.TestCase):
             return command("knowledge-screen", path)
 
         self.assertEqual(check("EXAMPLE-inc 21")["flags"], ["known_identifier", "number_or_address"])
+        self.assertEqual(check("Ｅｘａｍｐｌｅ　ＩＮＣ")["flags"], ["known_identifier"])
         self.assertEqual(check("Hotel in the north")["flags"], ["identifying_combination"])
+        for text in ("See ｈｔｔｐｓ ： ／／ host", "Plan Ⅳ", "Item ⑴", "ＷＷＷ．example.org"):
+            self.assertEqual(check(text)["flags"], ["number_or_address"])
+        with self.assertRaisesRegex(Problem, "INVALID_SCREENING_INPUT"):
+            check("Example\u200bInc")
+        for group in (["---", "hotel"], ["HOTEL", "H.o.t.e.l"]):
+            path.write_bytes(encoded({"procedure": "A check", "identifiers": ["Name"], "combinations": [group]}))
+            with self.assertRaisesRegex(Problem, "INVALID_SCREENING_INPUT"):
+                command("knowledge-screen", path)
         self.assertEqual(check("Contact owner\uff20site")["flags"], ["number_or_address"])
         pack = self.root / "review"
         command("knowledge-screen", path, "--review-pack", pack)
@@ -499,6 +673,10 @@ class Followup(unittest.TestCase):
         result = command("scorecard", path)
         self.assertEqual(result["sessions"], 176)
         self.assertEqual(result["untested"], [])
+        self.assertEqual(
+            result["missing_host_coverage"],
+            {role: ["claude", "codex"] for role in ("B04", "D04", "S06")},
+        )
         self.assertEqual(result["passed"], [])
         self.assertEqual(len(result["unrated"]), 83)
         rows = decode(path.read_bytes())["benchmark_trials"]

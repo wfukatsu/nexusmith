@@ -8,10 +8,10 @@ from pptx import Presentation
 from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_ANCHOR
-from .brief import digest, require
+from .brief import digest, encoded, require
 from .changes import result
-from .discovery import save
 from .inspection import safe_office
+from .protection import check_output, write_output
 from .render import pages, recommendation_basis, SECTION
 from .service import verify
 from .workspace import Workspace
@@ -270,18 +270,13 @@ def forge(args):
     if args.check:
         require(not args.local, "INVALID_REQUEST")
         inspected = check_return(deck, workspace.read_file(workspace.inbox, args.check), bindings)
+        check_output(workspace, state, "verify")
         return dict(inspected, bindings=bindings)
-    args.out.mkdir(mode=0o700, exist_ok=False)
-    save(args.out, "deck.json", deck)
-    save(args.out, "bindings.json", bindings)
-    files = ["deck.json", "bindings.json"]
+    files = {"deck.json": encoded(deck), "bindings.json": encoded(bindings)}
     if args.local:
         raw = render_local(deck)
         inspected = check_return(deck, raw, bindings)
-        with (args.out / "proposal.pptx").open("xb") as stream:
-            stream.write(raw)
-        save(
-            args.out, "readback.json", dict(inspected, revision=bindings["rev"], source=bindings["source"])
-        )
-        files.extend(["proposal.pptx", "readback.json"])
-    return dict(slides=len(deck["slides"]), files=files, plaintext=True, delivery="held")
+        files["proposal.pptx"] = raw
+        files["readback.json"] = encoded(dict(inspected, revision=bindings["rev"], source=bindings["source"]))
+    write_output(workspace, state, args.out, files)
+    return dict(slides=len(deck["slides"]), files=list(files), plaintext=True, delivery="held")
