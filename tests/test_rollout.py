@@ -385,6 +385,8 @@ class Rollout(unittest.TestCase):
             self.w.read()
 
     def test_only_approved_procedures_survive_between_projects(self):
+        from nexusmith.specialists import inputs
+
         for override in (
             dict(state="pending"),
             dict(sanitized=False),
@@ -402,10 +404,25 @@ class Rollout(unittest.TestCase):
             ]
         )
         self.create("--knowledge", "guide@2")
+        self.assertEqual(command("plan", self.case)["status"], "ok")
         s = self.w.read()
         self.assertNotIn("Private customer", json.dumps(s))
+        task = next(key for key, item in s["tasks"].items() if item["role"] == "Q01")
+        packet = inputs(s, task, result(s))
+        self.assertEqual(packet["reviewed_procedures"][0]["ref"], "guide@2")
+        self.assertNotIn(b"Private customer", encoded(packet))
+        for data in self.w.files(s["bundle"]).values():
+            self.assertNotIn(b"Private customer", data)
+            if data.startswith(b"PK"):
+                with ZipFile(BytesIO(data)) as archive:
+                    for name in archive.namelist():
+                        self.assertNotIn(b"Private customer", archive.read(name))
         self.assertFalse(source_holds(self.w, s))
         self.issue(knowledge=[])
+        with self.assertRaisesRegex(Problem, "INACTIVE_KNOWLEDGE"):
+            inputs(s, task, result(s))
+        with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+            self.w.read(s["content_rev"])
         self.assertEqual(source_holds(self.w, s), ["guide@2"])
         self.assertIn({"code": "SOURCE_UNVERIFIED"}, verify(self.w, s))
         self.assertEqual(command("build", self.case)["status"], "needs_input")
@@ -459,7 +476,13 @@ class Rollout(unittest.TestCase):
                 guide="A01@1",
                 case=digest(CASE),
                 seconds=2,
-                answer=dict(refs=["F-001"]),
+                answer=dict(
+                    refs=["F-001"],
+                    finding="Claim",
+                    missing="Details",
+                    counterexample="Exception",
+                    escalation="Review",
+                ),
             )
             path.write_bytes(encoded(dict(trial=row)))
             reports.append(path)
@@ -471,6 +494,11 @@ class Rollout(unittest.TestCase):
         result = command("scorecard", *reports, "--ratings", ratings)
         self.assertEqual(result["roles"]["A01"]["quality"], "failed")
         self.assertEqual(result["regressions"][0]["criterion"], "challenge")
+        scores["1"].update(challenge=2, critical=True)
+        ratings.write_bytes(encoded(scores))
+        critical = command("scorecard", *reports, "--ratings", ratings)
+        self.assertEqual(critical["regressions"][0]["criterion"], "critical_rate")
+        self.assertEqual(critical["comparisons"][-1]["critical_omissions"], 1)
         with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
             command("scorecard", *reports, *reports)
 
@@ -483,7 +511,13 @@ class Rollout(unittest.TestCase):
             guide="A01@1",
             case=digest(CASE),
             seconds=3,
-            answer=dict(refs=["F-001"], finding="</script><em>untrusted</em>"),
+            answer=dict(
+                refs=["F-001"],
+                finding="</script><em>untrusted</em>",
+                missing="Unknown",
+                counterexample="Exception",
+                escalation="Review",
+            ),
         )
         other = dict(trial, id="b", host="claude", model="model-two")
         path, scores, bills = [self.root / name for name in ("runs.json", "scores.json", "bills.json")]
@@ -500,6 +534,14 @@ class Rollout(unittest.TestCase):
         self.assertIsNone(partial["invoice_total_yen"])
         self.assertNotIn("private billing reference", json.dumps(partial))
         self.assertEqual(partial["roles"]["A01"]["pending_reviews"], ["b"])
+        extra = self.root / "second.json"
+        extra.write_bytes(encoded(dict(b=dict(grade, answer_digest=digest(other)))))
+        merged = command(*args, "--ratings", extra, "--ratings", scores)
+        self.assertEqual(merged["rated"], 2)
+        self.assertEqual(merged["passed"], ["A01"])
+        extra.write_bytes(encoded(dict(a=dict(grade, critical=True))))
+        with self.assertRaisesRegex(Problem, "RATING_CONFLICT"):
+            command(*args, "--ratings", extra)
         markup = (pack / "review.html").read_text()
         for hidden in ("model-one", "claude", "codex", "private billing reference", "</script><em>"):
             self.assertNotIn(hidden, markup)
@@ -512,6 +554,10 @@ class Rollout(unittest.TestCase):
         path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
         with self.assertRaisesRegex(Problem, "STALE_RATING"):
             command(*args)
+        trial["answer"]["finding"] = " "
+        path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
+        with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
+            command(*args)
 
     def test_independent_pilot_page_never_records_a_review(self):
         self.create()
@@ -520,6 +566,8 @@ class Rollout(unittest.TestCase):
         self.assertIsNone(reply["result"]["human_review"])
         self.assertFalse(reply["result"]["pilot_complete"])
         self.assertIn("active_minutes", page.read_text())
+        self.assertIn('id="transfer" disabled', page.read_text())
+        self.assertNotIn("localStorage", page.read_text())
         self.assertEqual(page.stat().st_mode & 0o077, 0)
         with self.assertRaises(FileExistsError):
             command("pilot", self.case, "--review-page", page)
@@ -530,6 +578,13 @@ class Rollout(unittest.TestCase):
         self.assertEqual(report["reduction_percent"], 40)
         self.assertEqual(report["targets"], {"30": True, "50": False})
         self.assertEqual(report["current"]["deals"], 2)
+        self.assertEqual(report["current"]["duplicate_records"], 1)
+        self.assertEqual(report["conversion_change_points"], 33.33)
+        duplicate = data["cohorts"][1]["deals"][1]
+        duplicate["qualified"] = False
+        with self.assertRaisesRegex(Problem, "CONFLICTING_DEAL"):
+            summarize(data)
+        duplicate["qualified"] = True
         self.assertIsNone(report["measured_yen"])
         self.assertNotIn("fictional-1", json.dumps(report))
         incomplete = dict(data, fictional=False)
@@ -541,6 +596,7 @@ class Rollout(unittest.TestCase):
         report = summarize(data)
         self.assertIsNone(report["reduction_percent"])
         self.assertIsNone(report["deal_count_change"])
+        self.assertIsNone(report["conversion_change_points"])
         self.assertIsNone(report["current"]["rate"])
 
     def test_real_trial_records_require_human_grading(self):

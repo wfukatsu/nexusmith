@@ -35,12 +35,21 @@ def cohort(rows, as_of, minimum):
         ),
         "INVALID_DEAL",
     )
+    by_id = {}
+    for deal in deals:
+        require(by_id.setdefault(deal.key, deal) == deal, "CONFLICTING_DEAL")
     if (as_of - end).days < 90:
         return dict(reason="incomplete_observation", rate=None)
     n, c, d, rate = conversion(proposals, deals, start, end, as_of)
     if n < minimum:
         return dict(reason="insufficient_sample", rate=None)
-    return dict(proposals=n, converted=c, deals=d, rate=round(float(rate), 4))
+    return dict(
+        proposals=n,
+        converted=c,
+        deals=d,
+        rate=round(float(rate), 4),
+        duplicate_records=len(deals) - len(by_id),
+    )
 
 
 def summarize(data):
@@ -131,5 +140,17 @@ def summarize(data):
         prior=previous,
         current=current,
         deal_count_change=current["deals"] - previous["deals"] if known else None,
+        conversion_change_points=(
+            round(
+                100
+                * (
+                    current["converted"] / current["proposals"]
+                    - previous["converted"] / previous["proposals"]
+                ),
+                2,
+            )
+            if known
+            else None
+        ),
         comparable_cohorts=known,
     )

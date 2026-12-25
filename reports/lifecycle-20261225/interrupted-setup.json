@@ -1,0 +1,37 @@
+{
+  "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+  "results": [
+    {
+      "host": "codex",
+      "failed_install_blocked": true,
+      "wrong_marker_blocked": true,
+      "recovered": true,
+      "preserved_files": 8,
+      "python": "3.11.15"
+    },
+    {
+      "host": "codex",
+      "failed_install_blocked": true,
+      "wrong_marker_blocked": true,
+      "recovered": true,
+      "preserved_files": 8,
+      "python": "3.14.7"
+    },
+    {
+      "host": "claude",
+      "failed_install_blocked": true,
+      "wrong_marker_blocked": true,
+      "recovered": true,
+      "preserved_files": 8,
+      "python": "3.11.15"
+    },
+    {
+      "host": "claude",
+      "failed_install_blocked": true,
+      "wrong_marker_blocked": true,
+      "recovered": true,
+      "preserved_files": 8,
+      "python": "3.14.7"
+    }
+  ]
+}

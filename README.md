@@ -58,6 +58,7 @@ case_dir="$(mktemp -d)/maintenance"
 | [残課題17件の実装と検証](./reports/acceptance-20261225/README.md) | 調査予算、移行計画、法務照会、83役の実モデル評価、互換性と配布前の確認事項 |
 | [外部連携と配布前検査の再検証](./reports/integration-20261225/README.md) | Google Slides での訂正前後の実生成、外部原本の版管理、テンプレートの分離、Python 環境別の SBOM 照合 |
 | [確認票、Office と権限の追加検証](./reports/followup-20261225/README.md) | 人による確認と採点の手順、PowerPoint 全27枚、変更通知、両ホストの権限試験、配布保留の根拠 |
+| [旧版資料の利用制限と復旧試験](./reports/lifecycle-20261225/README.md) | 失効後の再利用防止、暗号化した案件の復元、導入中断からの復旧、採点と効果測定の検査結果 |
 | [架空の契約更新案件をレビューする](./docs/implementation.md#fictional-pilot) | モデルを呼び出さずに、追加調査から見積訂正、提案一式の検証、レビュー票の作成までを再現 |
 | [利用ガイド](./docs/guide.md) | 実行例、案件入力、専門家の回答、訂正と検証、運用上の制限 |
 | [コンセプト文書](./CONCEPT.md) | 解決したい課題、顧客提案の進め方、専門家と人の役割、開発ロードマップ |

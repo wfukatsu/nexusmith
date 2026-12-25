@@ -1,0 +1,32 @@
+[
+  {
+    "provider": "drive",
+    "old_copy": "denied",
+    "pending_copy": "held",
+    "local_revocation_replay": "idempotent",
+    "stale_receipt": "denied",
+    "build": "blocked",
+    "package": "blocked",
+    "export": "blocked"
+  },
+  {
+    "provider": "box",
+    "old_copy": "denied",
+    "pending_copy": "held",
+    "local_revocation_replay": "idempotent",
+    "stale_receipt": "denied",
+    "build": "blocked",
+    "package": "blocked",
+    "export": "blocked"
+  },
+  {
+    "provider": "gitlab",
+    "old_copy": "denied",
+    "pending_copy": "held",
+    "local_revocation_replay": "idempotent",
+    "stale_receipt": "denied",
+    "build": "blocked",
+    "package": "blocked",
+    "export": "blocked"
+  }
+]

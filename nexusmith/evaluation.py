@@ -45,7 +45,9 @@ def configure(commands):
         "scorecard", help="Report coverage and independent quality ratings by specialist"
     )
     p.add_argument("reports", type=Path, nargs="*")
-    p.add_argument("--ratings", type=Path)
+    p.add_argument(
+        "--ratings", action="append", type=Path, help="Repeat for independently saved score files"
+    )
     p.add_argument("--bills", type=Path, help="Private invoice entries by trial ID, independent of grades")
     p.add_argument(
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
@@ -163,9 +165,18 @@ def observations(doc):
         return
     if "trial" in doc:
         row = doc["trial"]
+        answer = row.get("answer")
         require(
-            row["answer"]["refs"]
-            and set(row["answer"]["refs"]) <= CASE.keys()
+            isinstance(answer, dict)
+            and isinstance(answer.get("refs"), list)
+            and answer["refs"]
+            and all(isinstance(ref, str) and ref in CASE for ref in answer["refs"])
+            and len(set(answer["refs"])) == len(answer["refs"])
+            and all(
+                isinstance(answer.get(k), str) and phrase(" ".join(answer[k].splitlines()), 4000)
+                for k in OUTPUT["properties"]
+                if k != "refs"
+            )
             and row["case"] == digest(CASE)
             and row["guide"].startswith(row["role"] + "@"),
             "INVALID_TRIAL",
@@ -207,8 +218,13 @@ def scorecard(args):
         )
         for k, v in guides.items()
     }
-    ratings = decode(args.ratings.read_bytes()) if args.ratings else {}
-    require(isinstance(ratings, dict), "INVALID_RATING")
+    ratings = {}
+    for path in args.ratings or []:
+        incoming = decode(path.read_bytes())
+        require(isinstance(incoming, dict), "INVALID_RATING")
+        for key, entry in incoming.items():
+            require(key not in ratings or encoded(entry) == encoded(ratings[key]), "RATING_CONFLICT")
+            ratings[key] = entry
     bills = decode(args.bills.read_bytes()) if getattr(args, "bills", None) else {}
     require(isinstance(bills, dict), "INVALID_BILL")
     seen = set()
@@ -223,9 +239,12 @@ def scorecard(args):
         for row in observations(doc):
             key = row["id"]
             require(
-                row["role"] in guides
+                phrase(key, 300)
+                and row["role"] in guides
                 and key not in seen
                 and row["host"] in ("codex", "claude")
+                and phrase(row["model"], 300)
+                and type(row["seconds"]) in (int, float)
                 and row["seconds"] >= 0,
                 "INVALID_TRIAL",
             )
@@ -290,7 +309,12 @@ def scorecard(args):
         save(
             args.review_pack,
             "ratings.json",
-            {key: dict(reviewer="", critical=None, **dict.fromkeys(RUBRIC)) for key in ordered},
+            {
+                key: dict(
+                    reviewer="", critical=None, answer_digest=fingerprints[key], **dict.fromkeys(RUBRIC)
+                )
+                for key in ordered
+            },
         )
         score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, guides, fingerprints)
     for target in roles.values():
@@ -313,15 +337,28 @@ def scorecard(args):
         entry.update(
             sessions=len(rows),
             rated=len(rated),
+            critical_omissions=sum(r["critical"] for r in rated) if rated else None,
+            critical_rate=mean(int(r["critical"]) for r in rated) if rated else None,
             mean_seconds=mean(r["seconds"] for r in rows),
             yen=sum(r["yen"] for r in rows) if all(r.get("yen") is not None for r in rows) else None,
             means={k: mean(r["scores"][k] for r in rated) for k in RUBRIC} if rated else {},
             deviation=pstdev(scores) if len(scores) > 1 else None,
         )
         summaries.append(entry)
-        if rated:
+        if rated and len(rated) == len(rows):
             prior = trends.get(group[:3])
             if prior:
+                if entry["critical_rate"] > prior["critical_rate"]:
+                    regressions.append(
+                        dict(
+                            role=group[0],
+                            host=group[1],
+                            case=group[2],
+                            criterion="critical_rate",
+                            previous=[prior["model"], prior["guide"], prior["critical_rate"]],
+                            current=[group[3], group[4], entry["critical_rate"]],
+                        )
+                    )
                 for k, score in entry["means"].items():
                     if score < prior["means"][k]:
                         regressions.append(

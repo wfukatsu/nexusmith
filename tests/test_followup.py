@@ -90,8 +90,76 @@ class Followup(unittest.TestCase):
                 self.assertFalse(source_holds(self.w, self.w.read()))
         self.assertEqual(len(self.w.read()["imports"]), 6)
         self.submit(dict(receipt, revoked=True))
-        with self.assertRaisesRegex(Problem, "VERSION_CONFLICT"):
+        with self.assertRaisesRegex(Problem, "REAUTHORIZATION_REQUIRED"):
             self.submit(receipt)
+
+    def test_retired_file_version_and_replay_stay_held_after_reauthorization(self):
+        self.start()
+        first = self.receipt("box", b"First line\nRetired note", "old.txt")
+        self.submit(first)
+        version = self.w.read()["content_rev"]
+        second = self.receipt("box", b"First line\nUpdated note", "new.txt")
+        second.update(version="2", retrieved_at="2026-02-01T00:00:00+00:00")
+        self.submit(second)
+        with self.assertRaisesRegex(Problem, "SUPERSEDED_SOURCE"):
+            command("extract", self.case, "old.txt")
+        with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+            self.w.read(version)
+        with self.assertRaisesRegex(Problem, "STALE_SOURCE"):
+            self.submit(dict(first, retrieved_at="2026-03-01T00:00:00+00:00"))
+        self.assertTrue(command("extract", self.case, "new.txt")["fragments"])
+        state = self.w.read()
+        req = request(state, "resource.receive")
+        self.w.transact(req, lambda *_: ({"result": "cached private output"}, False))
+        notice = {k: first[k] for k in ("project_uid", "provider", "account", "resource")}
+        self.submit(dict(notice, event="revoked", observed_at="2026-03-01T00:00:00+00:00"), "--notice")
+        latest = dict(second, retrieved_at="2026-04-01T00:00:00+00:00")
+        with self.assertRaisesRegex(Problem, "REAUTHORIZATION_REQUIRED"):
+            self.submit(dict(latest, version="3"))
+        with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+            self.submit(second, "--reauthorized")
+        with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+            self.w.transact(req, None)
+        self.assertTrue(self.submit(latest, "--reauthorized")["reauthorized"])
+        self.assertTrue(command("extract", self.case, "new.txt")["fragments"])
+        with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+            self.w.transact(req, None)
+        self.assertFalse(self.w.read()["confirmations"])
+        self.assertIsNone(self.w.read()["package"])
+
+    def test_extraction_rechecks_revocation_after_parsing_and_scopes_the_hold(self):
+        self.start()
+        first = self.receipt("drive", b"Restricted", "first.txt")
+        second = self.receipt("box", b"Authorized", "second.txt")
+        self.submit(first)
+        self.submit(second)
+
+        def race(*_):
+            self.submit(dict(first, revoked=True))
+            yield "line-1", "Restricted"
+
+        with patch("nexusmith.intake.fragments", side_effect=race):
+            with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+                command("extract", self.case, "first.txt")
+        self.assertTrue(command("extract", self.case, "second.txt")["fragments"])
+        with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+            command("extract", self.case, "FIRST.txt")
+
+    def test_legacy_import_history_blocks_an_old_filename(self):
+        self.start()
+        first = self.receipt("gitlab", b"Version one", "v1.txt")
+        self.submit(first)
+        second = self.receipt("gitlab", b"Version two", "v2.txt")
+        self.submit(dict(second, version="2", retrieved_at="2026-02-01T00:00:00+00:00"))
+
+        def legacy(state, _):
+            for item in state["imports"].values():
+                item.pop("prior_copies")
+            return {}, True
+
+        self.w.transact(request(self.w.read(), "resource.receive"), legacy)
+        with self.assertRaisesRegex(Problem, "SUPERSEDED_SOURCE"):
+            command("extract", self.case, "v1.txt")
 
     def test_connector_notices_hold_without_reopening_revoked_content(self):
         self.start()
@@ -397,6 +465,34 @@ class Followup(unittest.TestCase):
         self.assertEqual(row["procedure_digest"], result["procedure_digest"])
         self.assertIsNone(row["reviewer"])
         self.assertIsNone(row["combinations_checked"])
+        form = pack / "review.json"
+        args = ("knowledge-screen", path, "--review", form, "--owner", "writer")
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_KNOWLEDGE_REVIEW"):
+            command(*args)
+        row.update(
+            reviewer="Writer",
+            names_checked=True,
+            numbers_checked=True,
+            identifiers_checked=True,
+            combinations_checked=True,
+            findings=[],
+        )
+        form.write_bytes(encoded(row))
+        with self.assertRaisesRegex(Problem, "SELF_REVIEW_DENIED"):
+            command(*args)
+        row.update(reviewer="other", findings=["Private finding"])
+        form.write_bytes(encoded(row))
+        held = command(*args)
+        self.assertEqual(held["next"], "redact")
+        self.assertNotIn("Private finding", str(held))
+        row.update(findings=[])
+        form.write_bytes(encoded(row))
+        screened = command(*args)
+        self.assertFalse(screened["approved"])
+        self.assertEqual(screened["next"], "approval_required")
+        check("Changed procedure")
+        with self.assertRaisesRegex(Problem, "STALE_KNOWLEDGE_REVIEW"):
+            command(*args)
 
     def test_both_hosts_cover_every_role_without_implicit_human_scores(self):
         path = ROOT.parent / "reports/acceptance-20261225/trials.json"

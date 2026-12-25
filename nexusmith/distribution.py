@@ -16,7 +16,7 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from .brief import Problem, decode, encoded, require
-from .release import Component, PLUGIN_FILES, Release, Scan, Run, Finding, evidence
+from .release import Component, PILLOW_ADVISORY, PLUGIN_FILES, Release, Scan, Run, Finding, evidence
 from .workspace import read_local
 
 MODULES = """
@@ -159,8 +159,15 @@ def package_gaps(runtime, raw, row, release):
 
 def checked_scan(directory, release, scan):
     """Derive coverage from the requested hosts, not a caller's success flag."""
-    runtimes = {re.search(r"/python(\d+\.\d+)", host)[1] for host in release.hosts}
+    environments = {
+        (host.partition("@")[0], re.search(r"/python(\d+\.\d+)", host)[1]) for host in release.hosts
+    }
+    runtimes = {"3.11", "3.14"} | {runtime for _, runtime in environments}
     errors = []
+    for runtime in sorted(runtimes):
+        for host in ("codex", "claude"):
+            if (host, runtime) not in environments:
+                errors.append(f"missing {host} python{runtime} installation")
     found = {f.identifier: f for f in scan.findings}
     report_hash = ""
     invalid = (OSError, ValueError, TypeError, KeyError, AttributeError, Problem, RecursionError)
@@ -192,6 +199,15 @@ def checked_scan(directory, release, scan):
                     found.setdefault(key, Finding(key, "Review scanner finding", None))
                 raw = read_local(directory, f"sbom-{runtime}.cdx.json")
                 errors.extend(package_gaps(runtime, raw, row, release))
+                # Check every installed runtime even when the scanner omits a known advisory.
+                for component in decode(raw)["components"]:
+                    if canonicalize_name(
+                        component["name"]
+                    ) == "pillow" and PILLOW_ADVISORY.specifier.contains(
+                        component["version"], prereleases=True
+                    ):
+                        key = "CVE-2026-137940"
+                        found.setdefault(key, Finding(key, "Update Pillow and rescan both runtimes", None))
             except invalid:
                 errors.append(f"python{runtime}: missing or invalid SBOM or scanner data")
     except invalid:

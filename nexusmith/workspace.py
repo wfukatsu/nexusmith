@@ -133,7 +133,47 @@ class Workspace:
                 "SELECT snapshot FROM log WHERE rev=? ORDER BY seq DESC LIMIT 1", (rev,)
             ).fetchone()
             require(row, "INVALID_REFERENCE")
-            return self.unpack(row[0])
+            snapshot = self.unpack(row[0])
+            self.check_replay(current, snapshot)
+            return snapshot
+
+    def check_replay(self, current, snapshot):
+        """An old revision or cached operation cannot restore withdrawn evidence."""
+        from .changes import source_holds
+
+        imports = snapshot.get("imports", {})
+        if imports or snapshot.get("knowledge"):
+            require(
+                not source_holds(self, current)
+                and all(
+                    all(
+                        current.get("imports", {}).get(key, {}).get(field) == item[field]
+                        for field in ("ref", "retrieved_at", "digest")
+                    )
+                    for key, item in imports.items()
+                )
+                and snapshot.get("knowledge") == current.get("knowledge"),
+                "SOURCE_UNVERIFIED",
+                status="denied",
+            )
+
+    def prior_resources(self, state):
+        """Recover file/version pairs for cases written before receipts tracked prior copies."""
+        imports = state.get("imports", {})
+        prior = {
+            key: {tuple(pair) for pair in item.get("prior_copies", [])} for key, item in imports.items()
+        }
+        missing = {k for k, i in imports.items() if i["revision"] > 1 and "prior_copies" not in i}
+        if missing:
+            with self.connect() as db:
+                for row in db.execute("SELECT snapshot FROM log ORDER BY seq"):
+                    old = self.unpack(row[0])
+                    require(old["project_uid"] == state["project_uid"], "SCOPE_DENIED", status="denied")
+                    for key in missing:
+                        item = old.get("imports", {}).get(key)
+                        if item and item["revision"] < imports[key]["revision"]:
+                            prior[key].add((item["file"], item["version"]))
+        return prior
 
     def write_files(self, files, version):
         # New directories only. Interruption can leave an unreferenced draft but
@@ -187,10 +227,12 @@ class Workspace:
                 permission = operation_permission(state, req)
                 actor = access(state, permission)
                 previous = db.execute(
-                    "SELECT intent,receipt FROM log WHERE op=?", (req["operation_id"],)
+                    "SELECT intent,receipt,snapshot FROM log WHERE op=?", (req["operation_id"],)
                 ).fetchone()
                 if previous:
                     require(previous["intent"] == intent, "OPERATION_CONFLICT", status="conflict")
+                    if state.get("imports") or state.get("knowledge"):
+                        self.check_replay(state, self.unpack(previous["snapshot"]))
                     return self.unpack(previous["receipt"])
                 require(not create, "PROJECT_EXISTS", status="conflict")
             else:
