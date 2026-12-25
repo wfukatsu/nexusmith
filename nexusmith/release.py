@@ -9,6 +9,12 @@ import json
 import re
 from zipfile import BadZipFile, ZipFile
 
+from packaging.requirements import Requirement
+
+
+# https://github.com/advisories/GHSA-rr9w-vmjp-9cg9
+PILLOW_ADVISORY = Requirement("Pillow<=13.0.0")
+
 
 @dataclass(frozen=True)
 class Component:
@@ -52,6 +58,8 @@ class Scan:
     origin_verified: bool
     content_clean: bool
     findings: tuple[Finding, ...] = ()
+    coverage_errors: tuple[str, ...] = ()
+    report_sha256: str = ""
 
 
 @dataclass(frozen=True)
@@ -120,6 +128,7 @@ def assess(release, bundle, scan, runs, today):
         errors.append("incomplete inventory")
     if not (scan.sha256 == digest and scan.report and scan.database_version and scan.scan_complete is True):
         errors.append("missing or unrelated scan")
+    errors.extend(scan.coverage_errors)
     for check in ("licenses_ok", "origin_verified", "content_clean"):
         if getattr(scan, check) is not True:
             errors.append(check)
@@ -134,6 +143,14 @@ def assess(release, bundle, scan, runs, today):
             and date.fromisoformat(exception.recheck) > date.fromisoformat(today)
         ):
             errors.append(f"unresolved: {finding.identifier}")
+    # The advisory has no approved exception. An incomplete scan must not hide it.
+    blocker = "unresolved: CVE-2026-137940"
+    if blocker not in errors and any(
+        component.name.lower() == "pillow"
+        and PILLOW_ADVISORY.specifier.contains(component.version, prereleases=True)
+        for component in release.components
+    ):
+        errors.append(blocker)
     expected = set(product(release.hosts, release.old_cases, ("install", "upgrade", "recover", "rollback")))
     observed = {
         (r.host, r.old_case, r.action) for r in runs if r.sha256 == digest and r.passed is True and r.proof

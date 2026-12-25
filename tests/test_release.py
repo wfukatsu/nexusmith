@@ -2,11 +2,13 @@ from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
 import json
+import sys
 from pathlib import Path
 import tempfile
 import unittest
 from zipfile import ZipFile
 
+from nexusmith.distribution import verification_inputs
 from nexusmith.release import Component, ExceptionReview, Finding, Release, Scan, Run, assess, evidence
 from nexusmith.artifacts import Artifact, Confirmation
 from nexusmith.project import Project
@@ -35,6 +37,80 @@ class ReleaseTests(unittest.TestCase):
         args = dict(release=self.release, bundle=self.bundle, scan=self.scan,
                     runs=self.runs, today="2026-12-24")
         return assess(**dict(args, **changes))
+
+    def test_pillow_hold_does_not_depend_on_a_scanner_claim(self):
+        for version in ("12.3.0", "13.0.0"):
+            release = replace(self.release, components=(Component("Pillow", version, "MIT-CMU"),))
+            blocker = "unresolved: CVE-2026-137940"
+            self.assertIn(blocker, self.gate(release=release))
+            scan = replace(self.scan, findings=(Finding("CVE-2026-137940", "Recheck", None),))
+            self.assertEqual(self.gate(release=release, scan=scan).count(blocker), 1)
+
+    def test_installed_scan_coverage_is_checked_per_python(self):
+        source = Path(__file__).resolve().parents[1] / "reports/acceptance-20261225"
+        saved = json.loads((source / "evidence.json").read_text())
+        runtime = f"{sys.version_info.major}.{sys.version_info.minor}"
+        fixture = source / f"sbom-{runtime}.cdx.json"
+        components = tuple(
+            Component(c["name"], c["version"], "fixture")
+            for c in json.loads(fixture.read_text())["components"]
+        ) if fixture.exists() else self.release.components
+        release = replace(self.release, sha256=saved["sha256"], components=components)
+        _, clean, _ = verification_inputs(release, source / "evidence.json")
+        self.assertTrue(clean.scan_complete, clean.coverage_errors)
+        self.assertFalse(clean.licenses_ok)
+        self.assertFalse(clean.origin_verified)
+        self.assertFalse(clean.content_clean)
+        self.assertEqual([f.identifier for f in clean.findings], ["CVE-2026-137940"])
+        if fixture.exists():
+            different = replace(release, components=components[1:])
+            _, wrong, _ = verification_inputs(different, source / "evidence.json")
+            self.assertFalse(wrong.scan_complete)
+            self.assertIn("not installed", " ".join(wrong.coverage_errors))
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            saved["scan"]["findings"] = []
+            path = folder / "evidence.json"
+            path.write_text(json.dumps(saved))
+            for file in source.glob("sbom-*.cdx.json"):
+                (folder / file.name).write_bytes(file.read_bytes())
+
+            def check(mutate):
+                report = json.loads((source / "scan.json").read_text())
+                mutate(report, report["scans"][0], report["scans"][0]["packages"])
+                (folder / "scan.json").write_text(json.dumps(report))
+                return verification_inputs(release, path)[1]
+
+            for expected, mutate in (
+                ("missing python3.14", lambda d, r, p: d["scans"].pop()),
+                ("duplicate python3.11", lambda d, r, p: d["scans"].append(r)),
+                ("unexpected python3.13", lambda d, r, p: r.update(runtime="3.13")),
+                ("missing pkg:", lambda d, r, p: p.pop()),
+                ("duplicate scanner", lambda d, r, p: p.append(p[0])),
+                ("empty scanner", lambda d, r, p: p.clear()),
+                ("unexpected pkg:pypi/test@1", lambda d, r, p: p.append("pkg:pypi/test@1")),
+                ("SBOM hash mismatch", lambda d, r, p: r.update(sbom_sha256="wrong")),
+                ("scan for different candidate", lambda d, r, p: d.update(sha256="wrong")),
+            ):
+                with self.subTest(expected=expected):
+                    scan = check(mutate)
+                    self.assertFalse(scan.scan_complete)
+                    self.assertIn(expected, " ".join(scan.coverage_errors))
+                    self.assertIn("CVE-2026-137940", [f.identifier for f in scan.findings])
+            scan = check(lambda d, r, p: p.__setitem__(0, p[0].partition("@")[0] + "@0"))
+            self.assertTrue(any("missing pkg:" in issue for issue in scan.coverage_errors))
+            self.assertTrue(any("unexpected pkg:" in issue for issue in scan.coverage_errors))
+            sbom = folder / "sbom-3.11.cdx.json"
+            bom = json.loads(sbom.read_text())
+            bom["metadata"]["component"]["hashes"][0]["content"] = "other"
+            bom["components"][0]["version"] = "0"
+            bom["components"].append(bom["components"][-1])
+            sbom.write_text(json.dumps(bom))
+            scan = check(lambda d, r, p: r.update(sbom_sha256=sha256(sbom.read_bytes()).hexdigest()))
+            for message in ("SBOM for different candidate", "inconsistent SBOM PURL", "duplicate SBOM"):
+                self.assertIn(message, " ".join(scan.coverage_errors))
+            sbom.unlink()
+            self.assertIn("python3.11: missing", " ".join(check(lambda *_: None).coverage_errors))
 
     def test_at55_sbom_and_evidence_are_bound_to_the_artifact(self):
         self.assertFalse(self.gate())

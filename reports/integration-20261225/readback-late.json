@@ -1,0 +1,233 @@
+{
+  "revision": 2,
+  "spec_digest": "v1:sha256:b02fa32b73a4e8875cc108c0bd93cbf2d5ed7206b5600e6de425c432c3b1b21d",
+  "slides": 7,
+  "delivery": "held",
+  "warnings": [],
+  "locations": [
+    {
+      "slide": "s-001",
+      "table_row": 1,
+      "key": "REC-001",
+      "ref": null,
+      "basis": [
+        "CR-001@2",
+        "F-001@1",
+        "F-002@1",
+        "F-003@2"
+      ],
+      "source": "terms.txt lines-3-5 ae31f2ba37d6",
+      "unit": null,
+      "slide_id": 256,
+      "shape_id": 55,
+      "location": "slide-256/table-55/row-2"
+    },
+    {
+      "slide": "s-001",
+      "table_row": 2,
+      "key": "alternative",
+      "ref": null,
+      "basis": [],
+      "source": null,
+      "unit": null,
+      "slide_id": 256,
+      "shape_id": 55,
+      "location": "slide-256/table-55/row-3"
+    },
+    {
+      "slide": "s-002",
+      "table_row": 1,
+      "key": "F-001",
+      "ref": "F-001@1",
+      "basis": [],
+      "source": "S002-2 terms.txt line-2 ae31f2ba37d6",
+      "unit": "JPY",
+      "slide_id": 257,
+      "shape_id": 62,
+      "location": "slide-257/table-62/row-2"
+    },
+    {
+      "slide": "s-002",
+      "table_row": 2,
+      "key": "F-002",
+      "ref": "F-002@1",
+      "basis": [],
+      "source": "S003-2 quotes.txt line-2 211ea529a732",
+      "unit": "JPY",
+      "slide_id": 257,
+      "shape_id": 62,
+      "location": "slide-257/table-62/row-3"
+    },
+    {
+      "slide": "s-002",
+      "table_row": 3,
+      "key": "F-003",
+      "ref": "F-003@2",
+      "basis": [],
+      "source": "CHG-001 / correction of F-003@1 / quote-amendment.txt lines-1-2 9a66f0e4bb07",
+      "unit": "JPY",
+      "slide_id": 257,
+      "shape_id": 62,
+      "location": "slide-257/table-62/row-4"
+    },
+    {
+      "slide": "s-003",
+      "table_row": 1,
+      "key": "option.F-001",
+      "ref": "F-001@1",
+      "basis": [],
+      "source": "S002-2 terms.txt line-2 ae31f2ba37d6",
+      "unit": "JPY",
+      "slide_id": 258,
+      "shape_id": 69,
+      "location": "slide-258/table-69/row-2"
+    },
+    {
+      "slide": "s-003",
+      "table_row": 2,
+      "key": "option.F-002",
+      "ref": "F-002@1",
+      "basis": [],
+      "source": "S003-2 quotes.txt line-2 211ea529a732",
+      "unit": "JPY",
+      "slide_id": 258,
+      "shape_id": 69,
+      "location": "slide-258/table-69/row-3"
+    },
+    {
+      "slide": "s-003",
+      "table_row": 3,
+      "key": "option.F-003",
+      "ref": "F-003@2",
+      "basis": [],
+      "source": "CHG-001 / correction of F-003@1 / quote-amendment.txt lines-1-2 9a66f0e4bb07",
+      "unit": "JPY",
+      "slide_id": 258,
+      "shape_id": 69,
+      "location": "slide-258/table-69/row-4"
+    },
+    {
+      "slide": "s-004",
+      "table_row": 1,
+      "key": "operand.F-003",
+      "ref": "F-003@2",
+      "basis": [],
+      "source": "CHG-001 / correction of F-003@1 / quote-amendment.txt lines-1-2 9a66f0e4bb07",
+      "unit": "JPY",
+      "slide_id": 259,
+      "shape_id": 76,
+      "location": "slide-259/table-76/row-2"
+    },
+    {
+      "slide": "s-004",
+      "table_row": 2,
+      "key": "operand.F-004",
+      "ref": "F-004@1",
+      "basis": [],
+      "source": "S001-4 meeting.md line-4 504f9ae71f5d",
+      "unit": "JPY",
+      "slide_id": 259,
+      "shape_id": 76,
+      "location": "slide-259/table-76/row-3"
+    },
+    {
+      "slide": "s-004",
+      "table_row": 3,
+      "key": "CR-001",
+      "ref": "CR-001@2",
+      "basis": [
+        "F-003@2",
+        "F-004@1"
+      ],
+      "source": null,
+      "unit": "verdict",
+      "slide_id": 259,
+      "shape_id": 76,
+      "location": "slide-259/table-76/row-4"
+    },
+    {
+      "slide": "s-005",
+      "table_row": 1,
+      "key": "input.F-001",
+      "ref": "F-001@1",
+      "basis": [],
+      "source": "S002-2 terms.txt line-2 ae31f2ba37d6",
+      "unit": "JPY",
+      "slide_id": 260,
+      "shape_id": 83,
+      "location": "slide-260/table-83/row-2"
+    },
+    {
+      "slide": "s-005",
+      "table_row": 2,
+      "key": "input.F-002",
+      "ref": "F-002@1",
+      "basis": [],
+      "source": "S003-2 quotes.txt line-2 211ea529a732",
+      "unit": "JPY",
+      "slide_id": 260,
+      "shape_id": 83,
+      "location": "slide-260/table-83/row-3"
+    },
+    {
+      "slide": "s-006",
+      "table_row": 1,
+      "key": "input.F-003",
+      "ref": "F-003@2",
+      "basis": [],
+      "source": "CHG-001 / correction of F-003@1 / quote-amendment.txt lines-1-2 9a66f0e4bb07",
+      "unit": "JPY",
+      "slide_id": 261,
+      "shape_id": 90,
+      "location": "slide-261/table-90/row-2"
+    },
+    {
+      "slide": "s-006",
+      "table_row": 2,
+      "key": "input.F-004",
+      "ref": "F-004@1",
+      "basis": [],
+      "source": "S001-4 meeting.md line-4 504f9ae71f5d",
+      "unit": "JPY",
+      "slide_id": 261,
+      "shape_id": 90,
+      "location": "slide-261/table-90/row-3"
+    },
+    {
+      "slide": "s-007",
+      "table_row": 1,
+      "key": "challenge",
+      "ref": null,
+      "basis": [],
+      "source": "meeting.md line-7 504f9ae71f5d / terms.txt lines-3-5 ae31f2ba37d6",
+      "unit": null,
+      "slide_id": 262,
+      "shape_id": 97,
+      "location": "slide-262/table-97/row-2"
+    },
+    {
+      "slide": "s-007",
+      "table_row": 2,
+      "key": "next",
+      "ref": null,
+      "basis": [],
+      "source": null,
+      "unit": null,
+      "slide_id": 262,
+      "shape_id": 97,
+      "location": "slide-262/table-97/row-3"
+    },
+    {
+      "slide": "s-007",
+      "table_row": 3,
+      "key": "flow",
+      "ref": null,
+      "basis": [],
+      "source": null,
+      "unit": null,
+      "slide_id": 262,
+      "shape_id": 97,
+      "location": "slide-262/table-97/row-4"
+    }
+  ]
+}

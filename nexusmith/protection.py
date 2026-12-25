@@ -1,6 +1,5 @@
 """Opt-in protection at rest and explicit restrictions for model sessions."""
 
-from functools import lru_cache
 import os
 from pathlib import Path
 import re
@@ -10,8 +9,8 @@ from .brief import Problem, decode, digest, require
 from .workspace import Workspace, read_local
 
 
-@lru_cache(maxsize=4)
 def keyring(ref):
+    """Recheck access on every use, including retries within a long-lived host."""
     from cryptography.fernet import Fernet
 
     require(

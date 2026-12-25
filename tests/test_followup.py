@@ -1,12 +1,14 @@
 """Fictional data only. No live connector or model is required."""
 
 from io import BytesIO
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from pptx import Presentation
+from pptx.util import Inches
 from cryptography.fernet import Fernet
 
 from nexusmith.brief import ROOT, Problem, ROSTER, compute, decode, digest, encoded, load_roster
@@ -16,6 +18,7 @@ from nexusmith.inspection import inspect
 from nexusmith.playbooks import GUIDES, playbook
 from nexusmith.protection import model_access
 from nexusmith.resources import PROVIDERS
+from nexusmith.service import Service, request
 from nexusmith.specialists import Host, assess
 from nexusmith.workspace import Workspace
 from tests.test_operations import command
@@ -118,6 +121,94 @@ class Followup(unittest.TestCase):
         receipt.update(version="3", retrieved_at="2026-03-01T00:00:00+00:00", digest=digest(data))
         self.assertTrue(self.submit(receipt)["held"])
 
+    def test_external_correction_requires_review_of_changed_binding(self):
+        self.start()
+        first = self.receipt("drive", b"Annual quote: 120000000 JPY")
+        self.submit(first)
+        raw = b"Annual quote: 121000000 JPY"
+        (self.w.inbox / "source.txt").write_bytes(raw)
+        changed = dict(first, version="2", digest=digest(raw), retrieved_at="2026-02-01T00:00:00+00:00")
+        response = self.submit(changed)
+        self.assertEqual(response["pending_targets"], ["F-012"])
+        self.assertTrue(self.submit(changed)["held"])
+        self.assertIn("REC-001", response["affected"])
+        self.assertEqual(command("build", self.case)["status"], "needs_input")
+        self.submit(changed, "--interrupted")
+        changed["retrieved_at"] = "2026-03-01T00:00:00+00:00"
+        self.assertTrue(self.submit(changed)["held"])
+        proposed = command("preview", self.case, "F-012", "121000000", "--reason", "Verified quote")[
+            "result"
+        ]
+        self.assertEqual(
+            proposed["source_reviews"], [{"ref": response["ref"], "version": "2", "targets": ["F-012"]}]
+        )
+        self.assertTrue(source_holds(self.w, self.w.read()))
+        key = proposed["change_id"]
+        approval = Service(self.w, confirm=lambda *_: True).invoke(
+            request(self.w.read(), "approval.record", challenge_id=key, response="approve")
+        )
+        self.assertEqual(approval["status"], "ok")
+        self.assertEqual(command("apply", self.case, key)["status"], "ok")
+        self.assertFalse(source_holds(self.w, self.w.read()))
+        self.assertEqual(self.w.read()["brief"]["nodes"]["F-012"]["value"], "121000000")
+
+    def test_forge_fixture_preserves_links_and_rejects_stale_values_and_bad_footers(self):
+        fixture = ROOT.parent / "reports/integration-20261225/fixture.md"
+        self.spec = decode(fixture.read_text().split("```json\n")[1].split("```")[0].encode())
+        state = self.start("--profile", "technical")
+        deck, links = transfer(state)
+        figures = [slide["figures"][0] for slide in deck["slides"]]
+        self.assertEqual(len(figures), 10)
+        self.assertTrue(all(len(f["rows"]) >= 2 and len(f["headers"]) >= 3 for f in figures))
+        self.assertEqual(figures[3]["headers"][1:3], ["Benefit", "Risk"])
+        self.assertEqual([r[1] for r in figures[4]["rows"][:2]], ["510,000 JPY", "550,000 JPY"])
+        self.assertEqual([len(t["rows"]) for t in figures[5:9]], [2, 2, 2, 2])
+        self.assertEqual(len(links["bindings"]), 24)
+        book = Presentation(BytesIO(render_local(deck)))
+
+        def save():
+            stream = BytesIO()
+            book.save(stream)
+            return stream.getvalue()
+
+        slide = book.slides[6]
+        table = slide.shapes[-1]
+        footer = slide.shapes.add_textbox(Inches(12), Inches(7.1), Inches(0.5), Inches(0.25))
+        footer.text = "7"
+        original = save()
+        checked = check_return(deck, original, links)
+        self.assertFalse(checked["warnings"])
+        self.assertEqual(len(checked["locations"]), 24)
+        footer.text = "8"
+        with self.assertRaisesRegex(Problem, "UNBOUND_CLAIM"):
+            check_return(deck, save())
+        footer.text = "7"
+        footer.top = Inches(3)
+        with self.assertRaisesRegex(Problem, "UNBOUND_CLAIM"):
+            check_return(deck, save())
+        footer.top = Inches(7.1)
+        table.width = Inches(3)
+        table.left = Inches(2)
+        with self.assertRaisesRegex(Problem, "OUT_OF_BOUNDS"):
+            check_return(deck, save())
+        table.left = Inches(0.55)
+        table.table.cell(1, 3).text = ""
+        with self.assertRaisesRegex(Problem, "VALUE_MISMATCH"):
+            check_return(deck, save())
+        state["brief"]["nodes"]["F-003"].update(value="515000", source="Revised quote, line 3")
+        state["versions"]["F-003"] += 1
+        state["versions"]["CR-001"] += 1
+        state["content_rev"] += 1
+        revised, bindings = transfer(state)
+        with self.assertRaisesRegex(Problem, "VALUE_MISMATCH"):
+            check_return(revised, original)
+        verified = check_return(revised, render_local(revised), bindings)
+        updated = [row for row in verified["locations"] if row["ref"] == "F-003@2"]
+        self.assertEqual(len(updated), 8)
+        self.assertTrue(
+            all(row["unit"] == "JPY" and row["source"] == "Revised quote, line 3" for row in updated)
+        )
+
     def test_page_continuation_amount_and_note(self):
         self.start()
         (self.w.inbox / "table.pdf").write_bytes(b"synthetic-page-layout")
@@ -201,6 +292,23 @@ class Followup(unittest.TestCase):
         self.spec["roadmap"][0]["after"] = ["M02"]
         with self.assertRaisesRegex(Problem, "INVALID_ROADMAP"):
             compute(self.spec)
+
+    def test_key_withdrawal_blocks_reads_in_the_same_host(self):
+        from subprocess import CompletedProcess, TimeoutExpired
+
+        reference = "op://API Key/nexusmith-test/credential"
+        key = Fernet.generate_key()
+        with (
+            patch.dict(os.environ, NEXUSMITH_KEY_REF=reference),
+            patch(
+                "nexusmith.protection.subprocess.run", return_value=CompletedProcess([], 0, stdout=key)
+            ) as fetch,
+        ):
+            self.start("--sealed")
+            self.assertIsNotNone(self.w.read()["bundle"])
+            fetch.side_effect = TimeoutExpired("op", 25)
+            with self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"):
+                self.w.read()
 
     def test_live_policy_only_narrows_permission(self):
         policy = self.root / "policy.json"
