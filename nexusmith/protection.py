@@ -82,6 +82,13 @@ def model_access(state, host, role):
 
 
 def configure(commands):
+    p = commands.add_parser(
+        "access-check", help="Check the configured test key or project grant without writing files"
+    )
+    p.add_argument("--key", action="store_true", help="Test encryption and a fresh read from 1Password")
+    p.add_argument("--customer", help="Expected customer for the managed grant")
+    p.add_argument("--project", help="Expected project for the managed grant")
+    p.set_defaults(handler=access_check)
     p = commands.add_parser("ingest", help="Copy a selected file into a private project inbox")
     p.add_argument("workspace", type=Path)
     p.add_argument("file", type=Path)
@@ -93,6 +100,35 @@ def configure(commands):
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--package", action="store_true")
     p.set_defaults(handler=export)
+
+
+def access_check(args):
+    """A preflight for project creation, never a substitute for authorization at runtime."""
+    from .organization import access, read_authority
+
+    require(
+        bool(args.project) == bool(args.customer) and (args.key or args.project), "CHECK_TARGET_REQUIRED"
+    )
+    result = {"grant": "not_checked", "key": "not_checked"}
+    if args.project:
+        config = Path(os.environ.get("NEXUSMITH_AUTHORITY", ""))
+        require(config.is_absolute(), "AUTHORITY_REQUIRED", status="denied")
+        state = dict(
+            authority=read_authority(config),
+            customer_id=args.customer,
+            project_id=args.project,
+            purpose="internal_analysis",
+            project_uid="preflight",
+        )
+        access(state, "edit")
+        result["grant"] = "read_edit_verified"
+    if args.key:
+        probe = os.urandom(32)
+        require(
+            open_bytes(cipher().encrypt(probe)) == probe, "VAULT_AUTHENTICATION_FAILED", status="denied"
+        )
+        result["key"] = "round_trip_verified"
+    return result
 
 
 def ingest(args):

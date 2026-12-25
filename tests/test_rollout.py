@@ -144,6 +144,48 @@ class Rollout(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
             self.w.read()
 
+    def test_preflight_requires_managed_scoped_read_edit_and_independent_key_read(self):
+        from cryptography.fernet import Fernet
+
+        args = ("access-check", "--customer", "client", "--project", "alpha")
+        with patch.dict(os.environ, {"NEXUSMITH_AUTHORITY": ""}):
+            with self.assertRaisesRegex(Problem, "AUTHORITY_REQUIRED"):
+                command(*args)
+        with patch.dict(os.environ, {"NEXUSMITH_AUTHORITY": str(self.authority)}):
+            self.assertEqual(command(*args), {"grant": "read_edit_verified", "key": "not_checked"})
+            key = Fernet(Fernet.generate_key())
+            with patch("nexusmith.protection.cipher", return_value=key) as read:
+                self.assertEqual(
+                    command(*args, "--key"), {"grant": "read_edit_verified", "key": "round_trip_verified"}
+                )
+                self.assertEqual(read.call_count, 2)
+            with patch("nexusmith.protection.cipher", side_effect=[key, Problem("VAULT_KEY_REQUIRED")]):
+                with self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"):
+                    command("access-check", "--key")
+            for override in (
+                dict(project_id="other"),
+                dict(permissions=["read"]),
+                dict(permissions=["edit"]),
+                dict(permissions=["read", "edit", "edit"]),
+                dict(groups=[None]),
+                dict(groups=[""]),
+                dict(uid=float(os.getuid())),
+                dict(revoked=True),
+                dict(issued=False),
+            ):
+                self.issue(**override)
+                with patch("nexusmith.protection.cipher") as read:
+                    with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
+                        command(*args, "--key")
+                    read.assert_not_called()
+            self.assertFalse(self.case.exists())
+
+    def test_conflicting_knowledge_versions_cannot_retain_approval(self):
+        withdrawn = dict(self.note, state="retired")
+        for entries in ([self.note, withdrawn], [withdrawn, self.note], [dict(self.note, ref="guide@")]):
+            with self.assertRaisesRegex(Problem, "INVALID_KNOWLEDGE"):
+                approved_knowledge(self.issue(knowledge=entries))
+
     def test_pinned_issuer_and_cross_project_withdrawal(self):
         self.create("--knowledge", "guide@2")
         original = self.case
@@ -432,6 +474,56 @@ class Rollout(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
             command("scorecard", *reports, *reports)
 
+    def test_partial_blind_grading_and_independent_invoices(self):
+        trial = dict(
+            id="a",
+            role="A01",
+            host="codex",
+            model="model-one",
+            guide="A01@1",
+            case=digest(CASE),
+            seconds=3,
+            answer=dict(refs=["F-001"], finding="</script><em>untrusted</em>"),
+        )
+        other = dict(trial, id="b", host="claude", model="model-two")
+        path, scores, bills = [self.root / name for name in ("runs.json", "scores.json", "bills.json")]
+        path.write_bytes(encoded(dict(trial=trial)))
+        grade = dict(reviewer="fixture", critical=False, accuracy=2, evidence=2, challenge=2, scope=2)
+        scores.write_bytes(encoded(dict(a=dict(grade, answer_digest=digest(trial)))))
+        args = ("scorecard", path, "--ratings", scores)
+        self.assertNotIn("A01", command(*args)["passed"])
+        path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
+        bills.write_bytes(encoded(dict(b=dict(source="private billing reference", yen=70))))
+        pack = self.root / "blind"
+        partial = command(*args, "--bills", bills, "--review-pack", pack)
+        self.assertEqual((partial["rated"], partial["billed"]), (1, 1))
+        self.assertIsNone(partial["invoice_total_yen"])
+        self.assertNotIn("private billing reference", json.dumps(partial))
+        self.assertEqual(partial["roles"]["A01"]["pending_reviews"], ["b"])
+        markup = (pack / "review.html").read_text()
+        for hidden in ("model-one", "claude", "codex", "private billing reference", "</script><em>"):
+            self.assertNotIn(hidden, markup)
+        bills.write_bytes(encoded(dict(a=dict(source="line A", yen=0), b=dict(source="line B", yen=70))))
+        scores.write_bytes(encoded(dict(a=dict(grade, answer_digest=digest(trial)), b=grade)))
+        complete = command(*args, "--bills", bills)
+        self.assertEqual(complete["invoice_total_yen"], 70)
+        self.assertEqual(complete["passed"], ["A01"])
+        trial["answer"]["finding"] = "Changed after scoring"
+        path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
+        with self.assertRaisesRegex(Problem, "STALE_RATING"):
+            command(*args)
+
+    def test_independent_pilot_page_never_records_a_review(self):
+        self.create()
+        page = self.root / "review.html"
+        reply = command("pilot", self.case, "--review-page", page)
+        self.assertIsNone(reply["result"]["human_review"])
+        self.assertFalse(reply["result"]["pilot_complete"])
+        self.assertIn("active_minutes", page.read_text())
+        self.assertEqual(page.stat().st_mode & 0o077, 0)
+        with self.assertRaises(FileExistsError):
+            command("pilot", self.case, "--review-page", page)
+
     def test_fictional_matched_cohort_omits_ids_and_unknowns(self):
         data = decode((ROOT.parent / "tests/fixtures/outcomes.json").read_bytes())
         report = summarize(data)
@@ -440,6 +532,10 @@ class Rollout(unittest.TestCase):
         self.assertEqual(report["current"]["deals"], 2)
         self.assertIsNone(report["measured_yen"])
         self.assertNotIn("fictional-1", json.dumps(report))
+        incomplete = dict(data, fictional=False)
+        self.assertFalse(summarize(incomplete)["eligible_for_business_reporting"])
+        incomplete["cases"] = [dict(row, yen=100) for row in data["cases"]]
+        self.assertTrue(summarize(incomplete)["eligible_for_business_reporting"])
         data["cases"][0]["comparable"] = False
         data["as_of"] = "2026-07-05"
         report = summarize(data)

@@ -4,6 +4,7 @@ import base64
 import logging
 import os
 from pathlib import Path
+import re
 import time
 
 from cryptography.exceptions import InvalidSignature
@@ -11,6 +12,23 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .brief import Problem, decode, digest, encoded, require, phrase
 from .workspace import read_local
+
+
+def validate_authority(authority):
+    require(
+        isinstance(authority, dict)
+        and set(authority) == {"issuer", "public_key", "grant"}
+        and phrase(authority["issuer"])
+        and isinstance(authority["grant"], str)
+        and Path(authority["grant"]).is_absolute()
+        and isinstance(authority["public_key"], str),
+        "INVALID_AUTHORITY",
+    )
+    return authority
+
+
+def read_authority(config):
+    return validate_authority(decode(read_local(config.parent, config.name)))
 
 
 def signed(authority):
@@ -33,13 +51,19 @@ def signed(authority):
         now = time.time()
         require(
             claims["issuer"] == authority["issuer"]
+            and type(claims["uid"]) is int
             and claims["uid"] == os.getuid()
+            and all(type(claims[k]) in (int, float) for k in ("issued", "expires"))
             and claims["issued"] <= now < claims["expires"]
             and claims["expires"] - claims["issued"] <= 3600
             and claims["revoked"] is False
             and phrase(claims["subject"])
-            and isinstance(claims["permissions"], list)
-            and isinstance(claims["groups"], list),
+            and all(
+                isinstance(claims[k], list)
+                and all(phrase(value) for value in claims[k])
+                and len(set(claims[k])) == len(claims[k])
+                for k in ("permissions", "groups")
+            ),
             "GRANT_DENIED",
             status="denied",
         )
@@ -94,10 +118,23 @@ def operation_permission(state, req):
 
 def approved_knowledge(grant):
     entries = {}
-    for item in grant.get("knowledge", []):
+    seen = set()
+    candidates = grant.get("knowledge", [])
+    require(isinstance(candidates, list), "INVALID_KNOWLEDGE")
+    for item in candidates:
+        # A withdrawn copy of the same version must never leave an approved copy active.
+        require(
+            isinstance(item, dict)
+            and phrase(item.get("ref"), 500)
+            and re.fullmatch(r"[\w.-]+@[1-9]\d*", item["ref"])
+            and item["ref"] not in seen,
+            "INVALID_KNOWLEDGE",
+        )
+        seen.add(item["ref"])
         if not (
             item.get("scope") in grant["groups"]
             and item.get("state") == "approved"
+            and type(item.get("expires")) in (int, float)
             and item.get("expires", 0) > time.time()
             and item.get("sanitized") is True
             and item.get("reidentification_reviewed") is True
@@ -105,7 +142,6 @@ def approved_knowledge(grant):
             and all(phrase(item.get(k), 500) for k in ("ref", "owner", "approver", "test", "procedure"))
         ):
             continue
-        require("@" in item["ref"] and item["ref"] not in entries, "INVALID_KNOWLEDGE")
         entries[item["ref"]] = {k: item[k] for k in ("ref", "scope", "procedure", "expires")}
     return entries
 
@@ -127,14 +163,7 @@ def enroll(state, policy):
         require(not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied")
         require("knowledge" not in policy, "GRANT_DENIED", status="denied")
         return None
-    authority = policy["authority"]
-    require(
-        isinstance(authority, dict)
-        and set(authority) == {"issuer", "public_key", "grant"}
-        and phrase(authority["issuer"])
-        and Path(authority["grant"]).is_absolute(),
-        "INVALID_AUTHORITY",
-    )
+    authority = validate_authority(policy["authority"])
     state.update(authority=authority, authors=[], actors=[])
     grant = access(state, "edit")
     approved = approved_knowledge(grant)
@@ -245,14 +274,7 @@ def attach(args, request):
     managed = os.environ.get("NEXUSMITH_AUTHORITY")
     if args.authority or managed:
         config = args.authority or Path(managed)
-        authority = decode(read_local(config.parent, config.name))
-        require(
-            set(authority) == {"issuer", "public_key", "grant"}
-            and phrase(authority["issuer"])
-            and Path(authority["grant"]).is_absolute(),
-            "INVALID_AUTHORITY",
-        )
-        policy["authority"] = authority
+        policy["authority"] = read_authority(config)
     if args.knowledge:
         require(args.authority or managed, "GRANT_DENIED", status="denied")
         policy["knowledge"] = args.knowledge

@@ -46,6 +46,7 @@ def configure(commands):
     )
     p.add_argument("reports", type=Path, nargs="*")
     p.add_argument("--ratings", type=Path)
+    p.add_argument("--bills", type=Path, help="Private invoice entries by trial ID, independent of grades")
     p.add_argument(
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
     )
@@ -207,19 +208,18 @@ def scorecard(args):
         for k, v in guides.items()
     }
     ratings = decode(args.ratings.read_bytes()) if args.ratings else {}
+    require(isinstance(ratings, dict), "INVALID_RATING")
+    bills = decode(args.bills.read_bytes()) if getattr(args, "bills", None) else {}
+    require(isinstance(bills, dict), "INVALID_BILL")
     seen = set()
     blinded = {}
+    fingerprints = {}
     grouped = defaultdict(list)
     trends = {}
     regressions = []
     for path in args.reports:
         doc = decode(path.read_bytes())
-        if getattr(args, "review_pack", None):
-            for trial in doc.get("benchmark_trials", [doc["trial"]] if "trial" in doc else []):
-                if trial["guide"] == guides[trial["role"]]["id"]:
-                    blinded[trial["id"]] = dict(
-                        role=trial["role"], guide=trial["guide"], answer=trial["answer"]
-                    )
+        trials = {t["id"]: t for t in doc.get("benchmark_trials", [doc["trial"]] if "trial" in doc else [])}
         for row in observations(doc):
             key = row["id"]
             require(
@@ -231,22 +231,44 @@ def scorecard(args):
             )
             seen.add(key)
             target = roles[row["role"]]
+            if getattr(args, "review_pack", None) and key in trials and row["guide"] == target["guide"]:
+                blinded[key] = dict(role=row["role"], guide=row["guide"], answer=trials[key]["answer"])
+                fingerprints[key] = digest(trials[key])
             target["sessions"].append(row)
             group = tuple(row[k] for k in ("role", "host", "case", "model", "guide"))
             grouped[group].append(row)
+            if key in bills:
+                invoice = bills[key]
+                require(
+                    isinstance(invoice, dict)
+                    and type(invoice.get("yen")) is int
+                    and invoice["yen"] >= 0
+                    and phrase(invoice.get("source"), 500),
+                    "INVALID_BILL",
+                )
+                row["yen"] = invoice["yen"]
             if key not in ratings:
                 continue
             rating = ratings[key]
             require(
-                phrase(rating["reviewer"])
-                and type(rating["critical"]) is bool
-                and all(type(rating[k]) is int and 0 <= rating[k] <= 2 for k in RUBRIC)
+                isinstance(rating, dict)
+                and phrase(rating.get("reviewer"))
+                and type(rating.get("critical")) is bool
+                and all(type(rating.get(k)) is int and 0 <= rating[k] <= 2 for k in RUBRIC)
                 and (rating.get("yen") is None or type(rating["yen"]) is int and rating["yen"] >= 0),
                 "INVALID_RATING",
             )
+            if "answer_digest" in rating:
+                require(
+                    key in trials and rating["answer_digest"] == digest(trials[key]),
+                    "STALE_RATING",
+                )
             row["scores"] = {k: rating[k] for k in RUBRIC}
             row["critical"] = rating["critical"]
-            row["yen"] = rating.get("yen")
+            if key in bills:
+                require(rating.get("yen") in (None, row["yen"]), "BILL_CONFLICT")
+            else:
+                row["yen"] = rating.get("yen")
             row["passed"] = (
                 not rating["critical"]
                 and min(row["scores"].values()) > 0
@@ -257,7 +279,10 @@ def scorecard(args):
                     "failed" if not row["passed"] or target["quality"] == "failed" else "passed"
                 )
     require(set(ratings) <= seen, "UNKNOWN_TRIAL")
+    require(set(bills) <= seen, "UNKNOWN_TRIAL")
     if getattr(args, "review_pack", None):
+        from .review_forms import score_page
+
         require(blinded, "NO_CURRENT_TRIALS")
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
         ordered = dict(sorted(blinded.items()))
@@ -267,6 +292,7 @@ def scorecard(args):
             "ratings.json",
             {key: dict(reviewer="", critical=None, **dict.fromkeys(RUBRIC)) for key in ordered},
         )
+        score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, guides, fingerprints)
     for target in roles.values():
         current = [
             r
@@ -274,9 +300,11 @@ def scorecard(args):
             if r["guide"] == target["guide"] and r["case"] == target["fixture"]
         ]
         target["pending_reviews"] = [r["id"] for r in current if "scores" not in r]
-        if target["quality"] == "passed" and target["pending_reviews"]:
-            target["quality"] = "unrated"
         target["current_hosts"] = sorted({r["host"] for r in current})
+        if target["quality"] == "passed" and (
+            target["pending_reviews"] or len(target["current_hosts"]) < 2
+        ):
+            target["quality"] = "unrated"
     summaries = []
     for group, rows in grouped.items():
         rated = [r for r in rows if "scores" in r]
@@ -312,6 +340,10 @@ def scorecard(args):
         rubric=list(RUBRIC),
         total=len(roles),
         sessions=len(seen),
+        rated=len(ratings),
+        billed=len(bills),
+        invoice_total_yen=sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
+        failed=[k for k, v in roles.items() if v["quality"] == "failed"],
         untested=[k for k, v in roles.items() if not v["sessions"]],
         missing_host_coverage={
             k: sorted({"codex", "claude"} - set(v["current_hosts"]))

@@ -1,0 +1,14 @@
+{
+  "preflight": "read_edit_verified",
+  "create": "ok",
+  "resume": "ok",
+  "self_review": "denied",
+  "self_approval": "denied",
+  "independent_verification": "ok",
+  "after_role_change": "denied",
+  "other_project": "denied",
+  "revoked_build": "denied",
+  "revoked_resume": "denied",
+  "revoked_package": "denied",
+  "removed_grant": "denied"
+}

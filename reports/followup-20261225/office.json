@@ -1,0 +1,123 @@
+{
+  "fictional": true,
+  "normalization": [
+    "NFKC",
+    "ignore whitespace",
+    "PowerPoint PDF Risk label U+0336 mapped to U+2014"
+  ],
+  "application": "Microsoft PowerPoint for Mac 16.118.1",
+  "os": "macOS 27.3",
+  "exports": [
+    {
+      "deck": "FictionalRenewal",
+      "pptx_sha256": "675b51e2cf15b33f213a1c715f314ef4db3d6ed92da44cce5af9a2498f0ef47c",
+      "pdf_sha256": "f5443427f91402dca94fedda704f8624fbabc89084f63c389ebe1579bc85e5f9",
+      "pages": 10,
+      "text_blocks": 78,
+      "unmatched_blocks": 0,
+      "amounts_jpy": [
+        600000,
+        525000,
+        510000,
+        550000
+      ],
+      "tax_included": false,
+      "formula": "=C2<=C3",
+      "flow": [
+        "Compare service terms",
+        "Check costs against cap",
+        "Select Plan C",
+        "Schedule transition"
+      ],
+      "edges": [
+        [
+          "n0",
+          "n1"
+        ],
+        [
+          "n1",
+          "n2"
+        ],
+        [
+          "n2",
+          "n3"
+        ]
+      ],
+      "ledger_sha256": "f923f25b42417fe366f9a1204bc9023603adf81c332fef47b2511553f889d46c"
+    },
+    {
+      "deck": "TechnicalTables",
+      "pptx_sha256": "933519fefd97269715a3c79c95d9fbb84021e419c144c372b1ff83fca49ae8c7",
+      "pdf_sha256": "6ad9a15243c652407c259c514fe5a7e4047009bdc93476b1d5379269687a711c",
+      "pages": 10,
+      "text_blocks": 122,
+      "unmatched_blocks": 0,
+      "amounts_jpy": [
+        600000,
+        525000,
+        510000,
+        550000
+      ],
+      "tax_included": false,
+      "formula": "=C2<=C3",
+      "flow": [
+        "Compare service terms",
+        "Check costs against cap",
+        "Select Plan C",
+        "Schedule transition"
+      ],
+      "edges": [
+        [
+          "n0",
+          "n1"
+        ],
+        [
+          "n1",
+          "n2"
+        ],
+        [
+          "n2",
+          "n3"
+        ]
+      ],
+      "ledger_sha256": "f923f25b42417fe366f9a1204bc9023603adf81c332fef47b2511553f889d46c"
+    },
+    {
+      "deck": "CorrectedProposal",
+      "pptx_sha256": "e282dbe61485e2cd3cd47a17fe9bc2288bd15251140b591e08b7249ce555d54a",
+      "pdf_sha256": "9feef9245be51d940d73e2760a48c0569b78920fcc0e6d94219bb1257b0d291b",
+      "pages": 7,
+      "text_blocks": 57,
+      "unmatched_blocks": 0,
+      "amounts_jpy": [
+        600000,
+        525000,
+        515000,
+        550000
+      ],
+      "tax_included": false,
+      "formula": "=C2<=C3",
+      "flow": [
+        "Compare service terms",
+        "Check costs against cap",
+        "Select Plan C",
+        "Schedule transition"
+      ],
+      "edges": [
+        [
+          "n0",
+          "n1"
+        ],
+        [
+          "n1",
+          "n2"
+        ],
+        [
+          "n2",
+          "n3"
+        ]
+      ],
+      "ledger_sha256": "8a42393d81dae2d376a99187d4ec5e2b5896f54e104930946080d45202c70e6e"
+    }
+  ]
+}

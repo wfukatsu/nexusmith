@@ -25,7 +25,14 @@ def cohort(rows, as_of, minimum):
         Deal(d["id"], d["proposal"], date.fromisoformat(d["date"]), d["qualified"]) for d in rows["deals"]
     ]
     require(
-        all(type(d.qualified) is bool and d.proposal in {p.key for p in proposals} for d in deals),
+        all(phrase(p.key) and p.presented <= as_of for p in proposals)
+        and all(
+            phrase(d.key)
+            and type(d.qualified) is bool
+            and d.accepted <= as_of
+            and d.proposal in {p.key for p in proposals}
+            for d in deals
+        ),
         "INVALID_DEAL",
     )
     if (as_of - end).days < 90:
@@ -41,6 +48,7 @@ def summarize(data):
     rows = data["cases"]
     require(
         type(data["fictional"]) is bool
+        and all(phrase(c["id"]) for c in rows)
         and len({c["id"] for c in rows}) == len(rows)
         and all(phrase(policy[k], 500) for k in ("scope", "quality", "qualified"))
         and type(policy["minimum"]) is int
@@ -100,7 +108,7 @@ def summarize(data):
             limits.append(cohort_row["reason"])
     return dict(
         limitations=limits,
-        eligible_for_business_reporting=not data["fictional"] and known and change is not None,
+        eligible_for_business_reporting=not limits and known and change is not None,
         observation_days=90,
         human_totals={stage: sum(t.values()) for stage, t in times.items()} if enough else None,
         quality_change=round((total("quality_after") - total("quality_before")) / len(matched), 2)
