@@ -1,0 +1,286 @@
+{
+  "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+  "hosts": [
+    "codex@0.172.0/macos-27.3/python3.11.15",
+    "codex@0.172.0/macos-27.3/python3.14.7",
+    "claude@2.1.358/macos-27.3/python3.11.15",
+    "claude@2.1.358/macos-27.3/python3.14.7"
+  ],
+  "old_cases": [
+    "13975bd",
+    "63ae9cd"
+  ],
+  "runs": [
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#1"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#1"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#1"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#1"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#2"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#2"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#2"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#2"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#3"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#3"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#3"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#3"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#4"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#4"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#4"
+    },
+    {
+      "host": "codex@0.172.0/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#4"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#5"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#5"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#5"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#5"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#6"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#6"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#6"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.11.15",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#6"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#7"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#7"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#7"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "13975bd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#7"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "install",
+      "passed": true,
+      "proof": "compatibility.json#8"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "upgrade",
+      "passed": true,
+      "proof": "compatibility.json#8"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "recover",
+      "passed": true,
+      "proof": "compatibility.json#8"
+    },
+    {
+      "host": "claude@2.1.358/macos-27.3/python3.14.7",
+      "old_case": "63ae9cd",
+      "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+      "action": "rollback",
+      "passed": true,
+      "proof": "compatibility.json#8"
+    }
+  ],
+  "scan": {
+    "sha256": "f45d7f18c97960f58763bd365dcfecc09d85d827cc2fbd3bd4a3f340ec456801",
+    "database_version": "Trivy DB v2 updated 2026-12-24T19:11:03Z",
+    "report": "scan.json",
+    "scan_complete": true,
+    "licenses_ok": false,
+    "origin_verified": false,
+    "content_clean": false,
+    "findings": [
+      {
+        "identifier": "CVE-2026-137940",
+        "remediation": "Upgrade to a fixed Pillow build and rescan both installed runtimes."
+      }
+    ]
+  }
+}

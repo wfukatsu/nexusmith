@@ -27,6 +27,9 @@ def configure(commands):
     options.add_argument(
         "--notice", action="store_true", help="Process a scoped metadata-only notice from a trusted host"
     )
+    options.add_argument(
+        "--reauthorized", action="store_true", help="Record a fresh host grant after revocation"
+    )
     p.set_defaults(handler=receive)
     p = commands.add_parser(
         "fit", help="Reconcile independent, source-linked assessments of Scalar requirements"
@@ -181,10 +184,16 @@ def receive(args):
     if getattr(args, "notice", False):
         return record_notice(workspace, state, key, receipt)
     require(type(receipt["revoked"]) is bool)
+    renewed = getattr(args, "reauthorized", False)
+    prior = {}
+    if not receipt["revoked"] and not getattr(args, "interrupted", False):
+        prior = workspace.prior_resources(state)
 
     def register(s, r):
         sources = s.setdefault("imports", {})
         old = sources.get(key)
+        if renewed:
+            require(old and old["revoked"] and not receipt["revoked"], "INVALID_REAUTHORIZATION")
         if receipt["revoked"] or getattr(args, "interrupted", False):
             require(old, "INVALID_REFERENCE")
             reason = "revoked" if receipt["revoked"] else "interrupted"
@@ -209,6 +218,10 @@ def receive(args):
         }
         require(set(receipt) == required | identity.keys(), "INVALID_RECEIPT")
         require(phrase(receipt["version"], 140) and receipt["scope"] in ("internal", "customer"))
+        copies = prior.get(key, set())
+        if old:
+            require(not old["revoked"] or renewed, "REAUTHORIZATION_REQUIRED", status="denied")
+            require(all(version != receipt["version"] for _, version in copies), "STALE_SOURCE")
         now = datetime.now(timezone.utc)
         retrieved = datetime.fromisoformat(receipt["retrieved_at"])
         until = datetime.fromisoformat(receipt["valid_until"])
@@ -246,6 +259,27 @@ def receive(args):
                 unconfirmed.extend(sorted(missing))
         require(len(encoded(selected)) <= 100_000, "TOO_MANY_FRAGMENTS")
         if old and old["version"] == receipt["version"]:
+            if renewed:
+                require(
+                    retrieved > datetime.fromisoformat(old["revoked_at"])
+                    and all(
+                        old[k] == v
+                        for k, v in receipt.items()
+                        if k not in ("retrieved_at", "valid_until", "revoked")
+                    ),
+                    "FRESH_RECEIPT_REQUIRED",
+                )
+                old.update(receipt, interrupted=False)
+                for field in ("notice", "revoked_at", "expected_version"):
+                    old.pop(field, None)
+                invalidate(s)
+                s["content_rev"] += 1
+                return dict(
+                    ref=old["ref"],
+                    reauthorized=True,
+                    held=bool(old.get("unconfirmed") or old.get("pending_targets")),
+                    **impact(s, bindings.values()),
+                ), True
             if old.get("interrupted"):
                 require(
                     not old["revoked"]
@@ -272,6 +306,7 @@ def receive(args):
             ), False
         pending = set()
         if old:
+            copies.add((old["file"], old["version"]))
             require(
                 datetime.fromisoformat(receipt["retrieved_at"])
                 > datetime.fromisoformat(old.get("revoked_at", old["retrieved_at"])),
@@ -289,6 +324,7 @@ def receive(args):
         ref = f"EXT-{index:03}@{revision}"
         sources[key] = dict(
             receipt,
+            prior_copies=[list(pair) for pair in sorted(copies)],
             ref=ref,
             index=index,
             revision=revision,
@@ -359,5 +395,6 @@ def citations(state):
     return [
         {k: row[k] for k in ("ref", "provider", "resource", "version", "scope", "bindings", "excerpts")}
         for row in state.get("imports", {}).values()
-        if not any(row.get(flag) for flag in ("revoked", "interrupted", "unconfirmed", "pending_targets"))
+        if not expired(row)
+        and not any(row.get(flag) for flag in ("revoked", "interrupted", "unconfirmed", "pending_targets"))
     ]

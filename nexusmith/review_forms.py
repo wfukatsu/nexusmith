@@ -53,6 +53,14 @@ def pilot_page(path, form, revision):
 <a href="README.md" target="_blank" rel="noopener">Review guide</a>
 <a href="scope.json" target="_blank" rel="noopener">Input manifest</a></nav>
 <p>Compare the claim, source location and revision. Check each page and the decision against the alternatives.</p>
+<h2>Optional work timer</h2>
+<p>Switch tasks as you work. Pause for breaks. The timer keeps running while you read another tab.</p>
+<nav><button type="button" id="work">Review</button><button type="button" id="fix">Rework</button>
+<button type="button" id="pause" disabled>Pause</button></nav>
+<p id="clock" role="timer"></p>
+<button type="button" id="transfer" disabled>Use measured minutes</button>
+<p>Active time includes rework. Totals are rounded to the nearest minute. Check them before saving.
+Closing this page clears the timer and unsaved entries.</p>
 <label>Reviewer identifier<input required maxlength="100" name="reviewer"></label>
 <label>Authorized inputs<textarea required maxlength="500" name="input_scope"></textarea></label>
 <label>Storage and retention<textarea required maxlength="500" name="storage"></textarea></label>
@@ -67,6 +75,43 @@ def pilot_page(path, form, revision):
         form,
         r"""
 byId("binding").textContent = data.binding;
+const elapsed = {work:0,fix:0};
+let task = null, since = 0;
+function times(now) {
+  const ms = key => elapsed[key] + (task === key ? now - since : 0);
+  return [ms("work") + ms("fix"), ms("fix")];
+}
+function displayTime(ms) {
+  const seconds = Math.floor(ms / 1000);
+  return Math.floor(seconds / 60) + "m " + String(seconds % 60).padStart(2,"0") + "s";
+}
+function tick() {
+  const [total, rework] = times(performance.now());
+  byId("clock").textContent = (task === "work" ? "Reviewing" : task === "fix" ? "Reworking" : "Paused") +
+    " · Active " + displayTime(total) + " · Rework " + displayTime(rework);
+  byId("transfer").disabled = !!task || Math.round(total / 60000) < 1;
+}
+function switchTask(next) {
+  const now = performance.now();
+  if (task) elapsed[task] += now - since;
+  task = next;
+  since = now;
+  for (const id of ["work","fix"]) byId(id).disabled = task === id;
+  byId("pause").disabled = !task;
+  message("");
+  tick();
+}
+for (const id of ["work","fix"]) byId(id).onclick = () => switchTask(id);
+byId("pause").onclick = () => switchTask(null);
+byId("transfer").onclick = () => {
+  const [total, rework] = times(performance.now());
+  const fields = byId("review").elements;
+  fields.active_minutes.value = Math.round(total / 60000);
+  fields.rework_minutes.value = Math.round(rework / 60000);
+  message("Check the measured times. Update them if work continued outside this session.");
+};
+setInterval(tick, 500);
+tick();
 for (const [key, label] of Object.entries({citations_checked:"Citations",layout_checked:"Layout",recommendation_checked:"Recommendation"})) {
   const field = document.createElement("label");
   field.textContent = label;
@@ -79,6 +124,7 @@ for (const [key, label] of Object.entries({citations_checked:"Citations",layout_
 }
 byId("review").onsubmit = event => {
   event.preventDefault();
+  if (task) return message("Pause the timer and check both minute totals before downloading.");
   const item = {...data};
   for (const [key,value] of new FormData(event.target)) {
     if (key.endsWith("_checked")) item[key] = value === "true";
@@ -88,6 +134,7 @@ byId("review").onsubmit = event => {
     else item[key] = value.trim();
   }
   if (item.rework_minutes > item.active_minutes) return message("Rework exceeds active time.");
+  if (item.unresolved.some(x => x.length > 500)) return message("Limit each finding to 500 characters.");
   save("pilot-review.json", item);
 };
 """,

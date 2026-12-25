@@ -13,16 +13,25 @@ for p in [root / "pyproject.toml", *sorted((root / "nexusmith").rglob("*"))]:
         h.update(p.read_bytes())
 print(h.hexdigest()[:24])' "$root")
 envdir=$base/$key
+installation_ready() {
+    [ -x "$envdir/bin/nexusmith" ] && [ -x "$envdir/bin/python" ] &&
+        [ -f "$envdir/ready" ] && [ ! -L "$envdir/ready" ] &&
+        [ "$(cat "$envdir/ready")" = "$key" ]
+}
 if [ "${1:-}" = setup ]; then
-    if [ -f "$envdir/ready" ] && [ -x "$envdir/bin/nexusmith" ]; then exit 0; fi
+    if installation_ready; then exit 0; fi
     "$py" -I -m venv "$envdir"
     "$envdir/bin/python" -I -m pip install --disable-pip-version-check "$root"
     "$envdir/bin/python" -I -m pip check
     "$envdir/bin/python" -I -m nexusmith roles --guides >/dev/null
-    printf '%s\n' "$key" >"$envdir/ready"
+    marker=$(mktemp "$envdir/.ready.XXXXXXXX")
+    trap 'rm -f "$marker"' EXIT
+    printf '%s\n' "$key" >"$marker"
+    mv -f "$marker" "$envdir/ready"
+    installation_ready
     exit
 fi
-if [ ! -x "$envdir/bin/nexusmith" ] || [ ! -f "$envdir/ready" ]; then
+if ! installation_ready; then
     echo 'Run sh scripts/nexusmith setup from the plugin root before using nexusmith.' >&2
     exit 22
 fi

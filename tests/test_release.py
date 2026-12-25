@@ -81,6 +81,20 @@ class ReleaseTests(unittest.TestCase):
                 (folder / "scan.json").write_text(json.dumps(report))
                 return verification_inputs(release, path)[1]
 
+            def silence(report, *_):
+                for row in report["scans"]:
+                    row["findings"] = []
+
+            scan = check(silence)
+            self.assertEqual([f.identifier for f in scan.findings], ["CVE-2026-137940"])
+            partial = dict(saved, hosts=[host for host in saved["hosts"] if not host.startswith("codex@")
+                                        or "/python3.14" not in host])
+            path.write_text(json.dumps(partial))
+            scan = check(silence)
+            self.assertFalse(scan.scan_complete)
+            self.assertIn("missing codex python3.14 installation", scan.coverage_errors)
+            path.write_text(json.dumps(saved))
+
             for expected, mutate in (
                 ("missing python3.14", lambda d, r, p: d["scans"].pop()),
                 ("duplicate python3.11", lambda d, r, p: d["scans"].append(r)),

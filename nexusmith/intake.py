@@ -133,12 +133,33 @@ def table_context(header, values, locator, header_at):
 
 def extract(workspace, name, offset, language="eng"):
     state = workspace.read()
-    from .resources import holds
+    from .resources import expired
 
-    if any(i["file"] == name for i in state.get("imports", {}).values()):
-        require(not holds(workspace, state), "SOURCE_UNVERIFIED")
+    imports = state.get("imports", {})
+    linked = [i for i in imports.values() if i["file"].casefold() == name.casefold()]
+    for key, pairs in workspace.prior_resources(state).items():
+        if any(old.casefold() == name.casefold() for old, _ in pairs):
+            require(imports[key] in linked, "SUPERSEDED_SOURCE", status="denied")
+
+    def allowed():
+        require(
+            not any(
+                expired(i)
+                or i["revoked"]
+                or i.get("interrupted")
+                or i.get("unconfirmed")
+                or i.get("pending_targets")
+                for i in linked
+            ),
+            "SOURCE_UNVERIFIED",
+            status="denied",
+        )
+
+    allowed()
     require(offset >= 0)
     data = workspace.read_file(workspace.inbox, name, 8_000_000)
+    version = digest(data)
+    require(all(i["digest"] == version for i in linked), "SOURCE_UNVERIFIED", status="denied")
     rows = []
     header = None
     header_at = None
@@ -173,11 +194,19 @@ def extract(workspace, name, offset, language="eng"):
             fragment["requires_confirmation"] = True
         rows.append(fragment)
         length += len(body)
+    # Parsing a large attachment may take long enough for a notice or expiry to intervene.
+    current = workspace.read()
+    require(
+        current["project_uid"] == state["project_uid"] and current.get("imports", {}) == imports,
+        "SOURCE_UNVERIFIED",
+        status="denied",
+    )
+    allowed()
     return dict(
         trust="untrusted_data",
         project_uid=state["project_uid"],
         resource=name,
-        source_version=digest(data),
+        source_version=version,
         fragments=rows,
         next_offset=more,
     )

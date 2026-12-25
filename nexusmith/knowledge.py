@@ -11,7 +11,10 @@ import unicodedata
 def configure(commands):
     p = commands.add_parser("knowledge-screen", help="Flag possible identifiers before independent review")
     p.add_argument("candidate", type=Path)
-    p.add_argument("--review-pack", type=Path, help="Write an isolated review copy only after screening")
+    review = p.add_mutually_exclusive_group()
+    review.add_argument("--review-pack", type=Path, help="Write an isolated review copy only after screening")
+    review.add_argument("--review", type=Path, help="Check a completed independent review without publishing it")
+    p.add_argument("--owner", help="Candidate owner's identifier for the independence check")
     p.set_defaults(handler=screen)
     p = commands.add_parser(
         "knowledge-impact", help="Check a reviewed version across authorized workspaces"
@@ -27,6 +30,7 @@ def screen(args):
     from .workspace import read_local
 
     data = decode(read_local(args.candidate.parent, args.candidate.name, 500_000))
+    require(bool(args.review) == (args.owner is not None), "REVIEW_OWNER_REQUIRED")
     require(
         set(data) == {"procedure", "identifiers", "combinations"}
         and phrase(data["procedure"], 500)
@@ -53,6 +57,7 @@ def screen(args):
         flags.append("number_or_address")
     if any(all(normalized(value) in folded for value in group) for group in data["combinations"]):
         flags.append("identifying_combination")
+    checks = ("names_checked", "numbers_checked", "identifiers_checked", "combinations_checked")
     if args.review_pack and not flags:
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
         # Keep the candidate detached from the private identifiers and exclusion combinations.
@@ -60,20 +65,44 @@ def screen(args):
             procedure=text,
             procedure_digest=digest(text),
             reviewer=None,
-            names_checked=None,
-            numbers_checked=None,
-            identifiers_checked=None,
-            combinations_checked=None,
             findings=None,
+            **dict.fromkeys(checks),
         )
         with (args.review_pack / "review.json").open("xb") as stream:
             stream.write(encoded(record))
-    return dict(
+    result = dict(
         procedure_digest=digest(text),
         flags=flags,
         approved=False,
         next="redact" if flags else "independent_review",
     )
+    if args.review:
+        record = decode(read_local(args.review.parent, args.review.name, 500_000))
+        require(
+            isinstance(record, dict)
+            and record.keys() == {"procedure", "procedure_digest", "reviewer", "findings", *checks}
+            and record["procedure"] == text
+            and record["procedure_digest"] == digest(text),
+            "STALE_KNOWLEDGE_REVIEW",
+        )
+        require(
+            phrase(args.owner) and phrase(record["reviewer"])
+            and all(type(record[k]) is bool for k in checks)
+            and isinstance(record["findings"], list)
+            and all(phrase(item, 500) for item in record["findings"]),
+            "INCOMPLETE_KNOWLEDGE_REVIEW",
+        )
+        require(normalized(args.owner) and normalized(record["reviewer"])
+                and normalized(args.owner) != normalized(record["reviewer"]),
+                "SELF_REVIEW_DENIED", status="denied")
+        unresolved = [key for key in checks if not record[key]]
+        result.update(
+            review_digest=digest(record),
+            failed_checks=unresolved,
+            open_findings=len(record["findings"]),
+            next="redact" if flags or unresolved or record["findings"] else "approval_required",
+        )
+    return result
 
 
 def impact(args):

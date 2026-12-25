@@ -1,0 +1,18 @@
+{
+  "start": "2026-12-25T02:10:12.250416+00:00",
+  "end": "2026-12-25T02:10:35.600115+00:00",
+  "fictional": true,
+  "files": 12,
+  "backup_and_restore_equal": true,
+  "blocked_without_reference": [
+    "resume",
+    "verify"
+  ],
+  "decrypted_verification": "passed",
+  "truncated_copy": "refused",
+  "original_unchanged": true,
+  "temporary_files_removed": 24,
+  "temporary_directory_absent": true,
+  "physical_erasure_verified": false,
+  "organization_backup_tested": false
+}
