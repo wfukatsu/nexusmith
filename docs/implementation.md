@@ -158,7 +158,45 @@ nexusmith receive "$case_dir" receipt.json
 
 平文を書き出すときは、出力の準備前と確定直前に権限、案件の版、根拠の有効性を確認します。書き出し中に失効を検知すると一時出力を破棄します。確定済みの平文は自動で回収できないため、保存先ごとに管理してください。
 
+#### 保管場所ごとの残存確認
+
+原本、案件、バックアップ、書き出し、ログ、一時ファイルには、それぞれ専用の所有者限定ディレクトリを用意します。管理者が保管期限と削除担当者を決め、次の手順を各ディレクトリで実行します。検査記録は検査対象の外で管理してください。
+
+```sh
+umask 077
+nexusmith retention-audit "$storage" --deadline '2027-01-31T23:59:59+09:00' > "$audit/before.json"
+# After the authorized custodian removes the contents, keep the directory itself.
+nexusmith retention-audit "$storage" --baseline "$audit/before.json" > "$audit/after.json"
+```
+
+`entries` は直下の項目数で、空のサブディレクトリ、隠しファイル、リンク切れも数えます。本文やファイル名は記録しません。期限を過ぎて項目が残ると `overdue` が true になります。再確認では初回に中身のあった同じディレクトリを指定し、`empty` が true であることを確認します。初回票は管理者が保護してください。コマンドは削除を行いません。移動先、クラウドのごみ箱、別のバックアップ、物理消去は別途確認が必要です。
+
 ### 中断と権限変更
+
+Drive・Box・GitHub・GitLab では、認証済みホストが登録済みの原本に対して版を照会し、結果だけを `receive PROJECT lookup.json --observe` に渡せます。次の項目だけを案件の inbox に保存します。認証情報、応答本文、原本のコピーは不要です。
+
+```json
+{
+  "project_uid": "<project UID>",
+  "provider": "drive",
+  "account": "approved-account",
+  "resource": "<original resource ID>",
+  "observed_at": "2026-12-25T02:00:00Z",
+  "status": 200,
+  "version": "<current revision>"
+}
+```
+
+成功時の `version` は受領時と同じ種類の識別子を使います。Drive は現在のリビジョン ID、Box はファイル版 ID、GitLab はそのファイルの最終変更コミット、GitHub はファイルの blob SHA を使えます。GitHub で取得に使うコミットと blob SHA は別の値です。
+
+| 照会結果 | 処理 |
+|---|---|
+| 200、同じ版 | 既存の保留と期限を維持。再付与や再取得の代わりにはなりません |
+| 200、異なる版 | 対象を保留し、次の受領で要求する版と影響先を記録 |
+| 401・403 | 安全のため取消扱い。権限再確認後に `--reauthorized` が必要 |
+| その他の 4xx・5xx、通信断を表す 0 | 取得不能として保留。404 から削除や取消を断定しません |
+
+失敗時は `version` を省きます。照会元の認証と案件・アカウント・原本の対応確認はホストが担います。定期照会や通知購読は自動設定しません。
 
 失効中も、その後の取消・取得不能・変更通知を時系列に反映します。最新通知より後の取得日時が必要です。変更通知を受けている場合は指定された最新の版も照合します。再付与後も、変更で保留になった根拠は個別の再確認が終わるまで使えません。
 
@@ -236,6 +274,7 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 - `knowledge-screen FILE` は、一般化した手順 `procedure`、識別子の配列 `identifiers`、組み合わせで識別できる語句の配列の配列 `combinations` を検査します。出力は検出の種類と手順のハッシュです。指摘がなくても人の再識別審査が必要です。ファイルは元案件内に保持します。
 - `--review-pack NEW_DIR` は自動検出が0件の場合だけ、手順、ハッシュと空の確認欄を `review.json` に保存します。照合用の識別子や組み合わせ一覧は転記しません。独立した担当者が審査するまで非公開で保管します。この票だけで利用権限は付与されません。署名付きの一覧で同じ版が重複している場合は、撤回と承認が混在し得るため採用を停止します。
 - `knowledge-screen FILE --review NEW_DIR/review.json --owner OWNER` は候補と審査票を照合します。別の審査担当者が `reviewer`、固有名詞・数値・識別子・語句の組み合わせの各判定（問題がなければ true）、指摘の配列 `findings` を記入します。指摘なしは空配列にします。出力には指摘の本文や個人名を含めません。全件合格後も `approval_required` です。入力した担当者名の比較は本人確認を代行しません。
+- 審査票の照合時に `--approval-pack NEW_DIR` を追加すると、全項目合格時だけ別の担当者のための `approval.json` を作成します。承認者は `approver` と `decision`（`approve` または `reject`）を記入し、承認する場合は版付きの `ref`、対象グループの `scope`、有効期限の `expires`（Unix 秒）も指定します。元の審査票と同じ引数に `--approval NEW_DIR/approval.json` を追加して再照合します。手順・審査票・作成者の変更や兼任は拒否します。承認票だけでは利用できず、本人確認後に管理者が署名付き権限を発行する必要があります。
 - `knowledge-impact guide@2 PROJECT_A PROJECT_B` は指定した各案件で権限と現在の版を確認し、利用先の案件 UID、版、影響するファイル、保留状態を返します。対象の一覧は管理者が管理し、未指定の保管領域は探索しません。
 - `--registry FILE` で管理者の利用先一覧 `{"ref":"guide@2","projects":["PROJECT_UID_A","PROJECT_UID_B"]}` を指定すると、未検査の案件、現在は使っていない案件、未登録の利用先を区別します。一覧にあるだけの案件は開きません。一致した場合も、個別の失効や匿名化の審査結果を別途確認してください。
 - `reassess` は、更新や期限切れ、廃止などで再評価が必要な案件の UID です。`uses` で影響するファイルと判断の参照を確認します。`all_active_and_accounted_for` が true になるのは、利用先が1件以上あり、管理者の一覧と一致し、保留がない場合だけです。担当者の独立性の確認では大文字・小文字や全角・半角などの表記差を正規化します。
@@ -245,7 +284,7 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 - ファイルは `claims` と `signature` の JSON です。署名対象は `nexusmith.brief.encoded(claims)`、署名は Base64 です。claims に issuer、OS の uid、subject、groups、customer_id、project_id、purpose、permissions、issued、expires、revoked を設定します。時刻は Unix 秒、有効期間は最長1時間です。管理者が失効させるときは、新しい署名済み情報に差し替えるかファイルを取り除きます。失効の反映は次のアクセス時です。
 - 読み取りには read、作成・変更には edit、独立検証には verify、承認・候補作成には approve、下書きの書き出しには export を使います。作成・編集した本人は独立検証と承認を兼任できません。別の担当者の権限で続行します。組織案件ではモデルの許可も明示します。操作主体は履歴に残り、判定は Python の `nexusmith.access` ロガーに INFO で出ます。監査ログの収集と原本のアクセス制御には組織の設定が必要です。
 - OS 上で本人が案件フォルダを直接読める構成では CLI の権限だけで分離できません。実データの利用前に実行アカウント、保管先とバックアップ、鍵と署名の管理者、ログ閲覧者、削除日を決めます。終了時は権限を取り消し、原本、作業用コピー、書き出した平文、キャッシュ、バックアップを組織の保持規定に従って削除します。自動消去は行いません。
-- `--knowledge guide@2` は署名のある claims.knowledge の審査済み手順だけを使用します。該当する scope と groups、approved 状態、期限、異なる owner と approver、匿名化と再識別リスクの確認、テスト記録を検査します。原本の一般化と審査は別工程です。版の撤回や差し替えを検知した場合は再利用先での制作を保留します。案件単位の検査で、全案件を横断する検索は行いません。
+- `--knowledge guide@2` は署名のある claims.knowledge の審査済み手順だけを使用します。該当する scope と groups、approved 状態、期限、互いに異なる owner・reviewer・approver、匿名化と再識別リスクの確認、テスト記録を検査します。旧形式で reviewer がない権限では再利用を保留します。管理者が審査者を確認し、権限を再発行してください。版の撤回や差し替えを検知した場合は再利用先での制作を保留します。案件単位の検査で、全案件を横断する検索は行いません。
 - `--templates catalog.json --industry retail` は顧客、業界、共通の順でテンプレートを選びます。カタログは id、version、customer、industry、audiences、profile、accent、required を持つオブジェクトの配列です。共通指定は `*`、色は大文字の RGB 6 桁、必須検査は inputs、sources、formulas です。同順位が複数なら `--template ID@VERSION` を指定します。適用対象は PowerPoint、Word、Excel の配色と構成です。台帳に選択理由と版、内容のハッシュが残ります。
 
 ## P2　専門家の評価と架空案件の測定（N22・N26）
@@ -257,6 +296,12 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 `scorecard REPORT --review-pack NEW_DIR` は現行手順の回答からホスト・モデルを伏せた採点用の資料と空の評価票を作成します。`review.html` は回答ごとに採点でき、ダウンロードした途中結果を同じ画面で再開できます。閉じる前に保存してください。画面で記録した票は回答のハッシュを照合します。従来の手入力票も利用できます。記入済みの分を `--ratings FILE` で読み込みます。両ホストの実行と現行手順の全回答の採点がそろうまで、その役を合格に含めません。
 
 `scorecard REPORT --ratings FILE --review-pack NEW_DIR --pending-only` は採点済みの回答を集計に残し、未採点分だけを次の確認画面に載せます。`current_sessions` は現行手順の回答数、`pending_reviews` はそのうち未採点の件数です。残りが0件なら `NO_PENDING_TRIALS` を返します。現行版と記録された試行で指示文のハッシュが一致しない場合は `TRIAL_PROMPT_MISMATCH` で停止します。
+
+#### AI の採点と人の確認
+
+`scorecard REPORT --ai-ratings FIRST --ai-ratings SECOND --ratings HUMAN --attention-only --review-pack NEW_DIR` は、現行版のうち人が未採点で、AI の採点が割れた回答か、1件でも不合格判定のある回答を抽出します。重大な見落とし、合否の不一致、不合格、点差のある項目数の順に優先します。採点画面では AI の点数、理由、採点者名、モデル名を伏せます。対象がない場合は `NO_ATTENTION_TRIALS` を返します。
+
+`--ai-ratings` の JSON は試行 ID ごとに1件の採点票または配列を持ちます。各票に `kind` を `ai` と明記し、`reviewer`、`answer_digest`、4項目の点数、`critical` を指定します。異なる担当者が他の採点を見ずに判定してください。同じ評価者の重複と試行のハッシュ不一致は拒否します。名前の照合だけで独立性は保証できません。AI の結果は `ai_review` に分離し、人の合格役数や採点件数には含めません。人の採点には `--ratings` を使い、出所を明記する場合は `kind` を `human` とします。
 
 `--bills FILE` は試行 ID ごとに `{"yen":120,"source":"invoice line 1"}` を持つ非公開の JSON を読み込みます。各明細に請求の根拠が必要です。評価票と金額が矛盾する場合は停止します。すべての試行の明細がそろうまで `invoice_total_yen` は null です。効果測定でも料金の欠測や観測期間の不足などが一つでもあれば、業務実績としての報告を保留します。
 

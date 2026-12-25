@@ -1,0 +1,104 @@
+{
+  "fictional": true,
+  "sources": [
+    {
+      "changed_live_permissions": false,
+      "corrected": true,
+      "matched": true,
+      "provider": "drive",
+      "simulated_revocation": true,
+      "versions": 2
+    },
+    {
+      "changed_live_permissions": false,
+      "corrected": true,
+      "matched": true,
+      "provider": "box",
+      "simulated_revocation": true,
+      "versions": 2
+    },
+    {
+      "changed_live_permissions": false,
+      "corrected": true,
+      "matched": true,
+      "provider": "gitlab",
+      "simulated_revocation": true,
+      "versions": 2
+    },
+    {
+      "changed_live_permissions": false,
+      "corrected": false,
+      "matched": true,
+      "provider": "github",
+      "simulated_revocation": true,
+      "versions": 1
+    }
+  ],
+  "retention": {
+    "denied_without_reference": 12,
+    "fictional": true,
+    "locations": {
+      "backup": {
+        "after": 0,
+        "before": 9
+      },
+      "case": {
+        "after": 0,
+        "before": 9
+      },
+      "export": {
+        "after": 0,
+        "before": 7
+      },
+      "log": {
+        "after": 0,
+        "before": 1
+      },
+      "original": {
+        "after": 0,
+        "before": 1
+      },
+      "temp": {
+        "after": 0,
+        "before": 1
+      }
+    },
+    "physical_erasure_verified": false,
+    "temporary_directory_removed": true,
+    "vault_access_revoked": false
+  },
+  "knowledge": {
+    "approved": false,
+    "next": "approval_required"
+  },
+  "specialist_review": {
+    "covered": 168,
+    "double_checked": 168,
+    "disagreements": 59,
+    "split_verdicts": 31,
+    "critical": 8,
+    "roles": 80,
+    "human_pending": 168,
+    "priority_review_status": "deferred",
+    "priority": 59,
+    "priority_roles": 49,
+    "matched": 109,
+    "both_failed": 0,
+    "both_passed": 137,
+    "by_field": {
+      "accuracy": 22,
+      "evidence": 27,
+      "challenge": 6,
+      "scope": 15,
+      "critical": 8
+    },
+    "prior_pairs": 15,
+    "additional_reviews": 153,
+    "additional_sessions": 9,
+    "human_rated": 6,
+    "human_passed_roles": 3,
+    "billed": 0,
+    "invoice_total_yen": null
+  },
+  "distribution": "held"
+}
