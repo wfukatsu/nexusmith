@@ -36,6 +36,10 @@ Use `finance` for cash-flow scenarios, `refresh` to preview selective updates, `
 
 ## Produce and verify the deliverables
 
+For a decision brief, lead with the recommendation and show the comparison in an editable chart. Keep the baseline saving and the remaining budget distinct. Use a connected decision diagram for approval and reconsideration paths. Move source detail to a compact reference table or speaker notes. Use an illustration only when it clarifies the subject and the approved disclosure scope permits it. Inspect the rendered pages for readable labels, direction of arrows, units and clipping.
+
+Keep any shorter review edition alongside the original bundle. Bind each additional file to the human review using the same repeated `--review-copy FILE` arguments with `pilot --form` or `pilot --review-page` and later `pilot --review`. A changed rendering needs a new review. Record active time and rework only as measured by the reviewer.
+
 Use `receive PROJECT RECEIPT --interrupted` for an interrupted update of a registered resource. Obtain a fresh receipt before resuming. Check the affected recommendations and locations, including withdrawn architecture findings. For B07, include a counsel referral with the cited evidence ref, clause, version, recipient and question. Use the offline `forge PROJECT --out NEW_DIR --local` option when remote writes are outside the agreed scope. A pilot form or a model response cannot stand in for human review.
 
 9. Run `nexusmith verify "$CASE"` and inspect the recorded review. Check `ref`, `fields`, `file`, `path` and `required_by` for missing, inconsistent or duplicate calculation inputs. Resolve these issues before handover. Ensure every disclosed source is appropriate for the audience. Separately review what each input means and what costs or conditions the calculation excludes. Check whether citations support the claims, arrows point in the right direction, text fits and calculations are correct. After final human confirmation, run `nexusmith package "$CASE"` and inspect `result.status`. A held package is incomplete. A person handles external delivery even when the package is ready.

@@ -134,6 +134,17 @@ class Operations(unittest.TestCase):
         self.assertEqual(len(guides), 83)
         self.assertNotEqual(guides["D05"], guides["D09"])
         self.assertIn("counsel", guides["B07"]["boundary"])
+        from nexusmith.evaluation import assignment
+
+        for role, detail in (
+            ("B04", "incremental cost separately"),
+            ("D04", "unspecified coverage as unknown"),
+            ("S06", "Do not waive data residency"),
+        ):
+            guide, prompt = assignment(role)
+            self.assertEqual(guide["id"], role + "@2")
+            self.assertIn(detail, guide["check"])
+            self.assertIn(detail, prompt)
 
     def test_technical_and_forge(self):
         self.create("--profile", "technical")
@@ -219,6 +230,7 @@ class Operations(unittest.TestCase):
         self.assertTrue(report["simulated_approvals"])
         self.assertFalse(report["checks"]["pilot_complete"])
         self.assertIsNone(report["checks"]["human_review"])
+        self.assertIn("recommendation", report["checks"]["requires_human_check"])
         self.assertIn("F-003", report["impacts"]["estimate.xlsx"])
         before = decode((self.case / report["original"] / "ledger.json").read_bytes())
         self.assertEqual(before["entries"]["F-003"]["value"], "510000")
@@ -286,11 +298,40 @@ class Operations(unittest.TestCase):
         )
         form.write_text(json.dumps(entry))
         self.assertTrue(pilot(Namespace(workspace=self.case, review=form))["result"]["pilot_complete"])
-        for reason in ({"layout_checked": False}, {"unresolved": ["Check the revised quote"]}):
+        pdf, deck = folder / "copy.pdf", folder / "copy.pptx"
+        pdf.write_bytes(b"First rendering")
+        deck.write_bytes(b"Editable")
+        copies = ["--review-copy", pdf, "--review-copy", deck]
+        bound, page = folder / "bound.json", folder / "bound.html"
+        command("pilot", self.case, *copies, "--form", bound)
+        command("pilot", self.case, *copies, "--review-page", page)
+        self.assertIn('href="./copy.pdf"', page.read_text())
+        self.assertIn('href="./copy.pptx"', page.read_text())
+        with self.assertRaisesRegex(Problem, "STALE_PILOT_REVIEW"):
+            command("pilot", self.case, *copies, "--review", form)
+        with self.assertRaisesRegex(Problem, "DUPLICATE_REVIEW_COPY"):
+            command("pilot", self.case, *copies, "--review-copy", pdf)
+        bound.write_text(json.dumps(dict(entry, binding=decode(bound.read_bytes())["binding"])))
+        swapped = ["--review-copy", deck, "--review-copy", pdf]
+        self.assertTrue(command("pilot", self.case, *swapped, "--review", bound)["result"]["pilot_complete"])
+        with self.assertRaisesRegex(Problem, "STALE_PILOT_REVIEW"):
+            command("pilot", self.case, "--review", bound)
+        pdf.write_bytes(b"Changed rendering")
+        with self.assertRaisesRegex(Problem, "STALE_PILOT_REVIEW"):
+            command("pilot", self.case, *copies, "--review", bound)
+        for reason, required in (
+            ({"layout_checked": False}, ["layout"]),
+            ({"recommendation_checked": False}, ["recommendation"]),
+            ({"unresolved": ["Check the revised quote"]}, ["open findings"]),
+            ({"citations_checked": False, "unresolved": ["Private detail"]},
+             ["citation meaning", "open findings"]),
+        ):
             form.write_text(json.dumps(dict(entry, **reason)))
             pending = pilot(Namespace(workspace=self.case, review=form))
             self.assertFalse(pending["result"]["pilot_complete"])
             self.assertEqual(pending["issues"][0]["code"], "HUMAN_REVIEW_PENDING")
+            self.assertEqual(pending["result"]["requires_human_check"], required)
+            self.assertNotIn("Private detail", json.dumps(pending))
         for invalid in ({"rework_minutes": 11}, {"active_minutes": True}, {"input_scope": "  "}):
             form.write_text(json.dumps(dict(entry, **invalid)))
             with self.assertRaisesRegex(Problem, "INCOMPLETE_PILOT_REVIEW"):

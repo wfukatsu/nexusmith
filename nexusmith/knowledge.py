@@ -8,6 +8,15 @@ from pathlib import Path
 import unicodedata
 
 
+def normalized(value):
+    return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", value).casefold())
+
+
+def independent(*names):
+    identities = {normalized(name) for name in names if isinstance(name, str)}
+    return "" not in identities and len(identities) == len(names)
+
+
 def configure(commands):
     p = commands.add_parser("knowledge-screen", help="Flag possible identifiers before independent review")
     p.add_argument("candidate", type=Path)
@@ -45,17 +54,23 @@ def screen(args):
         "INVALID_SCREENING_INPUT",
     )
 
-    def normalized(value):
-        return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", value).casefold())
-
     text = data["procedure"]
     folded = normalized(text)
+    identifiers = [normalized(item) for item in data["identifiers"]]
+    groups = [[normalized(item) for item in group] for group in data["combinations"]]
+    require(
+        all(identifiers) and all(all(group) and len(set(group)) >= 2 for group in groups),
+        "INVALID_SCREENING_INPUT",
+    )
     flags = []
-    if any(normalized(i) in folded for i in data["identifiers"]):
+    if any(identifier in folded for identifier in identifiers):
         flags.append("known_identifier")
-    if re.search(r"\d|@|https?://", unicodedata.normalize("NFKC", text), re.I):
+    compact = re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+    if any(unicodedata.category(ch).startswith("N") for ch in text) or re.search(
+        r"\d|@|https?://|www\.", compact, re.IGNORECASE
+    ):
         flags.append("number_or_address")
-    if any(all(normalized(value) in folded for value in group) for group in data["combinations"]):
+    if any(all(value in folded for value in group) for group in groups):
         flags.append("identifying_combination")
     checks = ("names_checked", "numbers_checked", "identifiers_checked", "combinations_checked")
     if args.review_pack and not flags:
@@ -92,9 +107,7 @@ def screen(args):
             and all(phrase(item, 500) for item in record["findings"]),
             "INCOMPLETE_KNOWLEDGE_REVIEW",
         )
-        require(normalized(args.owner) and normalized(record["reviewer"])
-                and normalized(args.owner) != normalized(record["reviewer"]),
-                "SELF_REVIEW_DENIED", status="denied")
+        require(independent(args.owner, record["reviewer"]), "SELF_REVIEW_DENIED", status="denied")
         unresolved = [key for key in checks if not record[key]]
         result.update(
             review_digest=digest(record),
@@ -122,8 +135,11 @@ def impact(args):
                 revision=state["content_rev"],
                 held=args.ref in invalid_knowledge(state),
                 files=sorted((state.get("bundle") or {}).get("hashes", {})),
+                decisions=[entry["ref"] for entry in state.get("decisions", [])],
+                package_recorded=bool(state.get("package")),
             )
-    result = dict(ref=args.ref, checked=len(seen), uses=uses)
+    held = sorted(uid for uid, use in uses.items() if use["held"])
+    result = dict(ref=args.ref, checked=len(seen), uses=uses, reassess=held, all_active_and_accounted_for=False)
     if args.registry:
         from .brief import decode, phrase
         from .workspace import read_local
@@ -144,6 +160,7 @@ def impact(args):
             no_longer_used=sorted((expected & seen) - uses.keys()),
             unregistered=sorted(uses.keys() - expected),
         )
+        result["all_active_and_accounted_for"] = bool(uses) and result["inventory"]["matched"] and not held
     return result
 
 
@@ -224,7 +241,7 @@ class Library:
         self._authorize(actor, "steward")
         with self._lock:
             _, author, _ = self._queue[token]
-            if token in self._reviews or author == actor.name:
+            if token in self._reviews or not independent(author, actor.name):
                 raise PermissionError("independent review of a fresh candidate required")
             self._reviews[token] = Review(actor.name, permitted, sanitized, test_ref, passed)
 
@@ -234,7 +251,7 @@ class Library:
             _, author, candidate = self._queue[token]
             review = self._reviews.get(token)
             if (not review or not re.fullmatch(r"KNW-[0-9]{3,}", key) or candidate.exclusions
-                    or actor.name in (author, review.owner) or token in self._published
+                    or not independent(author, review.owner, actor.name) or token in self._published
                     or self._clock() >= candidate.expires or not review.test_ref
                     or not all(v is True for v in (review.permitted, review.sanitized, review.passed))):
                 raise PermissionError("knowledge not cleared for reuse")

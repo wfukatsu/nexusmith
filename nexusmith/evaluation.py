@@ -52,6 +52,9 @@ def configure(commands):
     p.add_argument(
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
     )
+    p.add_argument(
+        "--pending-only", action="store_true", help="Omit already rated trials from the review pack"
+    )
     p.set_defaults(handler=scorecard)
 
 
@@ -203,6 +206,8 @@ def observations(doc):
 
 
 def scorecard(args):
+    pending_only = getattr(args, "pending_only", False)
+    require(not pending_only or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
     guides = catalogue()
     roles = {
         k: dict(
@@ -250,9 +255,15 @@ def scorecard(args):
             )
             seen.add(key)
             target = roles[row["role"]]
-            if getattr(args, "review_pack", None) and key in trials and row["guide"] == target["guide"]:
-                blinded[key] = dict(role=row["role"], guide=row["guide"], answer=trials[key]["answer"])
-                fingerprints[key] = digest(trials[key])
+            if key in trials and row["guide"] == target["guide"]:
+                # A renamed old trial must not count towards a new playbook's coverage.
+                require(
+                    trials[key].get("prompt") == digest(assignment(row["role"])[1]),
+                    "TRIAL_PROMPT_MISMATCH",
+                )
+                if getattr(args, "review_pack", None) and not (pending_only and key in ratings):
+                    blinded[key] = dict(role=row["role"], guide=row["guide"], answer=trials[key]["answer"])
+                    fingerprints[key] = digest(trials[key])
             target["sessions"].append(row)
             group = tuple(row[k] for k in ("role", "host", "case", "model", "guide"))
             grouped[group].append(row)
@@ -302,7 +313,7 @@ def scorecard(args):
     if getattr(args, "review_pack", None):
         from .review_forms import score_page
 
-        require(blinded, "NO_CURRENT_TRIALS")
+        require(blinded, "NO_PENDING_TRIALS" if pending_only else "NO_CURRENT_TRIALS")
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
         ordered = dict(sorted(blinded.items()))
         save(args.review_pack, "answers.json", dict(case=CASE, rubric=list(RUBRIC), answers=ordered))
@@ -317,12 +328,14 @@ def scorecard(args):
             },
         )
         score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, guides, fingerprints)
+    current_sessions = 0
     for target in roles.values():
         current = [
             r
             for r in target["sessions"]
             if r["guide"] == target["guide"] and r["case"] == target["fixture"]
         ]
+        current_sessions += len(current)
         target["pending_reviews"] = [r["id"] for r in current if "scores" not in r]
         target["current_hosts"] = sorted({r["host"] for r in current})
         if target["quality"] == "passed" and (
@@ -378,6 +391,8 @@ def scorecard(args):
         total=len(roles),
         sessions=len(seen),
         rated=len(ratings),
+        current_sessions=current_sessions,
+        pending_reviews=sum(len(v["pending_reviews"]) for v in roles.values()),
         billed=len(bills),
         invoice_total_yen=sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
         failed=[k for k, v in roles.items() if v["quality"] == "failed"],
