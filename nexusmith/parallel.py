@@ -1,14 +1,21 @@
 """Bounded specialist execution with short, serialized workspace commits."""
 
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from contextlib import contextmanager
-from datetime import datetime, timezone
 import fcntl
 import os
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from threading import Event, Lock
 from uuid import uuid4
 
-from .brief import Problem, digest, require, require_current_selection, team
+from .brief import (
+    Problem,
+    digest,
+    require,
+    require_current_selection,
+    team,
+    translate_failures,
+)
 from .changes import result, source_holds
 from .service import (
     Service,
@@ -231,18 +238,19 @@ class Coordinator:
             # production and verification stages require a clear decision.
             if phase in ("production", "verification"):
                 require(not blockers(s), "REBUTTAL_REQUIRED")
-            if phase == "verification":
-                if not s.get("bundle") or s["bundle"]["rev"] != s["content_rev"]:
-                    self.advance(
-                        request(
-                            s,
-                            "artifact.create",
-                            production_spec={},
-                            new_destination="draft",
-                            approval_refs=[],
-                        )
+            if phase == "verification" and (
+                not s.get("bundle") or s["bundle"]["rev"] != s["content_rev"]
+            ):
+                self.advance(
+                    request(
+                        s,
+                        "artifact.create",
+                        production_spec={},
+                        new_destination="draft",
+                        approval_refs=[],
                     )
-                    s = self.current()
+                )
+                s = self.current()
             authorize(self.ws, s, phase)
             pending = [
                 key
@@ -343,18 +351,18 @@ class Coordinator:
             prior = s.setdefault("executions", {}).get(key)
             require(not prior or self.retry_failed, "RETRY_CONFIRMATION_REQUIRED", key)
             s["balance"] -= self.units
-            s["executions"][key] = dict(
-                status="running",
-                host=self.host.name,
-                model=self.host.model,
-                run_id=run_id,
-                input_digest=packet["input_digest"],
-                attempt=(prior or {}).get("attempt", 0) + 1,
-                stage=phase,
-                role=packet["role"]["role"],
-                units=self.units,
-                started_at=datetime.now(timezone.utc).isoformat(),
-            )
+            s["executions"][key] = {
+                "status": "running",
+                "host": self.host.name,
+                "model": self.host.model,
+                "run_id": run_id,
+                "input_digest": packet["input_digest"],
+                "attempt": (prior or {}).get("attempt", 0) + 1,
+                "stage": phase,
+                "role": packet["role"]["role"],
+                "units": self.units,
+                "started_at": datetime.now(UTC).isoformat(),
+            }
             return {"run_id": run_id}, False
 
         def finish(s, req):
@@ -365,7 +373,7 @@ class Coordinator:
                 key,
                 "conflict",
             )
-            attempt["finished_at"] = datetime.now(timezone.utc).isoformat()
+            attempt["finished_at"] = datetime.now(UTC).isoformat()
             if error:
                 attempt.update(status="failed", code=error.code)
                 return {"run_id": run_id, "code": error.code}, False
@@ -390,15 +398,14 @@ class Coordinator:
                 self.started += 1
             error = None
             try:
-                # A resource or model grant may have been revoked while a session was queued.
-                check(self.ws.read())
-                answer, tokens = self.host.run(packet, self.cancelled)
-                answer = assess(packet, answer)
+                with translate_failures("HOST_FAILED"):
+                    # A resource or model grant may have been revoked while a session was queued.
+                    check(self.ws.read())
+                    answer, tokens = self.host.run(packet, self.cancelled)
+                    answer = assess(packet, answer)
             except Problem as exc:
-                error = Problem(exc.code, key, "partial")
-            except Exception:
                 # Never persist provider stderr, raw output or exception text.
-                error = Problem("HOST_FAILED", key, "partial")
+                error = Problem(exc.code, key, "partial")
             saved = commit(finish)
             if not saved["committed"] and not error:
                 return Problem(saved["result"]["code"], key, "conflict")

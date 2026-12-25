@@ -1,19 +1,29 @@
 """The host-neutral action boundary. Only local drafts, never network delivery."""
 
-from datetime import datetime, timezone
-from functools import lru_cache
+import base64
+import json
 import os
 import re
 import sqlite3
-import sys
-import base64
 import subprocess
+import sys
 import tempfile
+from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
-import json
 
 from jsonschema import Draft202012Validator
-from .brief import Problem, compute, decode, digest, phrase, require, require_current_selection, team
+
+from .brief import (
+    Problem,
+    compute,
+    decode,
+    digest,
+    phrase,
+    require,
+    require_current_selection,
+    team,
+)
 from .changes import apply, next_op, preview, result, source_action, source_holds
 from .contracts import Action
 from .edits import edit
@@ -48,15 +58,15 @@ def failure(error, op="OP-000"):
         "needs_approval": "after_input",
         "unknown": "after_reconcile",
     }.get(error.status, "never")
-    issue = dict(
-        code=error.code,
-        affected_refs=error.refs,
-        retry=retry,
-        next_action="approval.record" if error.status == "needs_approval" else "project.status",
-    )
+    issue = {
+        "code": error.code,
+        "affected_refs": error.refs,
+        "retry": retry,
+        "next_action": "approval.record" if error.status == "needs_approval" else "project.status",
+    }
     if error.path:
         issue["path"] = error.path
-    return dict(status=error.status, committed=False, operation_id=op, result=None, issues=[issue])
+    return {"status": error.status, "committed": False, "operation_id": op, "result": None, "issues": [issue]}
 
 
 def verify(workspace, state):
@@ -102,15 +112,15 @@ def challenge(state, key):
         key in {"question", "recommendation", "plan", "production", "review", "handover"},
         "INVALID_REFERENCE",
     )
-    info = dict(
-        project=state["project_uid"],
-        question=state["question"],
-        revision=state["content_rev"],
-        confirmation=key,
-        scope=digest([state["sources"], state["imports"]])
+    info = {
+        "project": state["project_uid"],
+        "question": state["question"],
+        "revision": state["content_rev"],
+        "confirmation": key,
+        "scope": digest([state["sources"], state["imports"]])
         if state.get("imports")
         else digest(state["sources"]),
-    )
+    }
     if key != "question":
         report = result(state)
         if key in ("recommendation", "production", "review", "handover"):
@@ -170,7 +180,7 @@ def blocking_issues(state):
         material = [c for c in note.get("concerns", []) if c["severity"] in ("major", "critical")]
         if not material:
             material = [
-                dict(severity=note["severity"], reason=note["finding"], basis_refs=note["basis_refs"])
+                {"severity": note["severity"], "reason": note["finding"], "basis_refs": note["basis_refs"]}
             ]
         issues.extend(
             dict(issue, task_ref=key, role=note["role"], run_ref=note["run_ref"]) for issue in material
@@ -266,7 +276,7 @@ def register_note(s, key, note):
         for issue in blocking_issues(s):
             if issue["task_ref"] == key:
                 history = s.setdefault("objections", [])
-                history.append(dict(id=f"OBJ-{len(history) + 1:03}", opened=s["content_rev"], issue=issue))
+                history.append({"id": f"OBJ-{len(history) + 1:03}", "opened": s["content_rev"], "issue": issue})
     s.update(package=None, review=None)
     return {"reused": False, "run": note, "remaining": s["balance"]}, True
 
@@ -299,15 +309,15 @@ def task(workspace, s, r):
     suffix = "-" + s["bundle"]["directory"] if ticket["role"] in ("Q03", "Q04") else ""
     filename = key.replace("@", "-") + f"-r{s['content_rev']}{suffix}.json"
     if not (workspace.inbox / filename).exists():
-        return dict(
-            task=ticket,
-            guide=playbook(ticket["role"]),
-            return_file=filename,
-            content_rev=s["content_rev"],
-            project_uid=s["project_uid"],
-            inputs=[row for row in report["rows"].values() if row["ref"] in refs],
-            state="awaiting_specialist",
-        ), False
+        return {
+            "task": ticket,
+            "guide": playbook(ticket["role"]),
+            "return_file": filename,
+            "content_rev": s["content_rev"],
+            "project_uid": s["project_uid"],
+            "inputs": [row for row in report["rows"].values() if row["ref"] in refs],
+            "state": "awaiting_specialist",
+        }, False
     note = decode(workspace.read_file(workspace.inbox, filename, 100_000))
     require(
         note.keys()
@@ -386,25 +396,25 @@ def produce(workspace, s, r):
             if name not in before or digest(before[name]) != h
         ]
     directory = workspace.write_files(data, rev)
-    bundle = dict(
-        directory=directory,
-        template="en-v2",
-        rev=rev,
-        hashes={f: digest(b) for f, b in data.items()},
-        media=media,
-        refs={
+    bundle = {
+        "directory": directory,
+        "template": "en-v2",
+        "rev": rev,
+        "hashes": {f: digest(b) for f, b in data.items()},
+        "media": media,
+        "refs": {
             name: f"ART-{i:03}@{rev}"
             for i, name in enumerate([*FILES.values(), *(VIDEO if media else ())], 1)
         },
-        manual_edits=manual,
-    )
+        "manual_edits": manual,
+    }
     require_readback(inspect(workspace.files(bundle), s["brief"], report, rev, media, bundle["hashes"]))
     s["submissions"] = {k: v for k, v in s["submissions"].items() if v["role"] not in ("Q03", "Q04")}
     s["executions"] = {
         k: v for k, v in s.get("executions", {}).items() if s["tasks"][k]["role"] not in ("Q03", "Q04")
     }
     s.update(bundle=bundle, review=None, package=None)
-    s["baseline"] = dict(spec=s["brief"], versions=s["versions"])
+    s["baseline"] = {"spec": s["brief"], "versions": s["versions"]}
     return dict(
         bundle, verdict=report["verdict"], recommendation=report["recommendation"], status="draft"
     ), True
@@ -427,9 +437,9 @@ def review(workspace, s, r):
         files = workspace.files(s["bundle"])
         if {k: digest(v) for k, v in files.items()} != s["bundle"]["hashes"]:
             raise Problem("STALE_ARTIFACT", status="conflict")
-        packet = dict(
-            ledger=decode(files["ledger.json"]), workbook=base64.b64encode(files["estimate.xlsx"]).decode()
-        )
+        packet = {
+            "ledger": decode(files["ledger.json"]), "workbook": base64.b64encode(files["estimate.xlsx"]).decode()
+        }
         with tempfile.TemporaryDirectory() as tmp:
             try:
                 run = subprocess.run(
@@ -449,23 +459,23 @@ def review(workspace, s, r):
     if r["min_independence"] != level:
         issues.append({"code": "INDEPENDENCE_UNVERIFIED"})
     s["review_count"] += 1
-    record = dict(
-        ref=f"REV-{s['review_count']:03}@1",
-        level=level,
-        issues=issues,
-        scope="numeric" if level == "L2" else "self",
-        run_id=next_op(),
-        target_refs=r["target_refs"],
-        hashes=s["bundle"]["hashes"],
-    )
+    record = {
+        "ref": f"REV-{s['review_count']:03}@1",
+        "level": level,
+        "issues": issues,
+        "scope": "numeric" if level == "L2" else "self",
+        "run_id": next_op(),
+        "target_refs": r["target_refs"],
+        "hashes": s["bundle"]["hashes"],
+    }
     s.update(review=record, package=None)
     reviewers = {v["role"]: v["run_ref"] for v in s["submissions"].values() if v["role"] in ("Q01", "Q04")}
     if level == "L2" and not issues and not blockers(s) and len(reviewers) == 2:
         for item in s.get("objections", []):
             if not item.get("resolved") and item.get("corrections") and item["opened"] < s["content_rev"]:
-                item["resolved"] = dict(
-                    revision=s["content_rev"], review=record["ref"], reviewers=reviewers
-                )
+                item["resolved"] = {
+                    "revision": s["content_rev"], "review": record["ref"], "reviewers": reviewers
+                }
     return record, True
 
 
@@ -508,7 +518,7 @@ def package(workspace, s, r):
         files = workspace.files(bundle)
         if {k: digest(v) for k, v in files.items()} != bundle["hashes"]:
             reasons.append({"code": "STALE_ARTIFACT"})
-    s["package"] = dict(status="held" if reasons else "ready", issues=reasons)
+    s["package"] = {"status": "held" if reasons else "ready", "issues": reasons}
     if not reasons:
         s["package"]["directory"] = workspace.write_files(files, s["content_rev"])
         copied = workspace.files(dict(bundle, directory=s["package"]["directory"]))
@@ -718,7 +728,7 @@ class Service:
                 "needs_approval",
             )
             ref = f"DEC-{len(s['decisions']) + 1:03}@1"
-            s["decisions"].append(dict(ref=ref, decision=r, actor=os.getuid()))
+            s["decisions"].append({"ref": ref, "decision": r, "actor": os.getuid()})
             s["content_rev"] += 1
             s.update(confirmations={}, package=None, review=None, executions={}, submissions={})
             return {"decision_ref": ref}, True
@@ -746,14 +756,14 @@ class Service:
             key,
             "needs_approval",
         )
-        record = dict(
-            ref=f"APR-{len(s['approvals']) + 1:03}@1",
-            intent=intent,
-            actor=os.getuid(),
-            challenge=key,
-            response=r["response"],
-            at=datetime.now(timezone.utc).isoformat(),
-        )
+        record = {
+            "ref": f"APR-{len(s['approvals']) + 1:03}@1",
+            "intent": intent,
+            "actor": os.getuid(),
+            "challenge": key,
+            "response": r["response"],
+            "at": datetime.now(UTC).isoformat(),
+        }
         s["approvals"].append(record)
         s["confirmations"].pop(key, None)
         if r["response"] == "approve":

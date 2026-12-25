@@ -1,19 +1,19 @@
 """Check the fictional renewal decision, including independent changes to other bids."""
 
+import unittest
 from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
 from shutil import copytree
 from tempfile import TemporaryDirectory
-import unittest
 
 from docx import Document
 from openpyxl import load_workbook
 from pptx import Presentation
 
 from checks.__main__ import validate
-from nexusmith.brief import Problem, compute, decode
 from nexusmith.bridge import transfer
+from nexusmith.brief import Problem, compute, decode
 from nexusmith.changes import result, revise
 from nexusmith.cli import execute, parser
 from nexusmith.exchange import generate
@@ -189,7 +189,7 @@ class OfferRanking(unittest.TestCase):
         files = render(spec, compute(spec), 1)
         ledger = decode(files["ledger.json"])
         self.assertTrue(check(ledger, files["estimate.xlsx"]))
-        ledger["selection"] = dict(rule="lowest_eligible", options=spec["metrics"], selected="F-003")
+        ledger["selection"] = {"rule": "lowest_eligible", "options": spec["metrics"], "selected": "F-003"}
         self.assertFalse(check(ledger, files["estimate.xlsx"]))
 
     def test_saved_pilot_and_exact_boundaries(self):

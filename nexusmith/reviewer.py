@@ -1,11 +1,11 @@
 """Isolated numeric reviewer. No imports from the renderer or the case store."""
 
 import base64
+import json
+import sys
 from fractions import Fraction
 from io import BytesIO
-import json
 from math import ceil, isclose
-import sys
 
 from openpyxl import load_workbook
 

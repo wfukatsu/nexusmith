@@ -1,7 +1,7 @@
 """Editable JSON fixture adapter and shared text confirmation for both hosts."""
+import json
 from dataclasses import dataclass
 from hashlib import sha256
-import json
 from pathlib import Path
 
 

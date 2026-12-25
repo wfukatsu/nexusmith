@@ -1,7 +1,7 @@
 """Versioned original documents, verified excerpts and human legal responses."""
+import re
 from dataclasses import dataclass
 from datetime import date
-import re
 
 
 @dataclass(frozen=True)

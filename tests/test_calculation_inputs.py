@@ -1,9 +1,9 @@
 """Check the actual narrative files, including defects made by the renderer itself."""
 
+import unittest
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from docx import Document
@@ -75,8 +75,8 @@ class CalculationInputTests(unittest.TestCase):
 
     def test_dependency_closure_is_versioned_deduplicated_and_scoped(self):
         spec = example()
-        spec["nodes"]["AS-090"] = dict(label="Unrelated", unit="day", value="25", source="Unrelated")
-        spec["nodes"]["AS-091"] = dict(label="Direct metric", unit="day", value="25", source="Plan")
+        spec["nodes"]["AS-090"] = {"label": "Unrelated", "unit": "day", "value": "25", "source": "Unrelated"}
+        spec["nodes"]["AS-091"] = {"label": "Direct metric", "unit": "day", "value": "25", "source": "Plan"}
         spec["metrics"] = ["CALC-009", "AS-091"]
         report = compute(spec, {"AS-002": 4, "CR-002": 2})
         inputs = required_inputs(spec, report)
@@ -218,18 +218,18 @@ class CalculationInputTests(unittest.TestCase):
             ws = Workspace(Path(root) / "project")
             api = Service(ws)
             created = api.invoke(
-                dict(
-                    action="project.create",
-                    schema_version="1.0",
-                    operation_id="OP-001",
-                    customer_id="sample",
-                    project_id="sample",
-                    purpose="internal_analysis",
-                    question=self.spec["question"],
-                    owner=self.spec["owner"],
-                    mode="Auto",
-                    initial_policy={"brief": self.spec},
-                )
+                {
+                    "action": "project.create",
+                    "schema_version": "1.0",
+                    "operation_id": "OP-001",
+                    "customer_id": "sample",
+                    "project_id": "sample",
+                    "purpose": "internal_analysis",
+                    "question": self.spec["question"],
+                    "owner": self.spec["owner"],
+                    "mode": "Auto",
+                    "initial_policy": {"brief": self.spec},
+                }
             )
             self.assertEqual(created["status"], "ok")
 
@@ -243,7 +243,7 @@ class CalculationInputTests(unittest.TestCase):
                 required_outputs=list(FILES),
                 budget={"limit": 0},
             )
-            args = dict(production_spec={}, new_destination="draft", approval_refs=[])
+            args = {"production_spec": {}, "new_destination": "draft", "approval_refs": []}
             with patch("nexusmith.render.input_rows", return_value=[]):
                 failure = call("artifact.create", **args)
             self.assertEqual(failure["issues"][0]["code"], "MISSING_CALCULATION_INPUT")

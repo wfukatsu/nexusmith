@@ -2,12 +2,22 @@
 
 import argparse
 import json
-from pathlib import Path
 import secrets
 import sqlite3
 import sys
+from pathlib import Path
 
-from .brief import Problem, ROOT, compute, decode, digest, require, team, ROSTER
+from .brief import (
+    ROOT,
+    ROSTER,
+    Problem,
+    compute,
+    decode,
+    digest,
+    require,
+    team,
+    translate_failures,
+)
 from .changes import next_op
 from .render import FILES
 from .service import EXIT, Service, challenge, failure, request, verify
@@ -19,8 +29,20 @@ def parser():
         prog="nexusmith", description="Manage project evidence and proposal files together."
     )
     commands = root.add_subparsers(dest="command", required=True)
-    from . import bridge, discovery, distribution, evaluation, finance, organization, outcomes
-    from . import protection, prototype, resources, telemetry, knowledge
+    from . import (
+        bridge,
+        discovery,
+        distribution,
+        evaluation,
+        finance,
+        knowledge,
+        organization,
+        outcomes,
+        protection,
+        prototype,
+        resources,
+        telemetry,
+    )
     from .refresh import refresh
 
     for module in (
@@ -179,24 +201,24 @@ def create(args, ws, service):
     compute(spec)
     budget = 0 if demo else args.budget
     require(0 <= budget <= 10**12)
-    startup = dict(
-        audience="internal" if demo else args.audience,
-        required_outputs=[*FILES, *(["video", "model"] if args.media else [])],
-        budget={"limit": budget},
-        deadline="unspecified",
-    )
-    req = dict(
-        action="project.create",
-        schema_version="1.0",
-        operation_id=next_op(),
-        customer_id="demo" if demo else args.customer,
-        project_id=args.case if demo else args.project,
-        purpose="internal_analysis",
-        question=spec["question"],
-        owner=spec["owner"],
-        initial_policy={"brief": spec, "startup": startup},
-        mode="Auto" if demo else args.mode,
-    )
+    startup = {
+        "audience": "internal" if demo else args.audience,
+        "required_outputs": [*FILES, *(["video", "model"] if args.media else [])],
+        "budget": {"limit": budget},
+        "deadline": "unspecified",
+    }
+    req = {
+        "action": "project.create",
+        "schema_version": "1.0",
+        "operation_id": next_op(),
+        "customer_id": "demo" if demo else args.customer,
+        "project_id": args.case if demo else args.project,
+        "purpose": "internal_analysis",
+        "question": spec["question"],
+        "owner": spec["owner"],
+        "initial_policy": {"brief": spec, "startup": startup},
+        "mode": "Auto" if demo else args.mode,
+    }
     if not demo:
         from .organization import attach
 
@@ -301,12 +323,12 @@ def execute(args):
 
         access(state, "verify")
         issues = verify(ws, state)
-        return dict(
-            status="failed" if issues else "ok",
-            issues=issues,
-            content_rev=state["content_rev"],
-            directory=state["bundle"]["directory"],
-        )
+        return {
+            "status": "failed" if issues else "ok",
+            "issues": issues,
+            "content_rev": state["content_rev"],
+            "directory": state["bundle"]["directory"],
+        }
     if name == "confirm":
         req = request(state, "approval.record", challenge_id=args.challenge, response=args.response)
         service.confirm = human(ws, req)
@@ -386,9 +408,9 @@ def execute(args):
             "workflow.start",
             **(
                 state.get("startup")
-                or dict(
-                    audience="internal", required_outputs=list(FILES), deadline="unspecified", budget={}
-                )
+                or {
+                    "audience": "internal", "required_outputs": list(FILES), "deadline": "unspecified", "budget": {}
+                }
             ),
         )
     else:
@@ -396,12 +418,9 @@ def execute(args):
     return service.invoke(req)
 
 
-def main(argv=None):
-    args = parser().parse_args(argv)
+def _dispatch(args):
     try:
-        output = execute(args)
-    except Problem as err:
-        output = failure(err)
+        return execute(args)
     except (
         ValueError,
         AttributeError,
@@ -411,10 +430,17 @@ def main(argv=None):
         OverflowError,
         ArithmeticError,
     ):
-        output = failure(Problem("INVALID_REQUEST"))
+        return failure(Problem("INVALID_REQUEST"))
     except (OSError, sqlite3.Error):
-        output = failure(Problem("STORE_UNAVAILABLE", status="failed"))
-    except Exception:
-        output = failure(Problem("PROCESSING_FAILED", status="failed"))
+        return failure(Problem("STORE_UNAVAILABLE", status="failed"))
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        with translate_failures("PROCESSING_FAILED", status="failed"):
+            output = _dispatch(args)
+    except Problem as err:
+        output = failure(err)
     print(json.dumps(output, ensure_ascii=False, indent=None if args.command == "invoke" else 2))
     return EXIT.get(output.get("status", "ok"), 23)

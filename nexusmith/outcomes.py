@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from .brief import decode, phrase, require
-from .comparison import Proposal, Deal, conversion, reduction
+from .comparison import Deal, Proposal, conversion, reduction
 
 STAGES = ("research", "production", "review", "correction")
 
@@ -39,17 +39,17 @@ def cohort(rows, as_of, minimum):
     for deal in deals:
         require(by_id.setdefault(deal.key, deal) == deal, "CONFLICTING_DEAL")
     if (as_of - end).days < 90:
-        return dict(reason="incomplete_observation", rate=None)
+        return {"reason": "incomplete_observation", "rate": None}
     n, c, d, rate = conversion(proposals, deals, start, end, as_of)
     if n < minimum:
-        return dict(reason="insufficient_sample", rate=None)
-    return dict(
-        proposals=n,
-        converted=c,
-        deals=d,
-        rate=round(float(rate), 4),
-        duplicate_records=len(deals) - len(by_id),
-    )
+        return {"reason": "insufficient_sample", "rate": None}
+    return {
+        "proposals": n,
+        "converted": c,
+        "deals": d,
+        "rate": round(float(rate), 4),
+        "duplicate_records": len(deals) - len(by_id),
+    }
 
 
 def summarize(data):
@@ -115,32 +115,32 @@ def summarize(data):
     for cohort_row in (previous, current):
         if "reason" in cohort_row and cohort_row["reason"] not in limits:
             limits.append(cohort_row["reason"])
-    return dict(
-        limitations=limits,
-        eligible_for_business_reporting=not limits and known and change is not None,
-        observation_days=90,
-        human_totals={stage: sum(t.values()) for stage, t in times.items()} if enough else None,
-        quality_change=round((total("quality_after") - total("quality_before")) / len(matched), 2)
+    return {
+        "limitations": limits,
+        "eligible_for_business_reporting": not limits and known and change is not None,
+        "observation_days": 90,
+        "human_totals": {stage: sum(t.values()) for stage, t in times.items()} if enough else None,
+        "quality_change": round((total("quality_after") - total("quality_before")) / len(matched), 2)
         if enough
         else None,
-        fictional=data["fictional"],
-        matched=len(matched),
-        excluded=len(rows) - len(matched),
-        human_minutes=times if enough else None,
-        model_minutes=total("model_minutes"),
-        wait_minutes=total("wait_minutes"),
-        measured_yen=total("yen"),
-        unpriced=sum(c["yen"] is None for c in matched),
-        major_omissions=total("major"),
-        quality_means=[round(total(k) / len(matched), 2) for k in ("quality_before", "quality_after")]
+        "fictional": data["fictional"],
+        "matched": len(matched),
+        "excluded": len(rows) - len(matched),
+        "human_minutes": times if enough else None,
+        "model_minutes": total("model_minutes"),
+        "wait_minutes": total("wait_minutes"),
+        "measured_yen": total("yen"),
+        "unpriced": sum(c["yen"] is None for c in matched),
+        "major_omissions": total("major"),
+        "quality_means": [round(total(k) / len(matched), 2) for k in ("quality_before", "quality_after")]
         if enough
         else None,
-        reduction_percent=round(float(change) * 100, 2) if change is not None else None,
-        targets={str(k): change * 100 >= k if change is not None else None for k in (30, 50)},
-        prior=previous,
-        current=current,
-        deal_count_change=current["deals"] - previous["deals"] if known else None,
-        conversion_change_points=(
+        "reduction_percent": round(float(change) * 100, 2) if change is not None else None,
+        "targets": {str(k): change * 100 >= k if change is not None else None for k in (30, 50)},
+        "prior": previous,
+        "current": current,
+        "deal_count_change": current["deals"] - previous["deals"] if known else None,
+        "conversion_change_points": (
             round(
                 100
                 * (
@@ -152,5 +152,5 @@ def summarize(data):
             if known
             else None
         ),
-        comparable_cohorts=known,
-    )
+        "comparable_cohorts": known,
+    }

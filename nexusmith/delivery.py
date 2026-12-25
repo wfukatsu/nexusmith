@@ -1,12 +1,12 @@
 """Single-host dispatch reference. The trusted host supplies the connector and policy."""
+import fcntl
+import json
+import sqlite3
+from collections.abc import Callable
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
-import fcntl
 from hashlib import sha256
-import json
 from pathlib import Path
-import sqlite3
-from typing import Callable
 
 
 class Blocked(RuntimeError):

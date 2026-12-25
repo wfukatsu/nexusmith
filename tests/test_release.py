@@ -1,18 +1,27 @@
+import json
+import sys
+import tempfile
+import unittest
 from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
-import json
-import sys
 from pathlib import Path
-import tempfile
-import unittest
 from zipfile import ZipFile
 
-from nexusmith.distribution import assemble, verification_inputs
-from nexusmith.release import Component, ExceptionReview, Finding, Release, Scan, Run, assess, evidence
 from nexusmith.artifacts import Artifact, Confirmation
+from nexusmith.distribution import assemble, verification_inputs
 from nexusmith.project import Project
-from tests.test_project import example, SESSIONS, CHANGE, HUMAN, EDITOR, SOURCE
+from nexusmith.release import (
+    Component,
+    ExceptionReview,
+    Finding,
+    Release,
+    Run,
+    Scan,
+    assess,
+    evidence,
+)
+from tests.test_project import CHANGE, EDITOR, HUMAN, SESSIONS, SOURCE, example
 
 
 def archive(name="nexusmith/example.py", data=b"ok"):
@@ -34,8 +43,8 @@ class ReleaseTests(unittest.TestCase):
                           for host in hosts for action in ("install", "upgrade", "recover", "rollback"))
 
     def gate(self, **changes):
-        args = dict(release=self.release, bundle=self.bundle, scan=self.scan,
-                    runs=self.runs, today="2026-12-24")
+        args = {"release": self.release, "bundle": self.bundle, "scan": self.scan,
+                    "runs": self.runs, "today": "2026-12-24"}
         return assess(**dict(args, **changes))
 
     def test_mit_notice_is_in_the_plugin_and_inventory(self):

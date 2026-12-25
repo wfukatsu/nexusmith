@@ -1,11 +1,11 @@
+import unittest
 from argparse import Namespace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
-from nexusmith.brief import compute, decode, Problem
-from nexusmith.discovery import compare, discover, ANALYSIS, CRITIQUE
+from nexusmith.brief import Problem, compute, decode
+from nexusmith.discovery import ANALYSIS, CRITIQUE, compare, discover
 from nexusmith.inspection import inspect
 from nexusmith.render import render
 
@@ -20,64 +20,64 @@ class Script:
 
     def structured(self, prompt, schema, cancelled):
         if schema is CRITIQUE:
-            return dict(blockers=[], findings=["Quotes agree"], dissent=["Check exclusions"]), {}
+            return {"blockers": [], "findings": ["Quotes agree"], "dissent": ["Check exclusions"]}, {}
         if schema is not ANALYSIS:
-            return dict(
-                selected="F-003",
-                rationale="Within cap",
-                basis=["F-003", "F-004"],
-                support="Consider plan C",
-                defer="Reopen negotiations",
-                alternative="Keep current coverage",
-                challenge="Verify transition effort",
-                next_step="Have procurement check terms",
-                flow=["Plan", "Verify"],
-            ), {}
+            return {
+                "selected": "F-003",
+                "rationale": "Within cap",
+                "basis": ["F-003", "F-004"],
+                "support": "Consider plan C",
+                "defer": "Reopen negotiations",
+                "alternative": "Keep current coverage",
+                "challenge": "Verify transition effort",
+                "next_step": "Have procurement check terms",
+                "flow": ["Plan", "Verify"],
+            }, {}
         missing = "S002-2" not in prompt
 
         def amount(value, source):
             if not source:
-                return dict(value="", kind="unknown", citation="")
-            return dict(value=value, citation=source, kind="fact")
+                return {"value": "", "kind": "unknown", "citation": ""}
+            return {"value": value, "citation": source, "kind": "fact"}
 
         def option(label, value, source):
-            return dict(
-                name=label,
-                measure=amount(value, source),
-                benefit="Continuity",
-                risk="Cost",
-                ai=False,
-                scalar=False,
-            )
+            return {
+                "name": label,
+                "measure": amount(value, source),
+                "benefit": "Continuity",
+                "risk": "Cost",
+                "ai": False,
+                "scalar": False,
+            }
 
-        return dict(
-            title="Renewal",
-            owner="Director",
-            topics=["finance"],
-            question="Which plan fits?",
-            constraints=["Same coverage"],
-            hypotheses=[
-                dict(
-                    issue="Price",
-                    cause="Demand",
-                    supports=["S001-6"],
-                    contrary="Flat support volume",
-                    test="Check tickets",
-                )
+        return {
+            "title": "Renewal",
+            "owner": "Director",
+            "topics": ["finance"],
+            "question": "Which plan fits?",
+            "constraints": ["Same coverage"],
+            "hypotheses": [
+                {
+                    "issue": "Price",
+                    "cause": "Demand",
+                    "supports": ["S001-6"],
+                    "contrary": "Flat support volume",
+                    "test": "Check tickets",
+                }
             ],
-            gaps=[],
-            criterion="Budget",
-            unit="JPY",
-            period="One year",
-            tax="excluding",
-            direction="le",
-            target=amount("550000", "S001-4"),
-            options=[
+            "gaps": [],
+            "criterion": "Budget",
+            "unit": "JPY",
+            "period": "One year",
+            "tax": "excluding",
+            "direction": "le",
+            "target": amount("550000", "S001-4"),
+            "options": [
                 option("Current", "600000", "S001-6"),
                 option("B", "525000", None if missing else "S002-2"),
                 option("C", "510000", None if missing else "S002-3"),
             ],
-        ), {}
+        }, {}
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -240,7 +240,7 @@ class DiscoveryTests(unittest.TestCase):
     def test_table_and_ocr_never_supply_an_unchecked_amount(self):
         frame, _ = Script().structured("S002-2", ANALYSIS, None)
         docs = {
-            k: dict(name="terms.txt", version="1", locator="line-1", text=v)
+            k: {"name": "terms.txt", "version": "1", "locator": "line-1", "text": v}
             for k, v in {
                 "S001-6": "600000",
                 "S001-4": "550000",

@@ -1,15 +1,15 @@
 """Run from the project root with python -m checks."""
 import argparse
-from collections import Counter
 import json
-from pathlib import Path
 import re
+from collections import Counter
+from pathlib import Path
 
-from jsonschema import Draft202012Validator
 import yaml
+from jsonschema import Draft202012Validator
 
 from checks.schema import encoded, generate
-from nexusmith.contracts import Action, Envelope, ID, INPUTS, REF
+from nexusmith.contracts import ID, INPUTS, REF, Action, Envelope
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = ROOT / "schemas/exchange-1.0.schema.json"
@@ -74,7 +74,7 @@ def excerpt(row, profile):
 
 def check_example(data, profile, schema):
     if not isinstance(data, dict):
-        raise ValueError("expected mapping")
+        raise TypeError("expected mapping")
     if profile in REQUIRED:
         for key in REQUIRED[profile].split():
             if key not in data:

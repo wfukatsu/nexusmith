@@ -1,23 +1,31 @@
 """Editable native Office and diagrams.net outputs, built entirely from one snapshot."""
 
+import json
+from fractions import Fraction
 from io import BytesIO
 from xml.etree import ElementTree as ET
-import json
 
 from docx import Document
 from docx.oxml import OxmlElement
-from docx.shared import Pt as WordPt, RGBColor as WordColor
 from docx.oxml.ns import qn
+from docx.shared import Pt as WordPt
+from docx.shared import RGBColor as WordColor
 from pptx import Presentation
-from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR
+from pptx.util import Inches, Pt
 from xlsxwriter import Workbook
 
 from .brief import RATIO_UNITS, SYMBOLS, formula, require_current_selection
-from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
-from fractions import Fraction
+from .calculation_inputs import (
+    HEADINGS,
+    SECTION,
+    TAX,
+    input_fields,
+    markdown_cell,
+    required_inputs,
+)
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
 FONT = "Yu Gothic"
@@ -296,7 +304,7 @@ def workbook(path, report):
         sheet.repeat_rows(0)
         for col, width in enumerate((20, 38, 25, 22, 16, 65)):
             sheet.set_column(col, col, width)
-        header = book.add_format(dict(bg_color="#" + INK, bold=True, font_color="white", valign="vcenter"))
+        header = book.add_format({"bg_color": "#" + INK, "bold": True, "font_color": "white", "valign": "vcenter"})
         sheet.set_row(0, 28)
         sheet.write_row(
             0,
@@ -311,7 +319,7 @@ def workbook(path, report):
             # Leave room for wrapped references, including full-width Japanese text.
             width = sum(1 if c.isascii() else 2 for c in source)
             sheet.set_row(i, max(25, 16 * ((width + 49) // 50)))
-            style = dict(font_name=FONT, valign="vcenter", bg_color="#" + (PALE if i % 2 else WHITE))
+            style = {"font_name": FONT, "valign": "vcenter", "bg_color": "#" + (PALE if i % 2 else WHITE)}
             base = book.add_format(style)
             unit = node["unit"]
             fmt = "0.00%" if unit in RATIO_UNITS else "#,##0.00;[Red](#,##0.00);0"
@@ -452,12 +460,12 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
                 )
         entries[key] = dict(row, used_in=uses)
     sources = report.get("comparison_sources", {})
-    entries["OPN-001"] = dict(
-        type="opinion",
-        statement=spec["challenge"],
-        source=sources.get("challenge", spec["owner"]),
-        used_in=["proposal.pptx#challenge", "proposal.docx", "analysis.md", "qa.md"],
-    )
+    entries["OPN-001"] = {
+        "type": "opinion",
+        "statement": spec["challenge"],
+        "source": sources.get("challenge", spec["owner"]),
+        "used_in": ["proposal.pptx#challenge", "proposal.docx", "analysis.md", "qa.md"],
+    }
     entries["REC-001"] = dict(
         type="recommendation",
         statement=report["recommendation"],
@@ -468,9 +476,9 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
     comparison = spec.get("comparison", {})
     decision = {}
     if comparison.get("selection_rule"):
-        decision["selection"] = dict(
-            rule=comparison["selection_rule"], options=spec["metrics"], selected=comparison["selected"]
-        )
+        decision["selection"] = {
+            "rule": comparison["selection_rule"], "options": spec["metrics"], "selected": comparison["selected"]
+        }
     return {
         "content_rev": revision,
         "question": spec["question"],

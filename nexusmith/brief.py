@@ -1,14 +1,15 @@
 """Portable proposal model. Only a closed set of arithmetic operations is executable."""
 
-from collections import Counter
-from fractions import Fraction
-from graphlib import CycleError
-from itertools import groupby
 import hashlib
 import json
 import math
-from pathlib import Path
 import re
+from collections import Counter
+from contextlib import contextmanager
+from fractions import Fraction
+from graphlib import CycleError
+from itertools import groupby
+from pathlib import Path
 
 from .advisory import ROLES
 from .ledger import BINARY, Record, order
@@ -61,6 +62,18 @@ class Problem(Exception):
         self.code, self.path, self.status, self.refs = code, path, status, list(refs)
 
 
+@contextmanager
+def translate_failures(code, *, path="", status="needs_input"):
+    """Preserve known problems and expose only a fixed code for unexpected failures."""
+    try:
+        yield
+    except Problem:
+        raise
+    except Exception as cause:
+        # The cause may contain private input. Only Problem fields may leave the caller.
+        raise Problem(code, path, status) from cause
+
+
 def require(test, code="INVALID_REQUEST", path="", status="needs_input"):
     if not test:
         raise Problem(code, path, status)
@@ -95,7 +108,7 @@ def phrase(value, limit=100):
 
 def load_roster(raw):
     roster = decode(raw)
-    counts = dict(O=1, AD=9, R=3, B=7, I=7, D=13, A=7, S=7, F=11, U=7, C=6, Q=4)
+    counts = {"O": 1, "AD": 9, "R": 3, "B": 7, "I": 7, "D": 13, "A": 7, "S": 7, "F": 11, "U": 7, "C": 6, "Q": 4}
     expected = {f"{prefix}{i:02}" for prefix, n in counts.items() for i in range(1, n + 1)} | {"T05"}
     require(
         isinstance(roster, dict)
@@ -176,12 +189,12 @@ def cost_ranking(group, values, selected, target, reviewed):
     elif selected not in lowest:
         status = "reselect"
     elif group.get("review_required") or (
-        reviewed is not None and reviewed != dict(order=order, eligible=eligible)
+        reviewed is not None and reviewed != {"order": order, "eligible": eligible}
     ):
         status = "review"
     else:
         status = "current"
-    return dict(rule="lowest_eligible", order=order, eligible=eligible, lowest=lowest, status=status)
+    return {"rule": "lowest_eligible", "order": order, "eligible": eligible, "lowest": lowest, "status": status}
 
 
 def require_current_selection(report):
@@ -398,7 +411,7 @@ def compute(spec, revisions=None):
             # cheapest bid in this order. Preserve the original comparison
             # when an archived JSON document is evaluated without its history.
             if legacy and reviewed is None:
-                reviewed = dict(order=[[k] for k in reversed(metrics)], eligible=metrics[1:])
+                reviewed = {"order": [[k] for k in reversed(metrics)], "eligible": metrics[1:]}
             ranking = cost_ranking(group, values, selected, target, reviewed)
             status = ranking["status"]
             if status != "current":

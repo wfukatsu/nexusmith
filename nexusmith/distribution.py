@@ -1,30 +1,43 @@
 """Build a reproducible, local review candidate without signing or publishing it."""
 
-from collections import Counter
-from datetime import date
-from dataclasses import replace
 import re
 import sys
+import tomllib
+from collections import Counter
+from dataclasses import replace
+from datetime import date
 from hashlib import sha256
 from importlib.metadata import distribution
 from io import BytesIO
 from pathlib import Path
-import tomllib
 from zipfile import ZipFile, ZipInfo
 
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from .brief import Problem, decode, encoded, require
-from .release import Component, PILLOW_ADVISORY, PLUGIN_FILES, Release, Scan, Run, Finding, evidence
+from .release import (
+    PILLOW_ADVISORY,
+    PLUGIN_FILES,
+    Component,
+    Finding,
+    Release,
+    Run,
+    Scan,
+    evidence,
+)
 from .workspace import read_local
 
-MODULES = """
-__init__ __main__ advisory artifacts bridge brief calculation_inputs changes cli comparison contracts
-delivery discovery distribution edits evaluation exchange finance inspection intake knowledge ledger
-organization outcomes parallel playbooks project protection prototype reading refresh release render
-resources review_forms reviewer runtime scene service sources specialists telemetry workspace
-""".split()
+MODULES = [
+    "__init__", "__main__", "advisory", "artifacts", "bridge", "brief",
+    "calculation_inputs", "changes", "cli", "comparison", "contracts",
+    "delivery", "discovery", "distribution", "edits", "evaluation", "exchange",
+    "finance", "inspection", "intake", "knowledge", "ledger", "organization",
+    "outcomes", "parallel", "playbooks", "project", "protection", "prototype",
+    "reading", "refresh", "release", "render", "resources", "review_forms",
+    "reviewer", "runtime", "scene", "service", "sources", "specialists",
+    "telemetry", "workspace",
+]
 
 
 def configure(commands):
@@ -124,7 +137,7 @@ def assemble(root):
         (),
         (),
     )
-    return release, bundle, encoded(dict(sha256=release.sha256, files=hashes, dependencies=edges))
+    return release, bundle, encoded({"sha256": release.sha256, "files": hashes, "dependencies": edges})
 
 
 def package_gaps(runtime, raw, row, release):
@@ -286,11 +299,11 @@ def candidate(args):
     else:
         require(not args.out.exists(), "DIRECTORY_NOT_EMPTY")
         blockers = write(args.out, release, bundle, manifest, day, args.evidence)
-    return dict(
-        sha256=release.sha256,
-        components=len(release.components),
-        files=len(release.files),
-        checked=bool(args.check),
-        distribution="held",
-        blockers=[*blockers, "third-party rights and name review pending"],
-    )
+    return {
+        "sha256": release.sha256,
+        "components": len(release.components),
+        "files": len(release.files),
+        "checked": bool(args.check),
+        "distribution": "held",
+        "blockers": [*blockers, "third-party rights and name review pending"],
+    }

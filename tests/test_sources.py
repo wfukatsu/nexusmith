@@ -1,9 +1,16 @@
-from dataclasses import replace
 import unittest
+from dataclasses import replace
 
 from nexusmith.project import Actor, Project
-from nexusmith.sources import SourceKey, Version, SourceBook, Quote, LegalReview, Request
-from tests.test_project import SESSIONS, HUMAN, EDITOR, SOURCE, CHANGE, example
+from nexusmith.sources import (
+    LegalReview,
+    Quote,
+    Request,
+    SourceBook,
+    SourceKey,
+    Version,
+)
+from tests.test_project import CHANGE, EDITOR, HUMAN, SESSIONS, SOURCE, example
 
 KEY = SourceKey("project", "drive", "account", "costs")
 OLD = Version(KEY, "v3")

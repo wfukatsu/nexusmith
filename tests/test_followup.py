@@ -1,18 +1,27 @@
 """Fictional data only. No live connector or model is required."""
 
-from io import BytesIO
 import os
+import unittest
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
+from cryptography.fernet import Fernet
 from pptx import Presentation
 from pptx.util import Inches
-from cryptography.fernet import Fernet
 
-from nexusmith.brief import ROOT, Problem, ROSTER, compute, decode, digest, encoded, load_roster
 from nexusmith.bridge import check_return, render_local, transfer
+from nexusmith.brief import (
+    ROOT,
+    ROSTER,
+    Problem,
+    compute,
+    decode,
+    digest,
+    encoded,
+    load_roster,
+)
 from nexusmith.changes import source_holds
 from nexusmith.inspection import inspect
 from nexusmith.playbooks import GUIDES, playbook
@@ -54,20 +63,20 @@ class Followup(unittest.TestCase):
 
     def receipt(self, provider, data, file="source.txt"):
         (self.w.inbox / file).write_bytes(data)
-        return dict(
-            project_uid=self.w.read()["project_uid"],
-            provider=provider,
-            account="test",
-            resource="fixture",
-            scope="internal",
-            version="1",
-            retrieved_at="2026-01-01T00:00:00+00:00",
-            valid_until="2100-01-01T00:00:00+00:00",
-            bindings={"line-1": "F-012"},
-            file=file,
-            digest=digest(data),
-            revoked=False,
-        )
+        return {
+            "project_uid": self.w.read()["project_uid"],
+            "provider": provider,
+            "account": "test",
+            "resource": "fixture",
+            "scope": "internal",
+            "version": "1",
+            "retrieved_at": "2026-01-01T00:00:00+00:00",
+            "valid_until": "2100-01-01T00:00:00+00:00",
+            "bindings": {"line-1": "F-012"},
+            "file": file,
+            "digest": digest(data),
+            "revoked": False,
+        }
 
     def submit(self, receipt, *args):
         (self.w.inbox / "receipt.json").write_bytes(encoded(receipt))
@@ -190,9 +199,11 @@ class Followup(unittest.TestCase):
             self.submit(dict(first, revoked=True))
             yield "line-1", "Restricted"
 
-        with patch("nexusmith.intake.fragments", side_effect=race):
-            with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
-                command("extract", self.case, "first.txt")
+        with (
+            patch("nexusmith.intake.fragments", side_effect=race),
+            self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"),
+        ):
+            command("extract", self.case, "first.txt")
         self.assertTrue(command("extract", self.case, "second.txt")["fragments"])
         with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
             command("extract", self.case, "FIRST.txt")
@@ -214,9 +225,11 @@ class Followup(unittest.TestCase):
                 self.submit(dict(receipt, revoked=True))
             check_output(workspace, state, permission)
 
-        with patch("nexusmith.protection.check_output", side_effect=withdraw):
-            with self.assertRaisesRegex(Problem, "RECHECK_REQUIRED"):
-                command("export", self.case, "--out", target)
+        with (
+            patch("nexusmith.protection.check_output", side_effect=withdraw),
+            self.assertRaisesRegex(Problem, "RECHECK_REQUIRED"),
+        ):
+            command("export", self.case, "--out", target)
         self.assertEqual(checks, ["export", "export"])
         self.assertEqual(set(self.root.iterdir()), before)
         with self.assertRaisesRegex(Problem, "RECHECK_REQUIRED"):
@@ -369,10 +382,10 @@ class Followup(unittest.TestCase):
 
     def test_architecture_holds_and_trace(self):
         self.start()
-        finding = dict(id="UX-001", title="Slow retrieval", location="Checkout", verification="unverified")
+        finding = {"id": "UX-001", "title": "Slow retrieval", "location": "Checkout", "verification": "unverified"}
 
         def content():
-            return encoded(dict(schema_version=1, findings=[finding]))
+            return encoded({"schema_version": 1, "findings": [finding]})
 
         receipt = self.receipt("nexus-architect", content(), "audit.json")
         receipt["bindings"] = {"UX-001": "F-012"}
@@ -390,7 +403,7 @@ class Followup(unittest.TestCase):
         self.assertEqual(ledger["citations"][0]["bindings"]["UX-001"], "F-012")
         self.assertEqual(ledger["citations"][0]["version"], "2")
         self.assertEqual(ledger["entries"]["REC-001"]["basis_refs"], ["CR-001@1"])
-        data = encoded(dict(schema_version=1, findings=[finding], withdrawn=["UX-001"]))
+        data = encoded({"schema_version": 1, "findings": [finding], "withdrawn": ["UX-001"]})
         (self.w.inbox / "audit.json").write_bytes(data)
         receipt.update(version="3", retrieved_at="2026-03-01T00:00:00+00:00", digest=digest(data))
         self.assertTrue(self.submit(receipt)["held"])
@@ -508,28 +521,28 @@ class Followup(unittest.TestCase):
             load_roster(encoded(dict(ROSTER, O01=dict(ROSTER["O01"], check="Refer to B99."))))
         with patch.dict(GUIDES, {}, clear=True), self.assertRaisesRegex(Problem, "MISSING_PLAYBOOK"):
             playbook("D05")
-        packet = dict(
-            run_id="run", input_digest="hash", role={"role": "B07"}, evidence=[dict(ref="F-001@1")]
-        )
-        answer = dict(
-            run_id="run",
-            input_digest="hash",
-            finding="Check the inspection requirement.",
-            concerns=[],
-            basis_refs=["F-001@1"],
-            assumptions=[],
-            counterevidence=["Inspection may be mandatory."],
-            open_questions=["Which jurisdiction applies?"],
-        )
+        packet = {
+            "run_id": "run", "input_digest": "hash", "role": {"role": "B07"}, "evidence": [{"ref": "F-001@1"}]
+        }
+        answer = {
+            "run_id": "run",
+            "input_digest": "hash",
+            "finding": "Check the inspection requirement.",
+            "concerns": [],
+            "basis_refs": ["F-001@1"],
+            "assumptions": [],
+            "counterevidence": ["Inspection may be mandatory."],
+            "open_questions": ["Which jurisdiction applies?"],
+        }
         with self.assertRaises(Problem):
             assess(packet, answer)
-        answer["counsel"] = dict(
-            clause="7",
-            version="v2",
-            ref="F-001@1",
-            recipient="in-house counsel",
-            question="Does an inspection precede payment?",
-        )
+        answer["counsel"] = {
+            "clause": "7",
+            "version": "v2",
+            "ref": "F-001@1",
+            "recipient": "in-house counsel",
+            "question": "Does an inspection precede payment?",
+        }
         self.assertEqual(assess(packet, answer)["counsel"]["clause"], "7")
         answer["counsel"]["ref"] = "F-002@1"
         with self.assertRaisesRegex(Problem, "COUNSEL_REFERRAL_REQUIRED"):
@@ -537,8 +550,8 @@ class Followup(unittest.TestCase):
 
     def test_editable_roadmap_and_return(self):
         self.spec["roadmap"] = [
-            dict(id="M01", name="Pilot", period="Q1", after=[], basis="F-012"),
-            dict(id="M02", name="Cutover", period="Q2", after=["M01"], basis="CR-001"),
+            {"id": "M01", "name": "Pilot", "period": "Q1", "after": [], "basis": "F-012"},
+            {"id": "M02", "name": "Cutover", "period": "Q2", "after": ["M01"], "basis": "CR-001"},
         ]
         state = self.start()
         files = self.w.files(state["bundle"])
@@ -654,17 +667,17 @@ class Followup(unittest.TestCase):
 
     def test_live_policy_only_narrows_permission(self):
         policy = self.root / "policy.json"
-        rule = dict(
-            project="pilot",
-            customer="sample",
-            purpose="internal_analysis",
-            audience="internal",
-            host="codex",
-            model="demo",
-            endpoint="default",
-            roles=["B04"],
-            scopes=["internal"],
-        )
+        rule = {
+            "project": "pilot",
+            "customer": "sample",
+            "purpose": "internal_analysis",
+            "audience": "internal",
+            "host": "codex",
+            "model": "demo",
+            "endpoint": "default",
+            "roles": ["B04"],
+            "scopes": ["internal"],
+        }
         policy.write_bytes(encoded([rule]))
         state = self.start("--model-policy", policy)
         with patch.dict("os.environ", {"OPENAI_BASE_URL": "default"}):
@@ -683,7 +696,7 @@ class Followup(unittest.TestCase):
         def check(text):
             path.write_bytes(
                 encoded(
-                    dict(procedure=text, identifiers=["Example Inc"], combinations=[["north", "hotel"]])
+                    {"procedure": text, "identifiers": ["Example Inc"], "combinations": [["north", "hotel"]]}
                 )
             )
             return command("knowledge-screen", path)
@@ -795,17 +808,17 @@ class Followup(unittest.TestCase):
         from tests.test_parallel import RecordingHost
 
         policy = self.root / "policy.json"
-        rule = dict(
-            project="pilot",
-            customer="sample",
-            purpose="internal_analysis",
-            audience="internal",
-            host="test",
-            model="fixture",
-            endpoint="default",
-            roles=list(ROSTER),
-            scopes=["internal"],
-        )
+        rule = {
+            "project": "pilot",
+            "customer": "sample",
+            "purpose": "internal_analysis",
+            "audience": "internal",
+            "host": "test",
+            "model": "fixture",
+            "endpoint": "default",
+            "roles": list(ROSTER),
+            "scopes": ["internal"],
+        }
         policy.write_bytes(encoded([rule]))
         self.start("--model-policy", policy, "--defer-build")
         host = RecordingHost()
@@ -829,8 +842,8 @@ class Followup(unittest.TestCase):
             self.assertFalse(host.calls)
 
     def test_sealed_marker_stays_out_of_denials_logs_and_other_cases(self):
-        from tests.test_parallel import RecordingHost
         from nexusmith.parallel import Coordinator
+        from tests.test_parallel import RecordingHost
 
         marker = "DEMO-CUSTOMER-ONLY-9125"
         self.spec["title"] = marker
@@ -871,13 +884,13 @@ class Followup(unittest.TestCase):
                 *(["--resume"] if out.exists() else []),
             )
 
-        answer = dict(
-            finding="Insufficient data",
-            refs=["F-001"],
-            counterexample="Manual queue",
-            missing="Timings",
-            escalation="Confirm with owner",
-        )
+        answer = {
+            "finding": "Insufficient data",
+            "refs": ["F-001"],
+            "counterexample": "Manual queue",
+            "missing": "Timings",
+            "escalation": "Confirm with owner",
+        }
         with (
             patch.object(Host, "check"),
             patch.object(Host, "structured", return_value=(answer, {})) as fake,
@@ -902,29 +915,29 @@ class Followup(unittest.TestCase):
         bom = decode((folder / "sbom.cdx.json").read_bytes())
         self.assertTrue(all(c["purl"].startswith("pkg:pypi/") for c in bom["components"]))
         hosts = ["codex@1/test/python3.11", "claude@2/test/python3.11"]
-        scan = dict(
-            sha256=sha,
-            database_version="test",
-            report="fixture",
-            scan_complete=True,
-            licenses_ok=False,
-            origin_verified=False,
-            content_clean=False,
-            findings=[],
-        )
+        scan = {
+            "sha256": sha,
+            "database_version": "test",
+            "report": "fixture",
+            "scan_complete": True,
+            "licenses_ok": False,
+            "origin_verified": False,
+            "content_clean": False,
+            "findings": [],
+        }
         rows = [
-            dict(host=h, old_case="old", action=a, sha256=sha, proof="fixture", passed=True)
+            {"host": h, "old_case": "old", "action": a, "sha256": sha, "proof": "fixture", "passed": True}
             for h in hosts
             for a in ("install", "upgrade", "recover", "rollback")
         ]
         path = self.root / "evidence.json"
-        path.write_bytes(encoded(dict(hosts=hosts, old_cases=["old"], sha256=sha, scan=scan, runs=rows)))
+        path.write_bytes(encoded({"hosts": hosts, "old_cases": ["old"], "sha256": sha, "scan": scan, "runs": rows}))
         checked = self.root / "checked"
         verified = command("candidate", root, "--out", checked, "--evidence", path)
         self.assertNotIn("incomplete compatibility matrix", verified["blockers"])
         self.assertEqual(verified["distribution"], "held")
         self.assertTrue(command("candidate", root, "--check", checked, "--evidence", path)["checked"])
         rows[0]["sha256"] = "mismatch"
-        path.write_bytes(encoded(dict(hosts=hosts, old_cases=["old"], sha256=sha, scan=scan, runs=rows)))
+        path.write_bytes(encoded({"hosts": hosts, "old_cases": ["old"], "sha256": sha, "scan": scan, "runs": rows}))
         with self.assertRaisesRegex(Problem, "CANDIDATE_MISMATCH"):
             command("candidate", root, "--check", checked, "--evidence", path)

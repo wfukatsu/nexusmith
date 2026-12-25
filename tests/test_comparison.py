@@ -1,10 +1,19 @@
+import unittest
 from dataclasses import replace
 from datetime import date
 from fractions import Fraction
-import unittest
 
 from nexusmith.comparison import (
-    Benchmark, Cost, Deal, Proposal, Trial, Work, compare_teams, conversion, reduction, select,
+    Benchmark,
+    Cost,
+    Deal,
+    Proposal,
+    Trial,
+    Work,
+    compare_teams,
+    conversion,
+    reduction,
+    select,
 )
 
 

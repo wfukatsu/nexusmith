@@ -1,10 +1,10 @@
 """Immutable records and deterministic, side-effect free change planning."""
-from dataclasses import dataclass, replace
-from fractions import Fraction
-from graphlib import TopologicalSorter
 import json
 import operator
 import re
+from dataclasses import dataclass, replace
+from fractions import Fraction
+from graphlib import TopologicalSorter
 
 from .contracts import DECIMAL, REF
 from .sources import Version
@@ -120,7 +120,7 @@ def parse_patch(patch):
         raise ValueError("empty patch")
     for change in patch:
         if not isinstance(change, dict):
-            raise ValueError("invalid change")
+            raise TypeError("invalid change")
         op = change.get("op")
         ref = change.get("target_ref", "")
         if op == "add":

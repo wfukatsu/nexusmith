@@ -1,9 +1,9 @@
 """Negative as well as positive checks; no network or host credentials."""
 import json
-from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 try:
@@ -13,10 +13,14 @@ except ModuleNotFoundError as error:
         raise
     raise unittest.SkipTest("install checks/requirements.txt to run the contract checks") from error
 from checks.schema import generate
-from nexusmith.contracts import Action, INPUTS
+from nexusmith.contracts import INPUTS, Action
 
 
 class ContractTests(unittest.TestCase):
+    def test_example_requires_a_mapping(self):
+        with self.assertRaisesRegex(TypeError, "expected mapping"):
+            contracts.check_example([], "concept", generate())
+
     def test_implementation_language(self):
         # Scope this check to shipped instructions, code, fixtures and configuration.
         # Customer workspaces and documentation may contain any language.

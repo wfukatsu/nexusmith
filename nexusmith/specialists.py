@@ -1,15 +1,15 @@
 """Run one non-interactive, tool-restricted host session per specialist."""
 
-from dataclasses import dataclass
-from io import BytesIO
 import json
 import os
-from pathlib import Path
 import shutil
 import signal
 import subprocess
-from tempfile import TemporaryDirectory, TemporaryFile
 import time
+from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory, TemporaryFile
 from urllib.parse import urlsplit
 
 from docx import Document
@@ -137,7 +137,7 @@ def inputs(state, task_ref, report, files=None):
 
         packet["external_evidence"] = citations(state)
     if "comparison" in report:
-        packet["comparison"] = dict(period=spec["comparison"]["period"], options=report["comparison"])
+        packet["comparison"] = {"period": spec["comparison"]["period"], "options": report["comparison"]}
         if state.get("comparison_review"):
             packet["comparison_review"] = state["comparison_review"]
     if ticket["role"] in ("Q01", "Q04"):
@@ -221,16 +221,16 @@ def output_schema(packet, *, enumerate_refs=False):
         },
     }
     if packet.get("role", {}).get("role") == "B07":
-        referral = dict(
-            ref=reference,
-            clause={"type": "string"},
-            version={"type": "string"},
-            recipient={"type": "string", "enum": ["in-house counsel", "attorney", "patent attorney"]},
-            question={"type": "string"},
-        )
-        fields["counsel"] = dict(
-            type="object", properties=referral, required=list(referral), additionalProperties=False
-        )
+        referral = {
+            "ref": reference,
+            "clause": {"type": "string"},
+            "version": {"type": "string"},
+            "recipient": {"type": "string", "enum": ["in-house counsel", "attorney", "patent attorney"]},
+            "question": {"type": "string"},
+        }
+        fields["counsel"] = {
+            "type": "object", "properties": referral, "required": list(referral), "additionalProperties": False
+        }
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 

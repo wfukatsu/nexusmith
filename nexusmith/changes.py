@@ -1,11 +1,20 @@
 """Local quote observations, versioned change plans, and their approval scope."""
 
+import re
 from copy import deepcopy
 from fractions import Fraction
-import re
 from secrets import randbits
 
-from .brief import Problem, compute, decode, digest, numeric, phrase, ranking_basis, require
+from .brief import (
+    Problem,
+    compute,
+    decode,
+    digest,
+    numeric,
+    phrase,
+    ranking_basis,
+    require,
+)
 from .ledger import parse_patch
 
 
@@ -115,8 +124,8 @@ def current(item):
 
 
 def source_holds(workspace, state, *, allow_pending=False):
-    from .resources import holds
     from .organization import invalid_knowledge
+    from .resources import holds
 
     held = set(holds(workspace, state, allow_pending=allow_pending)) | set(invalid_knowledge(state))
     for item in state["sources"].values():
@@ -241,7 +250,7 @@ def preview(workspace, state, req):
     # Bind the approval to the exact receipt and directly edited ledger rows.
     # A recalculated dependent or an unrelated edit cannot clear a source hold.
     reviews = [
-        dict(ref=item["ref"], version=item["version"], targets=sorted(targets))
+        {"ref": item["ref"], "version": item["version"], "targets": sorted(targets)}
         for item in state.get("imports", {}).values()
         if (targets := changed.intersection(item.get("pending_targets", [])))
     ]
@@ -259,26 +268,26 @@ def preview(workspace, state, req):
     operation = next_op()
     criterion = next((k for k in old["criteria"] if k in changed), next(iter(old["criteria"])))
     impacts = {k: [old["criteria"][k], new["criteria"][k]] for k in old["criteria"] if k in changed}
-    payload = dict(
-        id=cid,
-        base=state["content_rev"],
-        scope=digest(state["sources"]),
-        changes=changes,
-        spec=spec,
-        versions=versions,
-        operation=operation,
-        affected=sorted(changed),
-        assigned=assigned,
-        impacts=impacts,
-        workflow=state.get("workflow_id"),
-    )
-    response = dict(
-        change_id=cid,
-        criterion=dict(id=criterion, before=old["criteria"][criterion], after=new["criteria"][criterion]),
-        review_required=["REC-001"] if impacts or comparison_changed else [],
-        conflicts=[],
-        unchanged=["ART-004"],
-    )
+    payload = {
+        "id": cid,
+        "base": state["content_rev"],
+        "scope": digest(state["sources"]),
+        "changes": changes,
+        "spec": spec,
+        "versions": versions,
+        "operation": operation,
+        "affected": sorted(changed),
+        "assigned": assigned,
+        "impacts": impacts,
+        "workflow": state.get("workflow_id"),
+    }
+    response = {
+        "change_id": cid,
+        "criterion": {"id": criterion, "before": old["criteria"][criterion], "after": new["criteria"][criterion]},
+        "review_required": ["REC-001"] if impacts or comparison_changed else [],
+        "conflicts": [],
+        "unchanged": ["ART-004"],
+    }
     if ranking:
         payload["ranking"] = response["ranking"] = ranking
         payload["price_evidence"] = price_evidence(spec, new)
@@ -370,38 +379,38 @@ def revise(workspace, state, patch, reason):
         spec.update(updates)
         proposed = compute(spec, versions)
         cid = f"CHG-{len(s['changes']) + 1:03}"
-        changes = dict(
-            reason=reason,
-            edits=edits,
-            objections=[o["id"] for o in s.get("objections", []) if not o.get("resolved")],
-        )
-        payload = dict(
-            id=cid,
-            base=s["content_rev"],
-            scope=digest(s["sources"]),
-            spec=spec,
-            workflow=s["workflow_id"],
-            versions=versions,
-            operation=next_op(),
-            affected=affected,
-            changes=changes,
-            notes=digest(s["submissions"]),
-        )
+        changes = {
+            "reason": reason,
+            "edits": edits,
+            "objections": [o["id"] for o in s.get("objections", []) if not o.get("resolved")],
+        }
+        payload = {
+            "id": cid,
+            "base": s["content_rev"],
+            "scope": digest(s["sources"]),
+            "spec": spec,
+            "workflow": s["workflow_id"],
+            "versions": versions,
+            "operation": next_op(),
+            "affected": affected,
+            "changes": changes,
+            "notes": digest(s["submissions"]),
+        }
         response = dict(change_id=cid, **changes, review_required=["Q01", "Q04"])
         applied = response
         if "reselect" in patch:
             payload["price_evidence"] = price_evidence(spec, proposed)
             payload["ranking"] = proposed["ranking"]
-            applied = dict(
-                change_id=cid,
-                criterion=dict(
-                    id="CR-001", before=result(s)["criteria"]["CR-001"], after=proposed["criteria"]["CR-001"]
-                ),
-                ranking=proposed["ranking"],
-                review_required=["REC-001"],
-                unchanged=[] if "flow" in edits else ["ART-004"],
-                conflicts=[],
-            )
+            applied = {
+                "change_id": cid,
+                "criterion": {
+                    "id": "CR-001", "before": result(s)["criteria"]["CR-001"], "after": proposed["criteria"]["CR-001"]
+                },
+                "ranking": proposed["ranking"],
+                "review_required": ["REC-001"],
+                "unchanged": [] if "flow" in edits else ["ART-004"],
+                "conflicts": [],
+            }
         s["changes"][cid] = dict(payload, intent=digest(payload), response=applied)
         return dict(
             response, intent_digest=digest(payload), proposed_operation_id=payload["operation"]
@@ -453,24 +462,24 @@ def apply(workspace, state, req):
     )
     new = result(state)
     if new.get("comparison") and prev["rows"] != new["rows"] and "notes" not in plan:
-        state["comparison_review"] = dict(
-            change=plan["id"],
-            before=prev["comparison"],
-            after=new["comparison"],
-            review=["decision", "option ranking", "benefits", "risks", "title", "process", "next step"],
-        )
+        state["comparison_review"] = {
+            "change": plan["id"],
+            "before": prev["comparison"],
+            "after": new["comparison"],
+            "review": ["decision", "option ranking", "benefits", "risks", "title", "process", "next step"],
+        }
     elif "notes" in plan and new.get("ranking", {}).get("status", "current") == "current":
         state.pop("comparison_review", None)
     if new["rows"] != prev["rows"] or "notes" in plan:
         for item in state.get("objections", []):
             if not item.get("resolved"):
                 item.setdefault("corrections", []).append(
-                    dict(
-                        change=plan["id"],
-                        revision=state["content_rev"],
-                        approval=proof["ref"],
-                        changes=plan["changes"],
-                    )
+                    {
+                        "change": plan["id"],
+                        "revision": state["content_rev"],
+                        "approval": proof["ref"],
+                        "changes": plan["changes"],
+                    }
                 )
     invalidate(state)
     state["last_change"] = plan["id"]

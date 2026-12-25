@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier, Event
 
-from nexusmith.delivery import Dispatch, Lease, Operation, Blocked, Connector
+from nexusmith.delivery import Blocked, Connector, Dispatch, Lease, Operation
 
 
 class DeliveryTests(unittest.TestCase):

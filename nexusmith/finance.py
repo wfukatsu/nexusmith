@@ -1,6 +1,7 @@
 """Compile explicit year-end cash flows into native, independently checkable formulas."""
 
 from pathlib import Path
+
 from .brief import compute, decode, numeric, phrase, require
 from .discovery import save
 
@@ -19,18 +20,18 @@ def scenario(data, name, inputs):
         amount = numeric(value, key)
         if amount is not None:
             require(amount >= 0, "INVALID_CASH_FLOW", key)
-        nodes[key] = dict(
-            label=label,
-            unit="ratio" if ratio else currency,
-            tax=None if ratio else tax,
-            source=source or inputs["source"],
-            value=value,
-        )
+        nodes[key] = {
+            "label": label,
+            "unit": "ratio" if ratio else currency,
+            "tax": None if ratio else tax,
+            "source": source or inputs["source"],
+            "value": value,
+        }
         return key
 
     def formula(label, op, left, right, ratio=False):
         key = f"CALC-{len(nodes) + 1:03}"
-        nodes[key] = dict(label=label, unit="ratio" if ratio else currency, op=op, inputs=[left, right])
+        nodes[key] = {"label": label, "unit": "ratio" if ratio else currency, "op": op, "inputs": [left, right]}
         return key
 
     upfront = leaf("Initial investment", inputs["investment"])
@@ -55,7 +56,7 @@ def scenario(data, name, inputs):
     roi = formula("ROI on total cost", "divide", net, cost, True)
     nodes[cost]["label"] = "TCO"
     nodes[present]["label"] = "NPV"
-    nodes["CR-001"] = dict(label="Nonnegative NPV", op="ge", unit="verdict", inputs=[present, zero])
+    nodes["CR-001"] = {"label": "Nonnegative NPV", "op": "ge", "unit": "verdict", "inputs": [present, zero]}
     return dict(
         title="Investment / " + name[:23],
         question="Is discounted value nonnegative?",
@@ -84,20 +85,20 @@ def finance(args):
         report = compute(spec)
         outputs[f"scenario-{i}.json"] = (
             spec,
-            dict(
-                name=name,
-                verdict=report["verdict"],
-                metrics=[report["rows"][key]["display"] for key in spec["metrics"]],
-            ),
+            {
+                "name": name,
+                "verdict": report["verdict"],
+                "metrics": [report["rows"][key]["display"] for key in spec["metrics"]],
+            },
         )
     args.out.mkdir(mode=0o700, exist_ok=False)
     for file, (brief, _) in outputs.items():
         save(args.out, file, brief)
     rows = {k: v[1] for k, v in outputs.items()}
     save(args.out, "sensitivity.json", rows)
-    return dict(
-        status="needs_input" if any(r["verdict"] == "unknown" for r in rows.values()) else "ok", result=rows
-    )
+    return {
+        "status": "needs_input" if any(r["verdict"] == "unknown" for r in rows.values()) else "ok", "result": rows
+    }
 
 
 def configure(commands):

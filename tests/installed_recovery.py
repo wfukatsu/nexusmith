@@ -4,9 +4,9 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
@@ -29,6 +29,7 @@ def exercise(plugin):
         def launch(*args, expected=0, **settings):
             result = subprocess.run(
                 ["sh", "scripts/nexusmith", *args],
+                check=False,
                 cwd=plugin,
                 env=dict(env, **settings),
                 timeout=180,
@@ -36,9 +37,8 @@ def exercise(plugin):
             )
             if result.returncode != expected:
                 raise RuntimeError(f"Unexpected {args[0]} exit status {result.returncode}")
-            if args[0] != "setup" and not expected:
-                if json.loads(result.stdout)["status"] != "ok":
-                    raise RuntimeError(f"Could not verify {args[0]}")
+            if args[0] != "setup" and not expected and json.loads(result.stdout)["status"] != "ok":
+                raise RuntimeError(f"Could not verify {args[0]}")
 
         # Force a build dependency failure before the installation can become ready.
         launch("setup", expected=1, PIP_CONFIG_FILE=os.devnull, PIP_NO_INDEX="1", PIP_FIND_LINKS="")
@@ -57,13 +57,13 @@ def exercise(plugin):
         launch("verify", case)
         if not before or snapshot(case) != before:
             raise RuntimeError("Recovery changed the original case")
-        return dict(
-            failed_install_blocked=True,
-            wrong_marker_blocked=True,
-            recovered=True,
-            preserved_files=len(before),
-            python=sys.version.split()[0],
-        )
+        return {
+            "failed_install_blocked": True,
+            "wrong_marker_blocked": True,
+            "recovered": True,
+            "preserved_files": len(before),
+            "python": sys.version.split()[0],
+        }
 
 
 if __name__ == "__main__":

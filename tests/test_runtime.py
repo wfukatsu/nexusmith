@@ -1,12 +1,12 @@
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 import sqlite3
 import tempfile
-from threading import Barrier
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
 
 from nexusmith.delivery import Blocked, Connector, Dispatch, Operation
-from nexusmith.runtime import Runtime, Commit
+from nexusmith.runtime import Commit, Runtime
 
 
 class RuntimeTests(unittest.TestCase):

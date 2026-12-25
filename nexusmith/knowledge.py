@@ -1,11 +1,11 @@
 """Only generalized, reviewed entries are available through the shared catalog."""
 
-from dataclasses import dataclass
 import re
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
 from threading import RLock
 from time import time
-from pathlib import Path
-import unicodedata
 
 
 def normalized(value):
@@ -89,12 +89,12 @@ def screen(args):
         )
         with (args.review_pack / "review.json").open("xb") as stream:
             stream.write(encoded(record))
-    result = dict(
-        procedure_digest=digest(text),
-        flags=flags,
-        approved=False,
-        next="redact" if flags else "independent_review",
-    )
+    result = {
+        "procedure_digest": digest(text),
+        "flags": flags,
+        "approved": False,
+        "next": "redact" if flags else "independent_review",
+    }
     if args.review:
         record = decode(read_local(args.review.parent, args.review.name, 500_000))
         require(
@@ -166,15 +166,21 @@ def impact(args):
         require(state["project_uid"] not in seen, "DUPLICATE_PROJECT")
         seen.add(state["project_uid"])
         if args.ref in state.get("knowledge", {}):
-            uses[state["project_uid"]] = dict(
-                revision=state["content_rev"],
-                held=args.ref in invalid_knowledge(state),
-                files=sorted((state.get("bundle") or {}).get("hashes", {})),
-                decisions=[entry["ref"] for entry in state.get("decisions", [])],
-                package_recorded=bool(state.get("package")),
-            )
+            uses[state["project_uid"]] = {
+                "revision": state["content_rev"],
+                "held": args.ref in invalid_knowledge(state),
+                "files": sorted((state.get("bundle") or {}).get("hashes", {})),
+                "decisions": [entry["ref"] for entry in state.get("decisions", [])],
+                "package_recorded": bool(state.get("package")),
+            }
     held = sorted(uid for uid, use in uses.items() if use["held"])
-    result = dict(ref=args.ref, checked=len(seen), uses=uses, reassess=held, all_active_and_accounted_for=False)
+    result = {
+        "ref": args.ref,
+        "checked": len(seen),
+        "uses": uses,
+        "reassess": held,
+        "all_active_and_accounted_for": False,
+    }
     if args.registry:
         from .brief import decode, phrase
         from .workspace import read_local
@@ -189,12 +195,12 @@ def impact(args):
             "INVALID_REGISTRY",
         )
         expected = set(registry["projects"])
-        result["inventory"] = dict(
-            matched=expected == uses.keys(),
-            unchecked=sorted(expected - seen),
-            no_longer_used=sorted((expected & seen) - uses.keys()),
-            unregistered=sorted(uses.keys() - expected),
-        )
+        result["inventory"] = {
+            "matched": expected == uses.keys(),
+            "unchecked": sorted(expected - seen),
+            "no_longer_used": sorted((expected & seen) - uses.keys()),
+            "unregistered": sorted(uses.keys() - expected),
+        }
         result["all_active_and_accounted_for"] = bool(uses) and result["inventory"]["matched"] and not held
     return result
 

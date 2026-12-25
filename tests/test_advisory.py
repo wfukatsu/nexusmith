@@ -2,8 +2,19 @@ import unittest
 from dataclasses import replace
 
 from nexusmith.advisory import (
-    Brief, Candidate, staff, evaluate, Claim, RUBRICS, Rebuttal, Findings,
-    Case, Question, Hypothesis, Action, Measure,
+    RUBRICS,
+    Action,
+    Brief,
+    Candidate,
+    Case,
+    Claim,
+    Findings,
+    Hypothesis,
+    Measure,
+    Question,
+    Rebuttal,
+    evaluate,
+    staff,
 )
 from nexusmith.project import Project
 from tests.test_project import SESSIONS, example
@@ -50,8 +61,10 @@ class AdvisoryTests(unittest.TestCase):
         for role, checks in RUBRICS.items():
             evidence = tuple((check, "F-001@1") for check in checks)
             claim = Claim("CLM-001@1", "Q-001@1", evidence)
-            def assess(row, **kwargs):
+
+            def assess(row, role=role, **kwargs):
                 return evaluate(role, (row,), "Q-001@1", {"F-001@1"}, **kwargs)
+
             self.assertEqual(assess(claim).action, "accept")
             partial = replace(claim, findings=evidence[:-1])
             result = assess(partial)

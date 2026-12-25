@@ -1,9 +1,9 @@
 """Project-bound, read-only receipts from host connectors and architecture analysis."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-from .brief import Problem, decode, digest, phrase, require, encoded
+from .brief import Problem, decode, digest, encoded, phrase, require
 from .changes import invalidate, result
 from .intake import fragments
 from .service import request
@@ -82,30 +82,30 @@ def requirements(assessment, imports):
                 status = "unverified"
             else:
                 references.append(
-                    dict(
-                        ref=source["ref"],
-                        resource=source["resource"],
-                        version=source["version"],
-                        as_of=source["retrieved_at"],
-                        locator=location,
-                        excerpt=source["excerpts"][location],
-                    )
+                    {
+                        "ref": source["ref"],
+                        "resource": source["resource"],
+                        "version": source["version"],
+                        "as_of": source["retrieved_at"],
+                        "locator": location,
+                        "excerpt": source["excerpts"][location],
+                    }
                 )
             statuses.add(status)
         rows.append(
-            dict(
-                question=item["question"],
-                status=next(iter(statuses)) if len(statuses) == 1 else "unverified",
-                sources=references,
-                disagreement=len(statuses) > 1,
-                opinions=opinions,
-            )
+            {
+                "question": item["question"],
+                "status": next(iter(statuses)) if len(statuses) == 1 else "unverified",
+                "sources": references,
+                "disagreement": len(statuses) > 1,
+                "opinions": opinions,
+            }
         )
-    return dict(requirements=rows, alternative=assessment["non_scalar"], needs_review=True)
+    return {"requirements": rows, "alternative": assessment["non_scalar"], "needs_review": True}
 
 
 def expired(item):
-    return datetime.fromisoformat(item["valid_until"]) <= datetime.now(timezone.utc)
+    return datetime.fromisoformat(item["valid_until"]) <= datetime.now(UTC)
 
 
 def holds(workspace, state, *, allow_pending=False):
@@ -167,7 +167,7 @@ def impact(state, bindings):
     for key, row in entries.items():
         if affected.intersection(ref.partition("@")[0] for ref in row.get("basis_refs", [])):
             affected.add(key)
-    return dict(affected=sorted(affected), locations={k: entries[k]["used_in"] for k in sorted(affected)})
+    return {"affected": sorted(affected), "locations": {k: entries[k]["used_in"] for k in sorted(affected)}}
 
 
 def receive(args):
@@ -204,11 +204,11 @@ def receive(args):
             require(old, "INVALID_REFERENCE")
             reason = "revoked" if receipt["revoked"] else "interrupted"
             if old.get(reason):
-                return dict(ref=old["ref"], reused=True, held=True), False
+                return {"ref": old["ref"], "reused": True, "held": True}, False
             affected = impact(s, old["bindings"].values())
             old[reason] = True
             if reason == "revoked":
-                old["revoked_at"] = datetime.now(timezone.utc).isoformat()
+                old["revoked_at"] = datetime.now(UTC).isoformat()
             invalidate(s)
             s["content_rev"] += 1
             return dict(ref=old["ref"], held=True, **{reason: True}, **affected), True
@@ -228,7 +228,7 @@ def receive(args):
         if old:
             require(not old["revoked"] or renewed, "REAUTHORIZATION_REQUIRED", status="denied")
             require(all(version != receipt["version"] for _, version in copies), "STALE_SOURCE")
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         retrieved = datetime.fromisoformat(receipt["retrieved_at"])
         until = datetime.fromisoformat(receipt["valid_until"])
         require(
@@ -309,9 +309,11 @@ def receive(args):
                     **impact(s, bindings.values()),
                 ), True
             require(not old["revoked"] and all(old[k] == v for k, v in receipt.items()), "VERSION_CONFLICT")
-            return dict(
-                ref=old["ref"], reused=True, held=bool(old.get("unconfirmed") or old.get("pending_targets"))
-            ), False
+            return {
+                "ref": old["ref"],
+                "reused": True,
+                "held": bool(old.get("unconfirmed") or old.get("pending_targets")),
+            }, False
         pending = set()
         if old:
             copies.add((old["file"], old["version"]))
@@ -399,7 +401,7 @@ def notice_time(timestamp):
         observed = datetime.fromisoformat(timestamp)
     except (ValueError, TypeError):
         raise Problem("INVALID_NOTICE") from None
-    require(observed.tzinfo and observed <= datetime.now(timezone.utc), "INVALID_NOTICE")
+    require(observed.tzinfo and observed <= datetime.now(UTC), "INVALID_NOTICE")
     return observed
 
 
@@ -428,13 +430,13 @@ def record_notice(workspace, state, key, notice):
         require(old, "INVALID_REFERENCE")
         prior = old.get("notice")
         if prior == notice:
-            return dict(ref=old["ref"], reused=True, held=True), False
+            return {"ref": old["ref"], "reused": True, "held": True}, False
         require(observed > last_event(old), "STALE_NOTICE")
         # While revoked, retain later events so an earlier receipt cannot restore
         # access or supersede a more recent change to the expected version.
         if not old["revoked"] and changed and notice["version"] == old["version"]:
             require(not prior, "STALE_NOTICE")
-            return dict(ref=old["ref"], reused=True, held=old["ref"] in holds(workspace, s)), False
+            return {"ref": old["ref"], "reused": True, "held": old["ref"] in holds(workspace, s)}, False
         if changed:
             old["expected_version"] = notice["version"]
         affected = impact(s, old["bindings"].values())
