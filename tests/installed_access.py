@@ -3,8 +3,8 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from tests.test_rollout import Rollout
 
@@ -19,6 +19,7 @@ def check(plugin):
     def expect(label, expected, *args):
         run = subprocess.run(
             ["sh", "scripts/nexusmith", *map(str, args)],
+            check=False,
             cwd=plugin,
             env=env,
             capture_output=True,

@@ -1,12 +1,12 @@
 import json
-from itertools import permutations
 import tempfile
 import unittest
+from itertools import permutations
 from pathlib import Path
 
 from nexusmith.artifacts import Artifact, Confirmation
 from nexusmith.project import Condition, Project
-from tests.test_project import ADMIN, EDITOR, HUMAN, SESSIONS, SOURCE, CHANGE, example
+from tests.test_project import ADMIN, CHANGE, EDITOR, HUMAN, SESSIONS, SOURCE, example
 
 
 class ArtifactTests(unittest.TestCase):

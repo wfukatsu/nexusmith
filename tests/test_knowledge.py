@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from nexusmith.knowledge import Candidate, Library
 from nexusmith.project import Actor, Project
-from tests.test_project import example, SESSIONS
+from tests.test_project import SESSIONS, example
 
 
 class KnowledgeTests(unittest.TestCase):

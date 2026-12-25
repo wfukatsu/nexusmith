@@ -7,8 +7,8 @@ from .brief import RATIO_UNITS, digest, encoded, require
 from .changes import result
 from .organization import access
 from .protection import check_output, write_output
-from .service import verify
 from .scene import scene
+from .service import verify
 from .workspace import Workspace, read_local
 
 
@@ -44,25 +44,25 @@ def explorer(state):
         pos += shot["frames"]
         end = timestamp(pos, view["fps"])
         cues.extend([str(i), start + " --> " + end, caption, ""])
-        shots.append(dict(cue=i, start=start, end=end, refs=refs))
+        shots.append({"cue": i, "start": start, "end": end, "refs": refs})
     track = "\n".join(cues) + "\n"
-    data = dict(
-        title=spec["title"],
-        flow=spec["flow"],
-        metrics=spec["metrics"],
-        rows=rows,
-        order=list(rows),
-        ratios=sorted(RATIO_UNITS),
-        captions=track,
-        revision=state["content_rev"],
-    )
-    links = dict(
-        revision=data["revision"],
-        components=dict(zip(spec["metrics"], refs, strict=True)),
-        shots=shots,
-        controls={k: v["ref"] for k, v in rows.items() if "op" not in v},
-        outputs={k: dict(ref=v["ref"], inputs=v["basis_refs"]) for k, v in rows.items() if "op" in v},
-    )
+    data = {
+        "title": spec["title"],
+        "flow": spec["flow"],
+        "metrics": spec["metrics"],
+        "rows": rows,
+        "order": list(rows),
+        "ratios": sorted(RATIO_UNITS),
+        "captions": track,
+        "revision": state["content_rev"],
+    }
+    links = {
+        "revision": data["revision"],
+        "components": dict(zip(spec["metrics"], refs, strict=True)),
+        "shots": shots,
+        "controls": {k: v["ref"] for k, v in rows.items() if "op" not in v},
+        "outputs": {k: {"ref": v["ref"], "inputs": v["basis_refs"]} for k, v in rows.items() if "op" in v},
+    }
     page = PAGE.replace("__PAYLOAD__", encoded(data).decode().replace("<", r"\u003c"))
     return {"index.html": page.encode(), "comparison.vtt": track.encode(), "links.json": encoded(links)}
 
@@ -83,7 +83,7 @@ def prototype(args):
         check_output(w, s, "read")
     else:
         write_output(w, s, args.out, files)
-    return dict(revision=s["content_rev"], files=list(files), plaintext=True, checked=bool(args.check))
+    return {"revision": s["content_rev"], "files": list(files), "plaintext": True, "checked": bool(args.check)}
 
 
 PAGE = r"""<!doctype html>

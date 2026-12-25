@@ -5,14 +5,15 @@ from itertools import pairwise
 from pathlib import Path
 
 from pptx import Presentation
-from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_ANCHOR
+from pptx.util import Inches, Pt
+
 from .brief import digest, encoded, require
 from .changes import result
 from .inspection import safe_office
 from .protection import check_output, write_output
-from .render import pages, recommendation_basis, SECTION
+from .render import SECTION, pages, recommendation_basis
 from .service import verify
 from .workspace import Workspace
 
@@ -95,49 +96,49 @@ def transfer(state):
                 entry.append(report["rows"][k]["source"])
             rows.append(entry)
             links.append(
-                dict(
-                    slide=slide_id,
-                    table_row=row_no,
-                    key=key,
-                    ref=row.get("ref"),
-                    basis=basis,
-                    source=source,
-                    unit=row.get("unit"),
-                )
+                {
+                    "slide": slide_id,
+                    "table_row": row_no,
+                    "key": key,
+                    "ref": row.get("ref"),
+                    "basis": basis,
+                    "source": source,
+                    "unit": row.get("unit"),
+                }
             )
         slides.append(
-            dict(
-                id=slide_id,
-                layout="TITLE_ONLY",
-                title=title,
-                figures=[
-                    dict(
-                        type="table",
-                        x=0.5,
-                        y=1.2,
-                        w=9.0,
-                        headers=headers,
-                        rows=rows,
-                        col_widths=widths,
-                        aligns=aligns,
-                        size=11,
-                        header_size=11,
-                        header_h=0.45,
-                        row_h=min(1.4, 3.3 / len(rows)),
-                    )
+            {
+                "id": slide_id,
+                "layout": "TITLE_ONLY",
+                "title": title,
+                "figures": [
+                    {
+                        "type": "table",
+                        "x": 0.5,
+                        "y": 1.2,
+                        "w": 9.0,
+                        "headers": headers,
+                        "rows": rows,
+                        "col_widths": widths,
+                        "aligns": aligns,
+                        "size": 11,
+                        "header_size": 11,
+                        "header_h": 0.45,
+                        "row_h": min(1.4, 3.3 / len(rows)),
+                    }
                 ],
-            )
+            }
         )
-    deck = dict(title=spec["title"], slides=slides)
-    return deck, dict(
-        format="nexusmith/slide-forge@2",
-        project_uid=state["project_uid"],
-        audience=state["audience"],
-        rev=state["content_rev"],
-        bindings=links,
-        source=digest(deck),
-        profile=spec.get("profile", "executive"),
-    )
+    deck = {"title": spec["title"], "slides": slides}
+    return deck, {
+        "format": "nexusmith/slide-forge@2",
+        "project_uid": state["project_uid"],
+        "audience": state["audience"],
+        "rev": state["content_rev"],
+        "bindings": links,
+        "source": digest(deck),
+        "profile": spec.get("profile", "executive"),
+    }
 
 
 def render_local(deck):
@@ -237,7 +238,7 @@ def check_return(deck, data, links=None):
                 expected["id"],
             )
         if titles[0].top + titles[0].height > shape.top:
-            warnings.append(dict(slide=expected["id"], code="CHECK_OVERLAP"))
+            warnings.append({"slide": expected["id"], "code": "CHECK_OVERLAP"})
         for link in (links or {}).get("bindings", []):
             if link["slide"] == expected["id"]:
                 mapped.append(
@@ -248,15 +249,15 @@ def check_return(deck, data, links=None):
                         location=f"slide-{slide.slide_id}/table-{shape.shape_id}/row-{link['table_row'] + 1}",
                     )
                 )
-    return dict(
-        status="ok",
-        slides=len(slides),
-        requires_visual_review=True,
-        delivery="held",
-        artifact=digest(data),
-        warnings=warnings,
-        locations=mapped,
-    )
+    return {
+        "status": "ok",
+        "slides": len(slides),
+        "requires_visual_review": True,
+        "delivery": "held",
+        "artifact": digest(data),
+        "warnings": warnings,
+        "locations": mapped,
+    }
 
 
 def forge(args):
@@ -279,4 +280,4 @@ def forge(args):
         files["proposal.pptx"] = raw
         files["readback.json"] = encoded(dict(inspected, revision=bindings["rev"], source=bindings["source"]))
     write_output(workspace, state, args.out, files)
-    return dict(slides=len(deck["slides"]), files=list(files), plaintext=True, delivery="held")
+    return {"slides": len(deck["slides"]), "files": list(files), "plaintext": True, "delivery": "held"}

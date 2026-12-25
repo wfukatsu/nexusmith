@@ -1,9 +1,8 @@
 import unittest
 from dataclasses import replace
 
-from nexusmith.project import Actor, Condition, Project
 from nexusmith.ledger import Record
-
+from nexusmith.project import Actor, Condition, Project
 
 EDITOR = Actor("editor", "edit")
 HUMAN = Actor("owner", "approve", proof="host:owner")
@@ -199,6 +198,10 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.p.apply(EDITOR, replace(plan, review=()))
         self.assertEqual(self.p.current("F-012").ref, "F-012@1")
+
+    def test_reject_non_mapping_change_before_preview(self):
+        with self.assertRaisesRegex(TypeError, "invalid change"):
+            self.p.preview(EDITOR, [None])
 
     def test_at38_only_allowed_leaf_fields_can_be_added_or_retired(self):
         for changes in ([{"op": "add", "type": "AS", "temp_id": "tmp", "fields": {"value": "2.5"}}],

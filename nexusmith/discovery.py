@@ -8,22 +8,33 @@ from decimal import Decimal
 from pathlib import Path
 from threading import Event
 
-from .brief import TOPICS, Problem, compute, decode, digest, encoded, numeric, phrase, ranking_basis, require
+from .brief import (
+    TOPICS,
+    Problem,
+    compute,
+    decode,
+    digest,
+    encoded,
+    numeric,
+    phrase,
+    ranking_basis,
+    require,
+)
 from .intake import fragments
 from .specialists import Host
 from .workspace import read_local
 
 
 def obj(**props):
-    return dict(type="object", properties=props, required=list(props), additionalProperties=False)
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
 def many(item):
-    return dict(type="array", items=item)
+    return {"type": "array", "items": item}
 
 
 def choice(*values):
-    return dict(type="string", enum=list(values))
+    return {"type": "string", "enum": list(values)}
 
 
 TEXT = {"type": "string"}
@@ -125,10 +136,10 @@ def configure(commands):
 
 
 def pilot(args):
-    from .workspace import Workspace
-    from .service import verify, status
     from .calculation_inputs import required_inputs
     from .changes import result
+    from .service import status, verify
+    from .workspace import Workspace
 
     workspace = Workspace(args.workspace)
     state = workspace.read()
@@ -154,20 +165,20 @@ def pilot(args):
     if copies:
         materials.append(copies)
     binding = digest(materials)
-    form = dict(
-        binding=binding,
-        fictional=True,
-        reviewer="",
-        input_scope="",
-        storage="",
-        disclosure="",
-        citations_checked=None,
-        layout_checked=None,
-        recommendation_checked=None,
-        active_minutes=None,
-        rework_minutes=None,
-        unresolved=None,
-    )
+    form = {
+        "binding": binding,
+        "fictional": True,
+        "reviewer": "",
+        "input_scope": "",
+        "storage": "",
+        "disclosure": "",
+        "citations_checked": None,
+        "layout_checked": None,
+        "recommendation_checked": None,
+        "active_minutes": None,
+        "rework_minutes": None,
+        "unresolved": None,
+    }
     if getattr(args, "form", None):
         save(args.form.parent, args.form.name, form)
     if getattr(args, "review_page", None):
@@ -202,27 +213,27 @@ def pilot(args):
         if entry["unresolved"]:
             pending.append("open findings")
         if pending:
-            issues.append(dict(code="HUMAN_REVIEW_PENDING"))
-        human = dict(
-            record=digest(entry),
-            active_minutes=entry["active_minutes"],
-            rework_minutes=entry["rework_minutes"],
-            unresolved=len(entry["unresolved"]),
-        )
-    return dict(
-        status="needs_input" if issues else "ok",
-        issues=issues,
-        result=dict(
-            revision=state["content_rev"],
-            inputs=len(required_inputs(state["brief"], report)),
-            files=len((state.get("bundle") or {}).get("hashes", {})),
-            specialists=len(state["submissions"]),
-            review=review.get("level"),
-            human_review=human,
-            pilot_complete=human is not None and not issues,
-            requires_human_check=pending,
-        ),
-    )
+            issues.append({"code": "HUMAN_REVIEW_PENDING"})
+        human = {
+            "record": digest(entry),
+            "active_minutes": entry["active_minutes"],
+            "rework_minutes": entry["rework_minutes"],
+            "unresolved": len(entry["unresolved"]),
+        }
+    return {
+        "status": "needs_input" if issues else "ok",
+        "issues": issues,
+        "result": {
+            "revision": state["content_rev"],
+            "inputs": len(required_inputs(state["brief"], report)),
+            "files": len((state.get("bundle") or {}).get("hashes", {})),
+            "specialists": len(state["submissions"]),
+            "review": review.get("level"),
+            "human_review": human,
+            "pilot_complete": human is not None and not issues,
+            "requires_human_check": pending,
+        },
+    }
 
 
 def save(folder, name, data):
@@ -261,7 +272,7 @@ def documents(paths, index):
         for line, (locator, text) in enumerate(fragments(raw, path.suffix.lower()), 1):
             if text.strip():
                 key = f"S{position:03}-{line}"
-                docs[key] = dict(name=path.name, version=version, locator=locator, text=text)
+                docs[key] = {"name": path.name, "version": version, "locator": locator, "text": text}
                 require(len(docs) <= 2000, "TOO_MANY_FRAGMENTS")
         if len(docs) == before:
             raise UnavailableSource(position, "empty")
@@ -296,12 +307,12 @@ def compare(frame, docs):
         if measure["kind"] == "unknown":
             require(not value, "UNSUPPORTED_VALUE", key)
             gaps.append(
-                dict(
-                    claim=label,
-                    question=f"Confirm {label} in {frame['unit']}",
-                    owner=frame["owner"],
-                    reason="missing",
-                )
+                {
+                    "claim": label,
+                    "question": f"Confirm {label} in {frame['unit']}",
+                    "owner": frame["owner"],
+                    "reason": "missing",
+                }
             )
             continue
         require(citation in docs and value, "UNSUPPORTED_VALUE", key)
@@ -314,22 +325,22 @@ def compare(frame, docs):
             and "/ocr-" not in doc["locator"]
         ):
             gaps.append(
-                dict(
-                    claim=label,
-                    question="Confirm the column, scale, sign, unit and notes against the table",
-                    owner=frame["owner"],
-                    reason="unverified_table",
-                )
+                {
+                    "claim": label,
+                    "question": "Confirm the column, scale, sign, unit and notes against the table",
+                    "owner": frame["owner"],
+                    "reason": "unverified_table",
+                }
             )
             continue
         if "/ocr-" in doc["locator"]:
             gaps.append(
-                dict(
-                    claim=label,
-                    question="Confirm the OCR value against the image",
-                    owner=frame["owner"],
-                    reason="unverified_ocr",
-                )
+                {
+                    "claim": label,
+                    "question": "Confirm the OCR value against the image",
+                    "owner": frame["owner"],
+                    "reason": "unverified_ocr",
+                }
             )
             continue
         literal = re.sub(r"(?<=\d),(?=\d{3}\b)", "", doc["text"]).replace("−", "-")
@@ -338,7 +349,7 @@ def compare(frame, docs):
         require(any(Decimal(t) == Decimal(value) for t in tokens), "UNSUPPORTED_VALUE", key)
         source = f"{citation} {doc['name']} {doc['locator']} {doc['version'][-12:]}"
         require(phrase(source, 140), "SOURCE_TOO_LONG", key)
-        nodes[key] = dict(label=label, value=value, unit=frame["unit"], source=source)
+        nodes[key] = {"label": label, "value": value, "unit": frame["unit"], "source": source}
         if frame["tax"] != "unspecified":
             nodes[key]["tax"] = frame["tax"]
     outcomes = {}
@@ -367,12 +378,12 @@ def compile_brief(frame, nodes, outcomes, decision):
         for key, kind in zip(nodes, kinds, strict=True)
     }
     rows = {keys[k]: v for k, v in nodes.items()}
-    rows["CR-001"] = dict(
-        label=frame["criterion"],
-        unit="verdict",
-        op=frame["direction"],
-        inputs=[keys[selected], keys["F-004"]],
-    )
+    rows["CR-001"] = {
+        "label": frame["criterion"],
+        "unit": "verdict",
+        "op": frame["direction"],
+        "inputs": [keys[selected], keys["F-004"]],
+    }
     spec = {k: frame[k] for k in ("title", "question", "owner")}
     spec.update(
         topics=topics,
@@ -382,14 +393,14 @@ def compile_brief(frame, nodes, outcomes, decision):
         challenge=decision["challenge"],
         flow=decision["flow"],
         next=decision["next_step"],
-        comparison=dict(
-            period=frame["period"],
-            selected=keys[selected],
-            options=[
-                dict(ref=keys[f"F-{i:03}"], benefit=o["benefit"], risk=o["risk"])
+        comparison={
+            "period": frame["period"],
+            "selected": keys[selected],
+            "options": [
+                {"ref": keys[f"F-{i:03}"], "benefit": o["benefit"], "risk": o["risk"]}
                 for i, o in enumerate(frame["options"], 1)
             ],
-        ),
+        },
     )
     spec.update({"pass": decision["support"], "fail": decision["defer"]})
     compute(spec)
@@ -407,9 +418,9 @@ def discover(args, host=None):
     )
     host = host or Host(args.host, args.model, args.timeout)
     args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    record = dict(host=host.name, model=host.model, documents={}, runs=[], rounds=[])
+    record = {"host": host.name, "model": host.model, "documents": {}, "runs": [], "rounds": []}
     if budget is not None:
-        record["budget"] = dict(limit_yen=budget, max_yen_per_run=price, reserved_yen=0)
+        record["budget"] = {"limit_yen": budget, "max_yen_per_run": price, "reserved_yen": 0}
 
     def stop_before(roles):
         count = len(record["runs"]) + len(roles)
@@ -420,13 +431,13 @@ def discover(args, host=None):
         owner = prior.get("frame", {}).get("owner") or "Project owner"
         return finish(
             [
-                dict(
-                    code="BUDGET_LIMIT" if over else "RUN_LIMIT",
-                    owner=owner,
-                    pending=roles,
-                    unresolved=prior.get("gaps", []),
-                    question="Can you authorize a new invocation with sufficient budget and sessions for the pending analysis?",
-                )
+                {
+                    "code": "BUDGET_LIMIT" if over else "RUN_LIMIT",
+                    "owner": owner,
+                    "pending": roles,
+                    "unresolved": prior.get("gaps", []),
+                    "question": "Can you authorize a new invocation with sufficient budget and sessions for the pending analysis?",
+                }
             ]
         )
 
@@ -437,21 +448,21 @@ def discover(args, host=None):
             record["budget"]["reserved_yen"] += price
         prompt = SAFETY + instructions + "\n" + encoded(data).decode()
         output, tokens = host.structured(prompt, schema, Event())
-        record["runs"].append(dict(role=role, input_digest=digest(prompt), tokens=tokens))
+        record["runs"].append({"role": role, "input_digest": digest(prompt), "tokens": tokens})
         return output
 
     def finish(issues):
         record["issues"] = issues
         save(args.out, "study.json", record)
-        return dict(
-            status="needs_input" if issues else "ok",
-            issues=issues,
-            result=dict(
-                directory=str(args.out),
-                sessions=len(record["runs"]),
-                brief="brief.json" if not issues else None,
-            ),
-        )
+        return {
+            "status": "needs_input" if issues else "ok",
+            "issues": issues,
+            "result": {
+                "directory": str(args.out),
+                "sessions": len(record["runs"]),
+                "brief": "brief.json" if not issues else None,
+            },
+        }
 
     def acquisition_failed(error):
         prior = record["rounds"][-1] if record["rounds"] else {}
@@ -475,10 +486,10 @@ def discover(args, host=None):
         if stopped := stop_before(["R01"]):
             return stopped
         frame = ask(
-            "R01", FRAME, dict(material=docs, topics=list(TOPICS), prior=record["rounds"][-1:]), ANALYSIS
+            "R01", FRAME, {"material": docs, "topics": list(TOPICS), "prior": record["rounds"][-1:]}, ANALYSIS
         )
         nodes, outcomes, gaps = compare(frame, docs)
-        snapshot = dict(frame=frame, outcomes=outcomes, gaps=gaps, available=list(docs))
+        snapshot = {"frame": frame, "outcomes": outcomes, "gaps": gaps, "available": list(docs)}
         record["rounds"].append(snapshot)
         if not gaps:
             break
@@ -491,27 +502,27 @@ def discover(args, host=None):
             more = documents([path], len(args.sources) + len(args.research) - len(research))
         except UnavailableSource as error:
             return acquisition_failed(error)
-        snapshot["assignment"] = dict(role="AD02", questions=gaps, acquired=list(more))
+        snapshot["assignment"] = {"role": "AD02", "questions": gaps, "acquired": list(more)}
         docs.update(more)
     if stopped := stop_before(["Q01", "O01"]):
         return stopped
-    review = ask("Q01", CHALLENGE, dict(material=docs, assessment=snapshot), CRITIQUE)
+    review = ask("Q01", CHALLENGE, {"material": docs, "assessment": snapshot}, CRITIQUE)
     record["review"] = review
     if review["blockers"]:
-        return finish([dict(code="REBUTTAL_REQUIRED", reason=r) for r in review["blockers"]])
+        return finish([{"code": "REBUTTAL_REQUIRED", "reason": r} for r in review["blockers"]])
     selection = getattr(args, "selection_rule", None)
     instructions = WRITE
     if selection:
         require(selection == "lowest_eligible" and frame["direction"] == "le", "INVALID_SELECTION_RULE")
         instructions += "\nThe decision rule is the lowest cost among eligible offers."
-    decision = ask("O01", instructions, dict(assessment=snapshot, review=review, measures=nodes), DECISION)
+    decision = ask("O01", instructions, {"assessment": snapshot, "review": review, "measures": nodes}, DECISION)
     record["decision"] = decision
     brief, keys = compile_brief(frame, nodes, outcomes, decision)
     if selection:
         brief["comparison"]["selection_rule"] = selection
     ranking = compute(brief).get("ranking")
     if ranking and ranking["status"] != "current":
-        return finish([dict(code="RANKING_REVIEW_REQUIRED", owner=frame["owner"], ranking=ranking)])
+        return finish([{"code": "RANKING_REVIEW_REQUIRED", "owner": frame["owner"], "ranking": ranking}])
     if selection:
         brief["comparison"]["reviewed_ranking"] = ranking_basis(ranking)
     record.update(decision=decision, ledger_keys=keys, brief_digest=digest(brief))

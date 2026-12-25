@@ -179,7 +179,7 @@ def score_page(path, case, rubric, answers, guides, fingerprints):
 <p>Only recorded answers are exported. Download before closing. This page does not store your work.</p>
 <label>Resume from a downloaded file<input id="resume" type="file" accept=".json"></label>
 """,
-        dict(case=case, rubric=rubric, answers=answers, guides=guides, fingerprints=fingerprints),
+        {"case": case, "rubric": rubric, "answers": answers, "guides": guides, "fingerprints": fingerprints},
         """
 const ids = Object.keys(data.answers), scores = Object.create(null), form = byId("score");
 let index = 0;

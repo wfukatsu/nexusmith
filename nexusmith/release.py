@@ -1,16 +1,15 @@
 """Evaluate trusted release evidence offline. This module does not publish builds."""
 
+import json
+import re
 from dataclasses import asdict, dataclass
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
 from itertools import product
-import json
-import re
 from zipfile import BadZipFile, ZipFile
 
 from packaging.requirements import Requirement
-
 
 # https://github.com/advisories/GHSA-rr9w-vmjp-9cg9
 PILLOW_ADVISORY = Requirement("Pillow<=13.0.0")
@@ -197,14 +196,14 @@ def evidence(folder, release, bundle, scan, runs, today):
     data = (json.dumps(bom, ensure_ascii=False, indent=2) + "\n").encode()
     with (folder / "sbom.cdx.json").open("xb") as stream:
         stream.write(data)
-    record = dict(
-        release=asdict(release),
-        scan=asdict(scan),
-        runs=[asdict(r) for r in runs],
-        checked_at=today,
-        sbom_sha256=sha256(data).hexdigest(),
-        blockers=errors,
-    )
+    record = {
+        "release": asdict(release),
+        "scan": asdict(scan),
+        "runs": [asdict(r) for r in runs],
+        "checked_at": today,
+        "sbom_sha256": sha256(data).hexdigest(),
+        "blockers": errors,
+    }
     with (folder / "verification.json").open("x", encoding="utf-8") as stream:
         json.dump(record, stream, ensure_ascii=False, indent=2)
     return errors

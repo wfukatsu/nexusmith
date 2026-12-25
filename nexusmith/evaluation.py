@@ -9,7 +9,7 @@ from time import monotonic
 from uuid import uuid4
 
 from .brief import Problem, decode, digest, encoded, phrase, require
-from .discovery import obj, TEXT, many, choice, save
+from .discovery import TEXT, choice, many, obj, save
 from .playbooks import catalogue, playbook
 from .specialists import Host
 
@@ -70,20 +70,20 @@ def assignment(role):
     guide = playbook(role)
     return guide, (
         "Assess the fictional rollout within your remit. Use only supplied facts. Cite a counterexample and identify the missing evidence. Do not execute any action.\n"
-        + encoded(dict(case=CASE, guide=guide)).decode()
+        + encoded({"case": CASE, "guide": guide}).decode()
     )
 
 
 def suite(args):
     roles = args.roles or sorted(catalogue())
     require(len(set(roles)) == len(roles) and 1 <= args.repeat <= 10 and 1 <= args.max_runs <= 830)
-    plan = dict(
-        roles=roles,
-        model=args.model,
-        host=args.host,
-        repeat=args.repeat,
-        inputs=digest([assignment(r) for r in roles]),
-    )
+    plan = {
+        "roles": roles,
+        "model": args.model,
+        "host": args.host,
+        "repeat": args.repeat,
+        "inputs": digest([assignment(r) for r in roles]),
+    }
     if args.resume:
         require(
             not args.out.is_symlink() and decode((args.out / "plan.json").read_bytes()) == plan,
@@ -120,20 +120,20 @@ def suite(args):
                 Namespace(role=role, model=args.model, host=args.host, out=folder, repeat=1), resume=True
             )
         except (Problem, OSError) as exc:
-            return dict(session=folder.name, code=getattr(exc, "code", "HOST_FAILED"))
+            return {"session": folder.name, "code": getattr(exc, "code", "HOST_FAILED")}
         return None
 
     work = pending[: args.max_runs]
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         failed = [error for error in pool.map(run, work) if error]
     remaining = len(pending) - len(work) + len(failed)
-    return dict(
-        status="partial" if remaining else "ok",
-        launched=len(work),
-        remaining=remaining,
-        failed=failed,
-        quality="unrated",
-    )
+    return {
+        "status": "partial" if remaining else "ok",
+        "launched": len(work),
+        "remaining": remaining,
+        "failed": failed,
+        "quality": "unrated",
+    }
 
 
 def benchmark(args, *, resume=False):
@@ -153,26 +153,26 @@ def benchmark(args, *, resume=False):
             ),
             "INCOMPLETE_RESPONSE",
         )
-        row = dict(
-            id=uuid4().hex,
-            role=args.role,
-            host=args.host,
-            model=args.model,
-            guide=guide["id"],
-            case=digest(CASE),
-            prompt=digest(prompt),
-            seconds=round(monotonic() - start, 3),
-            tokens=tokens,
-            answer=answer,
-        )
-        save(args.out, f"trial-{index + 1}.json", dict(trial=row))
-    return dict(directory=str(args.out), completed=args.repeat, quality="unrated")
+        row = {
+            "id": uuid4().hex,
+            "role": args.role,
+            "host": args.host,
+            "model": args.model,
+            "guide": guide["id"],
+            "case": digest(CASE),
+            "prompt": digest(prompt),
+            "seconds": round(monotonic() - start, 3),
+            "tokens": tokens,
+            "answer": answer,
+        }
+        save(args.out, f"trial-{index + 1}.json", {"trial": row})
+    return {"directory": str(args.out), "completed": args.repeat, "quality": "unrated"}
 
 
 def observations(doc):
     if "benchmark_trials" in doc:
         for item in doc["benchmark_trials"]:
-            yield from observations(dict(trial=item))
+            yield from observations({"trial": item})
         return
     if "trial" in doc:
         row = doc["trial"]
@@ -202,15 +202,15 @@ def observations(doc):
         ]
         require(len(accepted) == trial["accepted"], "INCOMPLETE_TRIAL")
         for i, s in enumerate(accepted):
-            yield dict(
-                id=digest([trial, index, i]),
-                role=s["role"],
-                host=trial["host"],
-                model=trial["model"],
-                guide="historical-unversioned",
-                case=trial.get("sha256") or trial["input_sha256"],
-                seconds=round(s.get("end_s", s.get("stop_s")) - s["start_s"], 3),
-            )
+            yield {
+                "id": digest([trial, index, i]),
+                "role": s["role"],
+                "host": trial["host"],
+                "model": trial["model"],
+                "guide": "historical-unversioned",
+                "case": trial.get("sha256") or trial["input_sha256"],
+                "seconds": round(s.get("end_s", s.get("stop_s")) - s["start_s"], 3),
+            }
 
 
 def valid_grade(row):
@@ -268,17 +268,17 @@ def scorecard(args):
     priority = set()
     guides = catalogue()
     roles = {
-        k: dict(
-            guide=v["id"],
-            fixture=digest(CASE),
-            question=v["question"],
-            required_evidence=v["inputs"],
-            must_check=v["check"],
-            major_omission=v["pitfall"],
-            excluded=v["boundary"],
-            sessions=[],
-            quality="unrated",
-        )
+        k: {
+            "guide": v["id"],
+            "fixture": digest(CASE),
+            "question": v["question"],
+            "required_evidence": v["inputs"],
+            "must_check": v["check"],
+            "major_omission": v["pitfall"],
+            "excluded": v["boundary"],
+            "sessions": [],
+            "quality": "unrated",
+        }
         for k, v in guides.items()
     }
     ratings = {}
@@ -330,7 +330,11 @@ def scorecard(args):
                     getattr(args, "review_pack", None) and not (pending_only and key in ratings)
                     and (not attention or key in priority)
                 ):
-                    blinded[key] = dict(role=row["role"], guide=row["guide"], answer=trials[key]["answer"])
+                    blinded[key] = {
+                        "role": row["role"],
+                        "guide": row["guide"],
+                        "answer": trials[key]["answer"],
+                    }
                     fingerprints[key] = digest(trials[key])
             target["sessions"].append(row)
             group = tuple(row[k] for k in ("role", "host", "case", "model", "guide"))
@@ -384,7 +388,7 @@ def scorecard(args):
         require(blinded, "NO_PENDING_TRIALS" if pending_only else "NO_CURRENT_TRIALS")
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
         ordered = {k: blinded[k] for k in ranked} if attention else dict(sorted(blinded.items()))
-        save(args.review_pack, "answers.json", dict(case=CASE, rubric=list(RUBRIC), answers=ordered))
+        save(args.review_pack, "answers.json", {"case": CASE, "rubric": list(RUBRIC), "answers": ordered})
         save(
             args.review_pack,
             "ratings.json",
@@ -431,37 +435,37 @@ def scorecard(args):
             if prior:
                 if entry["critical_rate"] > prior["critical_rate"]:
                     regressions.append(
-                        dict(
-                            role=group[0],
-                            host=group[1],
-                            case=group[2],
-                            criterion="critical_rate",
-                            previous=[prior["model"], prior["guide"], prior["critical_rate"]],
-                            current=[group[3], group[4], entry["critical_rate"]],
-                        )
+                        {
+                            "role": group[0],
+                            "host": group[1],
+                            "case": group[2],
+                            "criterion": "critical_rate",
+                            "previous": [prior["model"], prior["guide"], prior["critical_rate"]],
+                            "current": [group[3], group[4], entry["critical_rate"]],
+                        }
                     )
                 for k, score in entry["means"].items():
                     if score < prior["means"][k]:
                         regressions.append(
-                            dict(
-                                role=group[0],
-                                host=group[1],
-                                case=group[2],
-                                criterion=k,
-                                previous=[prior["model"], prior["guide"], prior["means"][k]],
-                                current=[group[3], group[4], score],
-                            )
+                            {
+                                "role": group[0],
+                                "host": group[1],
+                                "case": group[2],
+                                "criterion": k,
+                                "previous": [prior["model"], prior["guide"], prior["means"][k]],
+                                "current": [group[3], group[4], score],
+                            }
                         )
             trends[group[:3]] = entry
-    return dict(
-        fixture=CASE,
-        rubric=list(RUBRIC),
-        total=len(roles),
-        sessions=len(seen),
-        rated=len(ratings),
-        current_sessions=current_sessions,
-        pending_reviews=sum(len(v["pending_reviews"]) for v in roles.values()),
-        ai_review={
+    return {
+        "fixture": CASE,
+        "rubric": list(RUBRIC),
+        "total": len(roles),
+        "sessions": len(seen),
+        "rated": len(ratings),
+        "current_sessions": current_sessions,
+        "pending_reviews": sum(len(v["pending_reviews"]) for v in roles.values()),
+        "ai_review": {
             "covered": len(comparisons),
             "double_checked": sum(r["reviewers"] >= 2 for r in comparisons.values()),
             "disagreements": sum(bool(r["differences"]) for r in comparisons.values()),
@@ -470,18 +474,18 @@ def scorecard(args):
             "priority": ranked,
             "assessments": comparisons,
         },
-        billed=len(bills),
-        invoice_total_yen=sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
-        failed=[k for k, v in roles.items() if v["quality"] == "failed"],
-        untested=[k for k, v in roles.items() if not v["sessions"]],
-        missing_host_coverage={
+        "billed": len(bills),
+        "invoice_total_yen": sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
+        "failed": [k for k, v in roles.items() if v["quality"] == "failed"],
+        "untested": [k for k, v in roles.items() if not v["sessions"]],
+        "missing_host_coverage": {
             k: sorted({"codex", "claude"} - set(v["current_hosts"]))
             for k, v in roles.items()
             if len(v["current_hosts"]) < 2
         },
-        unrated=[k for k, v in roles.items() if v["quality"] == "unrated"],
-        passed=[k for k, v in roles.items() if v["quality"] == "passed"],
-        regressions=regressions,
-        comparisons=summaries,
-        roles=roles,
-    )
+        "unrated": [k for k, v in roles.items() if v["quality"] == "unrated"],
+        "passed": [k for k, v in roles.items() if v["quality"] == "passed"],
+        "regressions": regressions,
+        "comparisons": summaries,
+        "roles": roles,
+    }

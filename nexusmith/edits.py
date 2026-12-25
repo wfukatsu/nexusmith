@@ -1,11 +1,12 @@
 """Element-level, copy-on-write updates of explicitly attached local artifacts."""
 
-from io import BytesIO
 import json
 from fractions import Fraction
+from io import BytesIO
+
+from docx import Document
 from openpyxl import load_workbook
 from pptx import Presentation
-from docx import Document
 
 from .brief import decode, digest, require
 from .changes import next_op, result
@@ -111,8 +112,8 @@ def edit(workspace, state, req):
         mapped = bound(state, req["proposed_bindings"], name)
         require(mapped.keys() <= baseline.keys(), "MISSING_ELEMENT")
         ref = f"ART-{1000 + len(attachments)}@1"
-        attachments[ref] = dict(name=name, baseline=baseline, version=digest(raw), keys=list(mapped))
-        return dict(artifact_ref=ref, unbound=sorted(baseline.keys() - mapped.keys())), True
+        attachments[ref] = {"name": name, "baseline": baseline, "version": digest(raw), "keys": list(mapped)}
+        return {"artifact_ref": ref, "unbound": sorted(baseline.keys() - mapped.keys())}, True
     if action == "artifact.preview":
         ref = req["artifact_ref"]
         require(ref in attachments and req.get("baseline_ref", ref) == ref, "INVALID_REFERENCE")
@@ -125,25 +126,25 @@ def edit(workspace, state, req):
         changes = {k: v for k, v in desired.items() if v != item["baseline"][k]}
         conflicts = [k for k, v in changes.items() if seen[k] not in (item["baseline"][k], v)]
         key = f"EDT-{len(state['edits']) + 1:03}@1"
-        plan = dict(
-            ref=ref,
-            rev=state["content_rev"],
-            seen=seen,
-            changes=changes,
-            conflicts=conflicts,
-            version=digest(raw),
-            op=next_op(),
-            workflow=state.get("workflow_id"),
-        )
+        plan = {
+            "ref": ref,
+            "rev": state["content_rev"],
+            "seen": seen,
+            "changes": changes,
+            "conflicts": conflicts,
+            "version": digest(raw),
+            "op": next_op(),
+            "workflow": state.get("workflow_id"),
+        }
         plan["intent"] = digest(plan)
         state["edits"][key] = plan
-        return dict(
-            edit_plan_ref=key,
-            intent_digest=plan["intent"],
-            conflicts=conflicts,
-            changes=changes,
-            proposed_operation_id=plan["op"],
-        ), False
+        return {
+            "edit_plan_ref": key,
+            "intent_digest": plan["intent"],
+            "conflicts": conflicts,
+            "changes": changes,
+            "proposed_operation_id": plan["op"],
+        }, False
     key = req["edit_plan_ref"]
     plan = state["edits"].get(key)
     require(
@@ -193,10 +194,10 @@ def edit(workspace, state, req):
     require(actual == {**plan["seen"], **updates}, "MERGE_MISMATCH", status="conflict")
     directory = workspace.write_files({item["name"]: candidate}, state["content_rev"])
     revised = f"ART-{1000 + len(attachments)}@1"
-    attachments[revised] = dict(
-        name=item["name"], baseline=actual, version=digest(candidate), keys=item["keys"]
-    )
+    attachments[revised] = {
+        "name": item["name"], "baseline": actual, "version": digest(candidate), "keys": item["keys"]
+    }
     plan["done"] = True
-    return dict(
-        directory=directory, artifact_ref=revised, version=digest(candidate), changed=list(updates)
-    ), True
+    return {
+        "directory": directory, "artifact_ref": revised, "version": digest(candidate), "changed": list(updates)
+    }, True

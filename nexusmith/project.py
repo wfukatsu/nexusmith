@@ -1,8 +1,8 @@
 """One in-memory project. Actor identities are supplied by the trusted host."""
-from dataclasses import dataclass, replace
-from functools import wraps
 import json
 import re
+from dataclasses import dataclass, replace
+from functools import wraps
 from threading import RLock
 from time import time
 
@@ -234,9 +234,11 @@ class Project:
     def detect(self, actor, fact_ref, source_ref, state, *, value=None):
         self._require(actor, "source")
         row = self._pinned(fact_ref, "F")
-        if self._sources is not None:
-            if self._sources.version(source_ref).key != self._sources.version(row.source).key:
-                raise ValueError("wrong original")
+        if (
+            self._sources is not None
+            and self._sources.version(source_ref).key != self._sources.version(row.source).key
+        ):
+            raise ValueError("wrong original")
         if (not re.fullmatch(r"SRC-[0-9]{3,}@[1-9][0-9]*", source_ref)
                 or source_ref.split("@")[0] != row.source.split("@")[0]):
             raise ValueError("different source")

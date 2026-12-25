@@ -104,14 +104,14 @@ def table_context(header, values, locator, header_at):
             "\u4e07": 10000,
             "\u5343": 1000,
         }
-        cell = dict(
-            column=j + 1,
-            heading=heading,
-            raw=raw,
-            locator=f"{locator}/column-{j + 1}",
-            header_locator=header_at,
-            row_label=values[0] if values else None,
-        )
+        cell = {
+            "column": j + 1,
+            "heading": heading,
+            "raw": raw,
+            "locator": f"{locator}/column-{j + 1}",
+            "header_locator": header_at,
+            "row_label": values[0] if values else None,
+        }
         if value and bool(value[1] == "(") == bool(value[3]):
             cell.update(
                 unit=units[0] if len(units) == 1 else None,
@@ -122,13 +122,13 @@ def table_context(header, values, locator, header_at):
                 calculation_allowed=False,
             )
         cells.append(cell)
-    return dict(
-        cells=cells,
-        requires_confirmation=True,
-        missing_cells=len(values) != len(header) or not all(v.strip() for v in values),
-        continued_from_prior_page=locator.startswith("page-")
+    return {
+        "cells": cells,
+        "requires_confirmation": True,
+        "missing_cells": len(values) != len(header) or not all(v.strip() for v in values),
+        "continued_from_prior_page": locator.startswith("page-")
         and locator.partition("/")[0] != header_at.partition("/")[0],
-    )
+    }
 
 
 def extract(workspace, name, offset, language="eng"):
@@ -202,11 +202,11 @@ def extract(workspace, name, offset, language="eng"):
         status="denied",
     )
     allowed()
-    return dict(
-        trust="untrusted_data",
-        project_uid=state["project_uid"],
-        resource=name,
-        source_version=version,
-        fragments=rows,
-        next_offset=more,
-    )
+    return {
+        "trust": "untrusted_data",
+        "project_uid": state["project_uid"],
+        "resource": name,
+        "source_version": version,
+        "fragments": rows,
+        "next_offset": more,
+    }

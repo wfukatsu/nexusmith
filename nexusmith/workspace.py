@@ -1,12 +1,12 @@
 """One private workspace per project. SQLite is the commit point for every host."""
 
-from contextlib import closing, contextmanager
 import json
 import os
-from pathlib import Path
 import re
 import sqlite3
 import stat
+from contextlib import closing, contextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from .brief import Problem, digest, require
@@ -310,23 +310,23 @@ class Workspace:
                     if permission == "edit" and subject not in state["authors"]:
                         state["authors"].append(subject)
                     state["actors"].append(
-                        dict(
-                            subject=subject,
-                            action=req["action"],
-                            permission=permission,
-                            operation=req["operation_id"],
-                            decision="allowed",
-                        )
+                        {
+                            "subject": subject,
+                            "action": req["action"],
+                            "permission": permission,
+                            "operation": req["operation_id"],
+                            "decision": "allowed",
+                        }
                     )
-            response = dict(
-                operation_id=req["operation_id"],
-                status="ok",
-                committed=committed,
-                content_rev=state["content_rev"],
-                workflow_rev=state["workflow_rev"],
-                result=result,
-                issues=[],
-            )
+            response = {
+                "operation_id": req["operation_id"],
+                "status": "ok",
+                "committed": committed,
+                "content_rev": state["content_rev"],
+                "workflow_rev": state["workflow_rev"],
+                "result": result,
+                "issues": [],
+            }
             if not readonly:
                 db.execute(
                     "INSERT INTO log(rev,op,intent,snapshot,receipt) VALUES(?,?,?,?,?)",

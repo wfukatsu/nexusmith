@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
-from .brief import require, decode, phrase
+from .brief import decode, phrase, require
 from .workspace import Workspace
 
 
@@ -21,7 +21,7 @@ def configure(commands):
 
 
 def compare(data):
-    from .comparison import Benchmark, Cost, Work, Trial, compare_teams, select
+    from .comparison import Benchmark, Cost, Trial, Work, compare_teams, select
 
     require(len(data) == 2, "INVALID_COMPARISON")
     trials = []
@@ -32,33 +32,33 @@ def compare(data):
         entry["work"] = tuple(Work(**w) for w in entry["work"])
         trials.append(Trial(**entry))
     if trials[0].benchmark != trials[1].benchmark:
-        return dict(comparable=False, reason="Different fixture, outputs, task, or rubric")
+        return {"comparable": False, "reason": "Different fixture, outputs, task, or rubric"}
     decision = select(compare_teams(*trials))
-    return dict(
-        comparable=True,
-        selected=decision.selected.method if decision.selected else None,
-        reason=decision.reason,
-        runs=[
-            dict(
-                method=t.method,
-                staffing=t.staffing,
-                quality=t.quality,
-                critical=t.critical,
-                corrections=t.corrections,
-                retries=t.retries,
-                seconds=t.elapsed_seconds,
-                ai_seconds=t.ai_seconds,
-                wait_seconds=t.wait_seconds,
-                human_seconds=t.human_seconds,
-                correction_seconds=t.correction_seconds,
-                cost_kind=t.cost.kind,
-                yen=t.cost.yen,
-                basis=t.cost.basis,
-                limitations=reasons,
-            )
+    return {
+        "comparable": True,
+        "selected": decision.selected.method if decision.selected else None,
+        "reason": decision.reason,
+        "runs": [
+            {
+                "method": t.method,
+                "staffing": t.staffing,
+                "quality": t.quality,
+                "critical": t.critical,
+                "corrections": t.corrections,
+                "retries": t.retries,
+                "seconds": t.elapsed_seconds,
+                "ai_seconds": t.ai_seconds,
+                "wait_seconds": t.wait_seconds,
+                "human_seconds": t.human_seconds,
+                "correction_seconds": t.correction_seconds,
+                "cost_kind": t.cost.kind,
+                "yen": t.cost.yen,
+                "basis": t.cost.basis,
+                "limitations": reasons,
+            }
             for t, reasons in decision.comparison
         ],
-    )
+    }
 
 
 def usage(args):
@@ -123,14 +123,14 @@ def usage(args):
         active += max(0, b - max(stop, a))
         stop = max(stop, b)
     span = stop - min(a for a, b in intervals) if intervals else 0
-    return dict(
-        project_uid=state["project_uid"],
-        attempts=runs,
-        elapsed_seconds=round(span, 3),
-        active_seconds=round(active, 3),
-        summed_seconds=round(sum(b - a for a, b in intervals), 3),
-        gap_seconds=round(span - active, 3),
-        incomplete=len(runs) - len(intervals),
-        confirmed_yen=str(total) if runs and all(r["bill"] for r in runs) else None,
-        unpriced=sum(not r["bill"] for r in runs),
-    )
+    return {
+        "project_uid": state["project_uid"],
+        "attempts": runs,
+        "elapsed_seconds": round(span, 3),
+        "active_seconds": round(active, 3),
+        "summed_seconds": round(sum(b - a for a, b in intervals), 3),
+        "gap_seconds": round(span - active, 3),
+        "incomplete": len(runs) - len(intervals),
+        "confirmed_yen": str(total) if runs and all(r["bill"] for r in runs) else None,
+        "unpriced": sum(not r["bill"] for r in runs),
+    }

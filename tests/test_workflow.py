@@ -1,19 +1,32 @@
 """Real databases, subprocesses and editable Office documents. No production credentials."""
 
-from concurrent.futures import ThreadPoolExecutor
-from io import BytesIO
 import json
-from pathlib import Path
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
+from io import BytesIO, StringIO
+from pathlib import Path
+from unittest.mock import patch
 
 from openpyxl import load_workbook
 from pptx import Presentation
-from nexusmith.brief import Problem, RATIO_UNITS, ROOT, ROSTER, VERDICT_UNITS, compute, decode, digest
+
+from nexusmith.brief import (
+    RATIO_UNITS,
+    ROOT,
+    ROSTER,
+    VERDICT_UNITS,
+    Problem,
+    compute,
+    decode,
+    digest,
+)
 from nexusmith.changes import next_op
+from nexusmith.cli import main
 from nexusmith.edits import elements
 from nexusmith.inspection import inspect
 from nexusmith.render import FILES, render
@@ -177,10 +190,35 @@ class Evaluation(unittest.TestCase):
         actual, _ = elements("x.xlsx", updated)
         self.assertEqual(actual, {**original, "Cost/F-012": 100000000})
 
+    def test_cli_preserves_error_categories_and_redacts_private_details(self):
+        for error, expected, status in (
+            (Problem("PERMISSION_REQUIRED", status="denied"), "PERMISSION_REQUIRED", 20),
+            (TypeError("private input"), "INVALID_REQUEST", 11),
+            (OSError("private path"), "STORE_UNAVAILABLE", 23),
+            (RuntimeError("private message"), "PROCESSING_FAILED", 23),
+        ):
+            with (
+                self.subTest(code=expected),
+                patch("nexusmith.cli.execute", side_effect=error),
+                redirect_stdout(StringIO()) as output,
+                redirect_stderr(StringIO()) as err,
+            ):
+                self.assertEqual(main(["roles"]), status)
+                self.assertEqual(json.loads(output.getvalue())["issues"][0]["code"], expected)
+                self.assertNotIn("private", output.getvalue())
+                self.assertEqual(err.getvalue(), "")
+
+    def test_inspection_redacts_parser_errors_and_continues(self):
+        files = {name: b"" for name in FILES.values()}
+        with patch("nexusmith.inspection.inspect_file", side_effect=RuntimeError("private document")):
+            issues = inspect(files, {}, {}, 1)
+        self.assertEqual(issues, [{"file": name, "code": "UNREADABLE_FILE"} for name in files])
+
     def test_malformed_stdin_is_redacted(self):
         raw = b'{"purpose":"SECRET","purpose":"other"}'
         run = subprocess.run(
             [sys.executable, "-m", "nexusmith", "invoke", "not-an-existing-project"],
+            check=False,
             input=raw,
             capture_output=True,
         )
@@ -197,18 +235,18 @@ class Workflow(unittest.TestCase):
         self.ws = Workspace(Path(temp.name) / "case")
         self.api = Service(self.ws, confirm=lambda *_: True)  # Explicit test-only trusted channel.
         self.spec = example()
-        self.initial = dict(
-            schema_version="1.0",
-            operation_id="OP-001",
-            action="project.create",
-            customer_id="customer",
-            project_id="test",
-            purpose="internal_analysis",
-            mode="Auto",
-            question=self.spec["question"],
-            owner=self.spec["owner"],
-            initial_policy={"brief": self.spec},
-        )
+        self.initial = {
+            "schema_version": "1.0",
+            "operation_id": "OP-001",
+            "action": "project.create",
+            "customer_id": "customer",
+            "project_id": "test",
+            "purpose": "internal_analysis",
+            "mode": "Auto",
+            "question": self.spec["question"],
+            "owner": self.spec["owner"],
+            "initial_policy": {"brief": self.spec},
+        }
         self.created = self.api.invoke(self.initial)
         self.assertEqual(self.created["status"], "ok")
         self.start()
@@ -317,12 +355,12 @@ class Workflow(unittest.TestCase):
 
     def test_untrusted_source_hold_and_correction(self):
         uid = self.ws.read()["project_uid"]
-        key = dict(provider="local", account_ref="inbox", resource_id="quote.json")
-        src = dict(
-            project_uid=uid,
-            version="v1",
-            quotes={"F-012": dict(value="120000000", unit="JPY/year", tax="excluding", locator="row-1")},
-        )
+        key = {"provider": "local", "account_ref": "inbox", "resource_id": "quote.json"}
+        src = {
+            "project_uid": uid,
+            "version": "v1",
+            "quotes": {"F-012": {"value": "120000000", "unit": "JPY/year", "tax": "excluding", "locator": "row-1"}},
+        }
         file = self.ws.inbox / "quote.json"
         file.write_text(json.dumps(src))
         self.call(
@@ -359,17 +397,17 @@ class Workflow(unittest.TestCase):
             for ref, task in tasks.items():
                 if (task["role"] in ("Q03", "Q04")) != post:
                     continue
-                params = dict(task_ref=ref, input_refs=["F-012@1"], budget_request={"amount": 5})
+                params = {"task_ref": ref, "input_refs": ["F-012@1"], "budget_request": {"amount": 5}}
                 ticket = self.call("task.run", **params)
-                data = dict(
-                    project_uid=ticket["project_uid"],
-                    content_rev=1,
-                    task_ref=ref,
-                    basis_refs=["F-012@1"],
-                    severity="none",
-                    finding="Sample finding for the verification test",
-                    usage=3,
-                )
+                data = {
+                    "project_uid": ticket["project_uid"],
+                    "content_rev": 1,
+                    "task_ref": ref,
+                    "basis_refs": ["F-012@1"],
+                    "severity": "none",
+                    "finding": "Sample finding for the verification test",
+                    "usage": 3,
+                }
                 (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(data))
                 self.assertFalse(self.call("task.run", **params)["reused"])
                 self.assertTrue(self.call("task.run", **params)["reused"])
@@ -379,13 +417,13 @@ class Workflow(unittest.TestCase):
         refs = list(draft["refs"].values())
         review = self.call("review.run", target_refs=refs, checks=["all"], min_independence="L2")
         self.assertFalse(review["issues"])
-        params = dict(
-            audience="internal",
-            required_files=list(draft["hashes"]),
-            artifact_refs=refs,
-            review_refs=[review["ref"]],
-            approval_refs=[],
-        )
+        params = {
+            "audience": "internal",
+            "required_files": list(draft["hashes"]),
+            "artifact_refs": refs,
+            "review_refs": [review["ref"]],
+            "approval_refs": [],
+        }
         self.assertEqual(self.call("package.prepare", **params)["status"], "held")
         params["approval_refs"] = [self.sign("handover")]
         ready = self.call("package.prepare", **params)
@@ -434,13 +472,13 @@ class Workflow(unittest.TestCase):
         )
         self.sign("question")
         self.start()
-        params = dict(
-            goal="Assessment",
-            stage_names=["Analysis"],
-            capability_requirements=["ai", "security", "legal"],
-            outputs=list(FILES),
-            constraints={"unavailable": ["Q01"]},
-        )
+        params = {
+            "goal": "Assessment",
+            "stage_names": ["Analysis"],
+            "capability_requirements": ["ai", "security", "legal"],
+            "outputs": list(FILES),
+            "constraints": {"unavailable": ["Q01"]},
+        }
         planned = self.call("plan.build", **params)
         self.assertFalse(planned["can_start"])
         self.assertIn("Q01", planned["missing"])
@@ -507,7 +545,7 @@ class Workflow(unittest.TestCase):
             version = save("manual") if conflict else baseline
             p = self.call("artifact.preview", artifact_ref=ref, bindings=bindings, expected_version=version)
             proof = self.sign(p["edit_plan_ref"])
-            params = dict(edit_plan_ref=p["edit_plan_ref"], approval_refs=[proof])
+            params = {"edit_plan_ref": p["edit_plan_ref"], "approval_refs": [proof]}
             if conflict:
                 updated = self.call(
                     "artifact.confirm_merge",

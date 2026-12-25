@@ -1,8 +1,8 @@
 """Generate the portable request/response contract from the implementation registry."""
-from dataclasses import fields
 import json
+from dataclasses import fields
 
-from nexusmith.contracts import Action, DECIMAL, Envelope, ID, INPUTS, REF, VERSION
+from nexusmith.contracts import DECIMAL, ID, INPUTS, REF, VERSION, Action, Envelope
 from nexusmith.ledger import WRITABLE
 
 TEXT = {"type": "string", "minLength": 1}
@@ -31,15 +31,15 @@ def link(name):
     return {"$ref": "#/$defs/" + name}
 
 
-SOURCE = dict(provider=TEXT, account_ref=TEXT, resource_id=TEXT)
+SOURCE = {"provider": TEXT, "account_ref": TEXT, "resource_id": TEXT}
 CANDIDATE = obj(dict(**SOURCE, source_version=TEXT, locator=TEXT, value=AMOUNT, unit=TEXT))
 REVISION = {"type": "string", "pattern": "^(F|AS)-[0-9]{3,}@[1-9][0-9]*$"}
-VALUE = obj(dict(value=AMOUNT))
+VALUE = obj({"value": AMOUNT})
 CHANGE = {"oneOf": [
-    obj(dict(op={"const": "replace"}, target_ref=REVISION, fields=VALUE, reason=TEXT)),
-    obj(dict(op={"const": "retire"}, target_ref=REVISION, reason=TEXT)),
-    *(obj(dict(op={"const": "add"}, type={"const": kind}, temp_id=TEXT,
-               fields=VALUE if kind == "AS" else obj(dict(value=AMOUNT, source=REFERENCE))))
+    obj({"op": {"const": "replace"}, "target_ref": REVISION, "fields": VALUE, "reason": TEXT}),
+    obj({"op": {"const": "retire"}, "target_ref": REVISION, "reason": TEXT}),
+    *(obj({"op": {"const": "add"}, "type": {"const": kind}, "temp_id": TEXT,
+               "fields": VALUE if kind == "AS" else obj({"value": AMOUNT, "source": REFERENCE})})
       for kind in sorted(WRITABLE)),
 ]}
 
@@ -55,9 +55,12 @@ TYPES = {
     "policy_ref": {"type": "string", "pattern": "^POL-[0-9]{3,}@[1-9][0-9]*$"},
     "approval_refs": array({"type": "string", "pattern": "^APR-[0-9]{3,}@[1-9][0-9]*$"}),
 }
-for name in "budget budget_request constraints production_spec resource_key".split():
+for name in ("budget", "budget_request", "constraints", "production_spec", "resource_key"):
     TYPES[name] = OBJECT
-for name in "required_outputs locators stage_names capability_requirements outputs revisit_if keep checks required_files".split():
+for name in (
+    "required_outputs", "locators", "stage_names", "capability_requirements",
+    "outputs", "revisit_if", "keep", "checks", "required_files",
+):
     TYPES[name] = array(TEXT)
 for name in ("bindings", "proposed_bindings", "decisions"):
     TYPES[name] = array(OBJECT)
@@ -108,12 +111,12 @@ def generate():
         for branch in schema.get("oneOf", [schema]):
             names.update(branch["properties"])
     verdict = {"enum": ["pass", "fail", "unknown", "not_applicable"]}
-    criterion = obj(dict(id=IDENTIFIER, before=verdict, after=verdict))
-    ranking = obj(dict(rule={"const": "lowest_eligible"}, order=array(array(IDENTIFIER)),
-                       eligible=array(IDENTIFIER), lowest=array(IDENTIFIER),
-                       status={"enum": ["current", "reselect", "review", "tie", "none", "unknown"]}))
-    shared = dict(change_id=TYPES["change_id"], criterion=criterion, review_required=array(IDENTIFIER),
-                  conflicts=array(TEXT), unchanged=array(IDENTIFIER), ranking=ranking)
+    criterion = obj({"id": IDENTIFIER, "before": verdict, "after": verdict})
+    ranking = obj({"rule": {"const": "lowest_eligible"}, "order": array(array(IDENTIFIER)),
+                       "eligible": array(IDENTIFIER), "lowest": array(IDENTIFIER),
+                       "status": {"enum": ["current", "reselect", "review", "tie", "none", "unknown"]}})
+    shared = {"change_id": TYPES["change_id"], "criterion": criterion, "review_required": array(IDENTIFIER),
+                  "conflicts": array(TEXT), "unchanged": array(IDENTIFIER), "ranking": ranking}
     preview = obj(dict(**shared, intent_digest=DIGEST, proposed_action={"const": "change.apply"},
                        proposed_operation_id=OP), ("ranking",))
     applied = obj(dict(**shared, commit_id=TEXT, applied_approval_ref=REFERENCE,
@@ -121,12 +124,12 @@ def generate():
                        pending_artifacts=array(IDENTIFIER),
                        replacement_map={"type": "object", "propertyNames": REFERENCE,
                                         "additionalProperties": REFERENCE}), ("ranking",))
-    issue = obj(dict(code=TEXT, path=TEXT, affected_refs=array(REFERENCE), next_action=ACTION,
-                     retry={"enum": ["never", "after_input", "after_refresh", "after_reconcile"]}), ("path",))
-    response = obj(dict(operation_id=OP, status={"enum": [
+    issue = obj({"code": TEXT, "path": TEXT, "affected_refs": array(REFERENCE), "next_action": ACTION,
+                     "retry": {"enum": ["never", "after_input", "after_refresh", "after_reconcile"]}}, ("path",))
+    response = obj({"operation_id": OP, "status": {"enum": [
         "ok", "partial", "needs_input", "needs_approval", "denied", "conflict", "unsupported", "failed", "unknown"]},
-        committed={"type": ["boolean", "null"]}, content_rev=NUMBER, workflow_rev=NUMBER,
-        result={"type": ["object", "null"]}, issues=array(issue)), ("content_rev", "workflow_rev"))
+        "committed": {"type": ["boolean", "null"]}, "content_rev": NUMBER, "workflow_rev": NUMBER,
+        "result": {"type": ["object", "null"]}, "issues": array(issue)}, ("content_rev", "workflow_rev"))
     definitions = {"field." + key: field_type(key) for key in sorted(names - {"schema_version", "action"})}
     definitions.update(requests)
     definitions.update(response=response, preview_result=preview, applied_result=applied)

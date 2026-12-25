@@ -1,18 +1,35 @@
 """Read the actual bytes back, including cached values and native formula references."""
 
+import math
 from fractions import Fraction
 from io import BytesIO
-import math
 from zipfile import ZipFile
+
 from defusedxml.ElementTree import fromstring
 from docx import Document
 from openpyxl import load_workbook
 from pptx import Presentation
 
-from .brief import decode, digest, formula, require
-from .calculation_inputs import HEADINGS, SECTION, TAX, input_fields, markdown_cell, required_inputs
+from .brief import Problem, decode, digest, formula, require, translate_failures
+from .calculation_inputs import (
+    HEADINGS,
+    SECTION,
+    TAX,
+    input_fields,
+    markdown_cell,
+    required_inputs,
+)
 from .render import (
-    FILES, VIDEO, comparison_caption, criteria, derivations, ledger, milestones, narrative, option_rows, pages,
+    FILES,
+    VIDEO,
+    comparison_caption,
+    criteria,
+    derivations,
+    ledger,
+    milestones,
+    narrative,
+    option_rows,
+    pages,
 )
 
 
@@ -164,19 +181,19 @@ def check_inputs(name, content, spec, report):
             continue
         row = report["rows"][key]
         issues.append(
-            dict(
-                file=name,
-                code=code,
-                path=path,
-                ref=row["ref"],
-                label=row["label"],
-                required_by=required[key],
-                fields=[
+            {
+                "file": name,
+                "code": code,
+                "path": path,
+                "ref": row["ref"],
+                "label": row["label"],
+                "required_by": required[key],
+                "fields": [
                     field
                     for i, field in enumerate(fields)
                     if i >= len(values) or values[i] != expected[key][i]
                 ],
-            )
+            }
         )
     return issues
 
@@ -283,7 +300,7 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
             return issues
         require(data == narrative(spec, report)[name], "UNBOUND_CLAIM")
     elif name in VIDEO:
-        from .scene import scene, model
+        from .scene import model, scene
 
         items = scene(spec, report)
         if name == "scene.json":
@@ -354,27 +371,27 @@ def inspect_archived(name, data, spec, report, rev, media):
 
 
 def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False, prior_template=False):
-    from .brief import Problem
-
     issues = []
     if report.get("ranking", {}).get("status", "current") != "current":
         return [{"code": "RANKING_REVIEW_REQUIRED", "path": "comparison"}]
     for name in [*FILES.values(), *(VIDEO if media else ())]:
         try:
-            require(name in files, "FILE_MISSING")
-            if legacy:
-                require(hashes and hashes.get(name) == digest(files[name]), "MANUAL_EDIT")
-                issues.extend(inspect_archived(name, files[name], spec, report, rev, media) or [])
-            else:
-                issues.extend(
-                    inspect_file(name, files[name], spec, report, rev, media, prior_template=prior_template)
-                    or []
-                )
-                if hashes is not None:
-                    require(hashes.get(name) == digest(files[name]), "MANUAL_EDIT")
+            # Parser exceptions can include document text and have no trusted location.
+            with translate_failures("UNREADABLE_FILE", path=None):
+                require(name in files, "FILE_MISSING")
+                if legacy:
+                    require(hashes and hashes.get(name) == digest(files[name]), "MANUAL_EDIT")
+                    issues.extend(inspect_archived(name, files[name], spec, report, rev, media) or [])
+                else:
+                    issues.extend(
+                        inspect_file(name, files[name], spec, report, rev, media, prior_template=prior_template)
+                        or []
+                    )
+                    if hashes is not None:
+                        require(hashes.get(name) == digest(files[name]), "MANUAL_EDIT")
         except Problem as error:
-            issues.append({"file": name, "code": error.code, "path": error.path})
-        except Exception:
-            # File parsers can include untrusted document text in exceptions.
-            issues.append({"file": name, "code": "UNREADABLE_FILE"})
+            issue = {"file": name, "code": error.code}
+            if error.path is not None:
+                issue["path"] = error.path
+            issues.append(issue)
     return issues

@@ -1,15 +1,15 @@
 """Exercise the coordinator without a provider account or network access."""
 
+import json
+import os
+import sys
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from io import StringIO
-import json
-import os
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event, Lock
-import unittest
 from unittest.mock import patch
 
 from nexusmith.brief import ROOT, Problem, decode
@@ -21,13 +21,13 @@ from nexusmith.workspace import Workspace
 
 
 def concern(kind, ref):
-    return dict(
-        kind=kind,
-        ref=ref,
-        claim="The quote covers the entire term.",
-        reason="The renewal period needs confirmation.",
-        remedy="Check the term against the current quote.",
-    )
+    return {
+        "kind": kind,
+        "ref": ref,
+        "claim": "The quote covers the entire term.",
+        "reason": "The renewal period needs confirmation.",
+        "remedy": "Check the term against the current quote.",
+    }
 
 
 class RecordingHost:
@@ -54,16 +54,16 @@ class RecordingHost:
         try:
             if self.barrier and index <= self.barrier.parties:
                 self.barrier.wait(timeout=5)
-            answer = dict(
-                run_id=packet["run_id"],
-                input_digest=packet["input_digest"],
-                finding=f"Independent assessment by {role}",
-                concerns=[],
-                basis_refs=[packet["evidence"][0]["ref"]],
-                assumptions=[],
-                counterevidence=["Check the alternative"],
-                open_questions=[],
-            )
+            answer = {
+                "run_id": packet["run_id"],
+                "input_digest": packet["input_digest"],
+                "finding": f"Independent assessment by {role}",
+                "concerns": [],
+                "basis_refs": [packet["evidence"][0]["ref"]],
+                "assumptions": [],
+                "counterevidence": ["Check the alternative"],
+                "open_questions": [],
+            }
             if self.hook:
                 self.hook(role, answer)
             return answer, {"input_tokens": 19}
@@ -118,17 +118,17 @@ class ParallelTests(unittest.TestCase):
     def init(self, mode="Auto", budget=0):
         self.ws = Workspace(self.root / mode)
         self.api = Service(self.ws, confirm=lambda *_: True)
-        data = dict(
-            schema_version="1.0",
-            action="project.create",
-            operation_id="OP-123",
-            customer_id="test",
-            project_id="test",
-            purpose="internal_analysis",
-            question=self.spec["question"],
-            owner=self.spec["owner"],
-            mode=mode,
-            initial_policy={
+        data = {
+            "schema_version": "1.0",
+            "action": "project.create",
+            "operation_id": "OP-123",
+            "customer_id": "test",
+            "project_id": "test",
+            "purpose": "internal_analysis",
+            "question": self.spec["question"],
+            "owner": self.spec["owner"],
+            "mode": mode,
+            "initial_policy": {
                 "brief": self.spec,
                 "startup": {
                     "audience": "internal",
@@ -137,7 +137,7 @@ class ParallelTests(unittest.TestCase):
                     "required_outputs": ["workbook", "slides", "document", "diagram"],
                 },
             },
-        )
+        }
         self.assertEqual(self.api.invoke(data)["status"], "ok")
 
     def run_team(self, **kwargs):
@@ -223,7 +223,9 @@ class ParallelTests(unittest.TestCase):
         self.host.hook = reject
         reply = self.run_team(jobs=4)
         self.assertEqual(reply["status"], "partial", reply)
+        self.assertEqual(reply["issues"][0]["code"], "HOST_FAILED")
         self.assertNotIn("PRIVATE_ERROR", json.dumps(reply))
+        self.assertNotIn("PRIVATE_ERROR", json.dumps(self.ws.read()["executions"]))
         self.assertEqual(len(self.ws.read()["submissions"]), 3)
         self.assertEqual(self.run_team()["issues"][0]["code"], "RETRY_CONFIRMATION_REQUIRED")
         self.host.hook = None
@@ -365,17 +367,17 @@ class ParallelTests(unittest.TestCase):
             constraints={},
         )["tasks"]
         ref = next(k for k, t in tasks.items() if t["role"] == "B04")
-        args = dict(task_ref=ref, input_refs=["F-012@1"], budget_request={"amount": 0})
+        args = {"task_ref": ref, "input_refs": ["F-012@1"], "budget_request": {"amount": 0}}
         ticket = self.call("task.run", **args)
-        note = dict(
-            task_ref=ref,
-            project_uid=ticket["project_uid"],
-            content_rev=ticket["content_rev"],
-            basis_refs=args["input_refs"],
-            severity="major",
-            usage=0,
-            finding="Verify missing fees.",
-        )
+        note = {
+            "task_ref": ref,
+            "project_uid": ticket["project_uid"],
+            "content_rev": ticket["content_rev"],
+            "basis_refs": args["input_refs"],
+            "severity": "major",
+            "usage": 0,
+            "finding": "Verify missing fees.",
+        }
         (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(note))
         self.call("task.run", **args)
         reply = self.run_team()
@@ -418,17 +420,17 @@ class ParallelTests(unittest.TestCase):
             constraints={},
         )["tasks"]
         ref = next(k for k, t in tasks.items() if t["role"] == "D09")
-        args = dict(task_ref=ref, input_refs=["F-012@1"], budget_request={"amount": 0})
+        args = {"task_ref": ref, "input_refs": ["F-012@1"], "budget_request": {"amount": 0}}
         ticket = self.call("task.run", **args)
-        note = dict(
-            task_ref=ref,
-            project_uid=ticket["project_uid"],
-            content_rev=ticket["content_rev"],
-            basis_refs=args["input_refs"],
-            severity="none",
-            usage=0,
-            finding="Manual assessment",
-        )
+        note = {
+            "task_ref": ref,
+            "project_uid": ticket["project_uid"],
+            "content_rev": ticket["content_rev"],
+            "basis_refs": args["input_refs"],
+            "severity": "none",
+            "usage": 0,
+            "finding": "Manual assessment",
+        }
         (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(note))
         self.call("task.run", **args)
         reply = self.run_team()
@@ -493,12 +495,12 @@ class ParallelTests(unittest.TestCase):
                 preview = self.call(
                     "change.preview",
                     changes=[
-                        dict(
-                            op="replace",
-                            target_ref="F-012@1",
-                            reason="Source correction",
-                            fields={"value": "100000000"},
-                        )
+                        {
+                            "op": "replace",
+                            "target_ref": "F-012@1",
+                            "reason": "Source correction",
+                            "fields": {"value": "100000000"},
+                        }
                     ],
                 )
                 proof = self.approve(preview["change_id"])
@@ -527,19 +529,19 @@ class ParallelTests(unittest.TestCase):
 
 class SeverityTests(unittest.TestCase):
     def setUp(self):
-        self.packet = dict(
-            run_id="expected", input_digest="expected", evidence=[{"ref": "F-001@1"}, {"ref": "F-002@1"}]
-        )
-        self.answer = dict(
-            run_id="expected",
-            input_digest="expected",
-            finding="Reviewed",
-            basis_refs=["F-001@1"],
-            concerns=[],
-            assumptions=[],
-            counterevidence=[],
-            open_questions=[],
-        )
+        self.packet = {
+            "run_id": "expected", "input_digest": "expected", "evidence": [{"ref": "F-001@1"}, {"ref": "F-002@1"}]
+        }
+        self.answer = {
+            "run_id": "expected",
+            "input_digest": "expected",
+            "finding": "Reviewed",
+            "basis_refs": ["F-001@1"],
+            "concerns": [],
+            "assumptions": [],
+            "counterevidence": [],
+            "open_questions": [],
+        }
 
     def test_severity_depends_only_on_material_defects_and_preserves_every_reason(self):
         for verdict in ("pass", "fail"):
@@ -563,15 +565,15 @@ class SeverityTests(unittest.TestCase):
     def test_unknown_types_unsupported_refs_missing_fields_and_overrides_are_rejected(self):
         issue = concern("unsupported_claim", "F-001@1")
         for change in (
-            dict(severity="none"),
-            dict(concerns=[dict(issue, severity="minor")]),
-            dict(concerns=[dict(issue, kind="business_failure")]),
-            dict(concerns=[dict(issue, ref="F-002@1")]),
-            dict(concerns=[dict(issue, ref="F-001@2")]),
-            dict(concerns=[dict(issue, reason=" ")]),
-            dict(concerns=[dict(issue, claim="x" * 501)]),
-            dict(concerns=[{k: v for k, v in issue.items() if k != "remedy"}]),
-            dict(concerns=[issue] * 6),
+            {"severity": "none"},
+            {"concerns": [dict(issue, severity="minor")]},
+            {"concerns": [dict(issue, kind="business_failure")]},
+            {"concerns": [dict(issue, ref="F-002@1")]},
+            {"concerns": [dict(issue, ref="F-001@2")]},
+            {"concerns": [dict(issue, reason=" ")]},
+            {"concerns": [dict(issue, claim="x" * 501)]},
+            {"concerns": [{k: v for k, v in issue.items() if k != "remedy"}]},
+            {"concerns": [issue] * 6},
         ):
             with self.subTest(change=change), self.assertRaises(Problem):
                 assess(self.packet, dict(self.answer, **change))
@@ -582,9 +584,9 @@ class AdapterTests(unittest.TestCase):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.bin = Path(directory.name)
-        self.packet = dict(
-            input_digest="test", run_id="run", stage="analysis", evidence=[{"ref": "F-001@1"}]
-        )
+        self.packet = {
+            "input_digest": "test", "run_id": "run", "stage": "analysis", "evidence": [{"ref": "F-001@1"}]
+        }
         env = patch.dict(
             os.environ,
             {"PATH": str(self.bin), "HOME": directory.name, "UNRELATED_SECRET": "hidden"},
@@ -629,24 +631,24 @@ else:
             self.assertEqual(tokens, {"input_tokens": 7})
 
     def test_claude_event_array_requires_one_successful_terminal_result(self):
-        note = dict(
-            run_id="run",
-            input_digest="test",
-            finding="Reviewed",
-            concerns=[],
-            basis_refs=["F-001@1"],
-            assumptions=[],
-            counterevidence=[],
-            open_questions=[],
-        )
-        result = dict(
-            type="result",
-            subtype="success",
-            is_error=False,
-            structured_output=note,
-            usage={"input_tokens": 2, "cache_read_input_tokens": 11, "cache_creation_input_tokens": 13},
-        )
-        interim = dict(type="assistant", structured_output=dict(note, finding="Ignore this"))
+        note = {
+            "run_id": "run",
+            "input_digest": "test",
+            "finding": "Reviewed",
+            "concerns": [],
+            "basis_refs": ["F-001@1"],
+            "assumptions": [],
+            "counterevidence": [],
+            "open_questions": [],
+        }
+        result = {
+            "type": "result",
+            "subtype": "success",
+            "is_error": False,
+            "structured_output": note,
+            "usage": {"input_tokens": 2, "cache_read_input_tokens": 11, "cache_creation_input_tokens": 13},
+        }
+        interim = {"type": "assistant", "structured_output": dict(note, finding="Ignore this")}
         stream = [{"type": "system"}, interim, {"type": "user"}, {"type": "rate_limit_event"}, result]
         self.install("claude", f"print({json.dumps(stream)!r})")
         self.assertEqual(Host("claude").run(self.packet, Event()), (note, result["usage"]))

@@ -1,10 +1,10 @@
+import json
+import unittest
 from argparse import Namespace
 from copy import deepcopy
 from io import BytesIO
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from cryptography.fernet import Fernet
@@ -12,8 +12,8 @@ from openpyxl import load_workbook
 from pptx import Presentation
 from pptx.util import Inches
 
-from nexusmith.brief import compute, decode, digest, Problem, ROOT
-from nexusmith.bridge import transfer, check_return
+from nexusmith.bridge import check_return, transfer
+from nexusmith.brief import ROOT, Problem, compute, decode, digest
 from nexusmith.changes import result, source_holds
 from nexusmith.cli import execute, parser
 from nexusmith.discovery import pilot
@@ -21,9 +21,9 @@ from nexusmith.finance import scenario
 from nexusmith.inspection import inspect
 from nexusmith.playbooks import catalogue
 from nexusmith.protection import model_access
-from nexusmith.refresh import update_sheet, office_text
+from nexusmith.refresh import office_text, update_sheet
 from nexusmith.render import render
-from nexusmith.resources import extract_source, receive, PROVIDERS
+from nexusmith.resources import PROVIDERS, extract_source, receive
 from nexusmith.service import verify
 from nexusmith.workspace import Workspace
 from tests.fictional_pilot import prepare
@@ -77,27 +77,29 @@ class Operations(unittest.TestCase):
             self.assertFalse(self.w.inbox.joinpath(self.input.name).read_bytes().startswith(b"{"))
             command("export", self.case, "--out", self.root / "clear")
             self.assertIn("Maintenance contract renewal", (self.root / "clear/analysis.md").read_text())
-        with patch("nexusmith.protection.cipher", return_value=Fernet(Fernet.generate_key())):
-            with self.assertRaisesRegex(Problem, "VAULT_AUTHENTICATION_FAILED"):
-                self.w.read()
+        with (
+            patch("nexusmith.protection.cipher", return_value=Fernet(Fernet.generate_key())),
+            self.assertRaisesRegex(Problem, "VAULT_AUTHENTICATION_FAILED"),
+        ):
+            self.w.read()
 
     def test_resource_versions_and_revocation(self):
         self.create()
         raw = b"Approved contract evidence"
         (self.w.inbox / "quote.txt").write_bytes(raw)
-        receipt = dict(
-            project_uid=self.w.read()["project_uid"],
-            account="tenant",
-            resource="quote",
-            scope="internal",
-            version="1",
-            retrieved_at="2026-01-01T00:00:00+00:00",
-            valid_until="2100-01-01T00:00:00+00:00",
-            bindings={"line-1": "F-012"},
-            file="quote.txt",
-            digest=digest(raw),
-            revoked=False,
-        )
+        receipt = {
+            "project_uid": self.w.read()["project_uid"],
+            "account": "tenant",
+            "resource": "quote",
+            "scope": "internal",
+            "version": "1",
+            "retrieved_at": "2026-01-01T00:00:00+00:00",
+            "valid_until": "2100-01-01T00:00:00+00:00",
+            "bindings": {"line-1": "F-012"},
+            "file": "quote.txt",
+            "digest": digest(raw),
+            "revoked": False,
+        }
 
         def submit():
             (self.w.inbox / "receipt.json").write_text(json.dumps(receipt))

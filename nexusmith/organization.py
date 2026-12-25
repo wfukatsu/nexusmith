@@ -3,14 +3,14 @@
 import base64
 import logging
 import os
-from pathlib import Path
 import re
 import time
+from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-from .brief import Problem, decode, digest, encoded, require, phrase
+from .brief import Problem, decode, digest, encoded, phrase, require
 from .workspace import read_local
 
 

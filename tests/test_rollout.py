@@ -1,11 +1,11 @@
-from base64 import b64encode
-from io import BytesIO
 import json
 import os
+import unittest
+from base64 import b64encode
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import time
-import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
@@ -14,28 +14,28 @@ from pptx import Presentation
 
 from nexusmith.brief import ROOT, Problem, decode, digest, encoded
 from nexusmith.changes import result, source_holds
-from nexusmith.inspection import check_inputs
 from nexusmith.evaluation import CASE, assignment
+from nexusmith.inspection import check_inputs
 from nexusmith.organization import access, approved_knowledge, select_template
 from nexusmith.outcomes import summarize
-from nexusmith.resources import requirements
 from nexusmith.prototype import explorer
-from nexusmith.service import request, Service, verify
+from nexusmith.resources import requirements
+from nexusmith.service import Service, request, verify
 from nexusmith.workspace import Workspace
 from tests.test_operations import command
 
 
 def template(key, customer="*", industry="*", accent="193765"):
-    return dict(
-        id=key,
-        version="2",
-        customer=customer,
-        industry=industry,
-        audiences=["internal"],
-        profile="technical",
-        accent=accent,
-        required=["inputs", "sources", "formulas"],
-    )
+    return {
+        "id": key,
+        "version": "2",
+        "customer": customer,
+        "industry": industry,
+        "audiences": ["internal"],
+        "profile": "technical",
+        "accent": accent,
+        "required": ["inputs", "sources", "formulas"],
+    }
 
 
 class Rollout(unittest.TestCase):
@@ -50,47 +50,47 @@ class Rollout(unittest.TestCase):
         self.authority = self.root / "authority.json"
         self.authority.write_bytes(
             encoded(
-                dict(
-                    issuer="test",
-                    grant=str(self.grant),
-                    public_key=b64encode(self.key.public_key().public_bytes_raw()).decode(),
-                )
+                {
+                    "issuer": "test",
+                    "grant": str(self.grant),
+                    "public_key": b64encode(self.key.public_key().public_bytes_raw()).decode(),
+                }
             )
         )
         self.now = int(time())
-        self.note = dict(
-            scope="research",
-            state="approved",
-            expires=self.now + 1200,
-            ref="guide@2",
-            owner="author",
-            reviewer="peer",
-            approver="officer",
-            sanitized=True,
-            reidentification_reviewed=True,
-            test="scrubbed",
-            procedure="Check assumptions against the primary source.",
-        )
+        self.note = {
+            "scope": "research",
+            "state": "approved",
+            "expires": self.now + 1200,
+            "ref": "guide@2",
+            "owner": "author",
+            "reviewer": "peer",
+            "approver": "officer",
+            "sanitized": True,
+            "reidentification_reviewed": True,
+            "test": "scrubbed",
+            "procedure": "Check assumptions against the primary source.",
+        }
         self.issue()
 
     def issue(self, **overrides):
-        claims = dict(
-            subject="writer",
-            issuer="test",
-            uid=os.getuid(),
-            issued=self.now - 1,
-            expires=self.now + 900,
-            permissions=["read", "edit", "approve", "verify"],
-            groups=["research"],
-            customer_id="client",
-            project_id="alpha",
-            purpose="internal_analysis",
-            revoked=False,
-            knowledge=[self.note],
-        )
+        claims = {
+            "subject": "writer",
+            "issuer": "test",
+            "uid": os.getuid(),
+            "issued": self.now - 1,
+            "expires": self.now + 900,
+            "permissions": ["read", "edit", "approve", "verify"],
+            "groups": ["research"],
+            "customer_id": "client",
+            "project_id": "alpha",
+            "purpose": "internal_analysis",
+            "revoked": False,
+            "knowledge": [self.note],
+        }
         claims.update(overrides)
         self.grant.write_bytes(
-            encoded(dict(claims=claims, signature=b64encode(self.key.sign(encoded(claims))).decode()))
+            encoded({"claims": claims, "signature": b64encode(self.key.sign(encoded(claims))).decode()})
         )
         return claims
 
@@ -128,11 +128,11 @@ class Rollout(unittest.TestCase):
         self.assertEqual(command("build", self.case)["status"], "denied")
         op = request(s, "project.status")
         for override in (
-            dict(revoked=True),
-            dict(customer_id="other"),
-            dict(project_id="other"),
-            dict(expires=self.now - 1),
-            dict(uid=os.getuid() + 1),
+            {"revoked": True},
+            {"customer_id": "other"},
+            {"project_id": "other"},
+            {"expires": self.now - 1},
+            {"uid": os.getuid() + 1},
         ):
             self.issue(**override)
             with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
@@ -149,9 +149,11 @@ class Rollout(unittest.TestCase):
         from cryptography.fernet import Fernet
 
         args = ("access-check", "--customer", "client", "--project", "alpha")
-        with patch.dict(os.environ, {"NEXUSMITH_AUTHORITY": ""}):
-            with self.assertRaisesRegex(Problem, "AUTHORITY_REQUIRED"):
-                command(*args)
+        with (
+            patch.dict(os.environ, {"NEXUSMITH_AUTHORITY": ""}),
+            self.assertRaisesRegex(Problem, "AUTHORITY_REQUIRED"),
+        ):
+            command(*args)
         with patch.dict(os.environ, {"NEXUSMITH_AUTHORITY": str(self.authority)}):
             self.assertEqual(command(*args), {"grant": "read_edit_verified", "key": "not_checked"})
             key = Fernet(Fernet.generate_key())
@@ -160,19 +162,21 @@ class Rollout(unittest.TestCase):
                     command(*args, "--key"), {"grant": "read_edit_verified", "key": "round_trip_verified"}
                 )
                 self.assertEqual(read.call_count, 2)
-            with patch("nexusmith.protection.cipher", side_effect=[key, Problem("VAULT_KEY_REQUIRED")]):
-                with self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"):
-                    command("access-check", "--key")
+            with (
+                patch("nexusmith.protection.cipher", side_effect=[key, Problem("VAULT_KEY_REQUIRED")]),
+                self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"),
+            ):
+                command("access-check", "--key")
             for override in (
-                dict(project_id="other"),
-                dict(permissions=["read"]),
-                dict(permissions=["edit"]),
-                dict(permissions=["read", "edit", "edit"]),
-                dict(groups=[None]),
-                dict(groups=[""]),
-                dict(uid=float(os.getuid())),
-                dict(revoked=True),
-                dict(issued=False),
+                {"project_id": "other"},
+                {"permissions": ["read"]},
+                {"permissions": ["edit"]},
+                {"permissions": ["read", "edit", "edit"]},
+                {"groups": [None]},
+                {"groups": [""]},
+                {"uid": float(os.getuid())},
+                {"revoked": True},
+                {"issued": False},
             ):
                 self.issue(**override)
                 with patch("nexusmith.protection.cipher") as read:
@@ -226,9 +230,11 @@ class Rollout(unittest.TestCase):
             self.assertTrue(self.w.read()["knowledge"])
             authority = decode(self.authority.read_bytes())
             self.authority.write_bytes(encoded(dict(authority, issuer="another")))
-            with self.assertLogs("nexusmith.access", level="INFO") as logged:
-                with self.assertRaisesRegex(Problem, "GRANT_DENIED"):
-                    self.w.read()
+            with (
+                self.assertLogs("nexusmith.access", level="INFO") as logged,
+                self.assertRaisesRegex(Problem, "GRANT_DENIED"),
+            ):
+                self.w.read()
             self.assertIn("decision=denied", logged.output[-1])
         self.grant = self.root / "second.json"
         self.issue(customer_id="another", project_id="beta")
@@ -257,7 +263,7 @@ class Rollout(unittest.TestCase):
         self.assertEqual(sorted(use["held"] for use in results["uses"].values()), [False, True])
         registry = self.root / "registry.json"
         projects = list(results["uses"])
-        registry.write_bytes(encoded(dict(ref="guide@2", projects=projects)))
+        registry.write_bytes(encoded({"ref": "guide@2", "projects": projects}))
         args = ("knowledge-impact", "guide@2", original)
         audit = command(*args, second, "--registry", registry)
         self.assertTrue(audit["inventory"]["matched"])
@@ -268,7 +274,7 @@ class Rollout(unittest.TestCase):
         partial = command(*args, "--registry", registry)
         self.assertEqual(partial["inventory"]["unchecked"], projects[1:])
         self.assertFalse(partial["inventory"]["matched"])
-        registry.write_bytes(encoded(dict(ref="guide@2", projects=projects[:1])))
+        registry.write_bytes(encoded({"ref": "guide@2", "projects": projects[:1]}))
         self.assertTrue(command(*args, "--registry", registry)["all_active_and_accounted_for"])
         self.assertFalse(command(*args)["all_active_and_accounted_for"])
         self.assertEqual(
@@ -283,12 +289,12 @@ class Rollout(unittest.TestCase):
         self.create("--knowledge", "guide@2")
         uid = self.w.read()["project_uid"]
         registry = self.root / "registry.json"
-        registry.write_bytes(encoded(dict(ref="guide@2", projects=[uid])))
+        registry.write_bytes(encoded({"ref": "guide@2", "projects": [uid]}))
         for change in (
-            dict(expires=self.now - 1),
-            dict(ref="guide@3"),
-            dict(procedure="Compare revised source material."),
-            dict(state="retired"),
+            {"expires": self.now - 1},
+            {"ref": "guide@3"},
+            {"procedure": "Compare revised source material."},
+            {"state": "retired"},
         ):
             with self.subTest(change=change):
                 self.issue(knowledge=[dict(self.note, **change)])
@@ -445,12 +451,12 @@ class Rollout(unittest.TestCase):
         from nexusmith.specialists import inputs
 
         for override in (
-            dict(state="pending"),
-            dict(sanitized=False),
-            dict(scope="other"),
-            dict(reidentification_reviewed=False),
-            dict(expires=self.now),
-            dict(approver="author"),
+            {"state": "pending"},
+            {"sanitized": False},
+            {"scope": "other"},
+            {"reidentification_reviewed": False},
+            {"expires": self.now},
+            {"approver": "author"},
         ):
             claims = self.issue(knowledge=[{**self.note, **override}])
             self.assertEqual(approved_knowledge(claims), {})
@@ -525,28 +531,33 @@ class Rollout(unittest.TestCase):
         scores = {}
         for i in range(2):
             path = self.root / f"run{i}.json"
-            row = dict(
-                id=str(i),
-                role="A01",
-                host="codex",
-                model="version" + str(i),
-                guide="A01@1",
-                prompt=digest(assignment("A01")[1]),
-                case=digest(CASE),
-                seconds=2,
-                answer=dict(
-                    refs=["F-001"],
-                    finding="Claim",
-                    missing="Details",
-                    counterexample="Exception",
-                    escalation="Review",
-                ),
-            )
-            path.write_bytes(encoded(dict(trial=row)))
+            row = {
+                "id": str(i),
+                "role": "A01",
+                "host": "codex",
+                "model": "version" + str(i),
+                "guide": "A01@1",
+                "prompt": digest(assignment("A01")[1]),
+                "case": digest(CASE),
+                "seconds": 2,
+                "answer": {
+                    "refs": ["F-001"],
+                    "finding": "Claim",
+                    "missing": "Details",
+                    "counterexample": "Exception",
+                    "escalation": "Review",
+                },
+            }
+            path.write_bytes(encoded({"trial": row}))
             reports.append(path)
-            scores[str(i)] = dict(
-                reviewer="human", accuracy=2, evidence=2, challenge=2 - 2 * i, scope=2, critical=False
-            )
+            scores[str(i)] = {
+                "reviewer": "human",
+                "accuracy": 2,
+                "evidence": 2,
+                "challenge": 2 - 2 * i,
+                "scope": 2,
+                "critical": False,
+            }
         ratings = self.root / "ratings.json"
         ratings.write_bytes(encoded(scores))
         result = command("scorecard", *reports, "--ratings", ratings)
@@ -618,32 +629,39 @@ class Rollout(unittest.TestCase):
                 command(*args)
 
     def test_partial_blind_grading_and_independent_invoices(self):
-        trial = dict(
-            id="a",
-            role="A01",
-            host="codex",
-            model="model-one",
-            guide="A01@1",
-            prompt=digest(assignment("A01")[1]),
-            case=digest(CASE),
-            seconds=3,
-            answer=dict(
-                refs=["F-001"],
-                finding="</script><em>untrusted</em>",
-                missing="Unknown",
-                counterexample="Exception",
-                escalation="Review",
-            ),
-        )
+        trial = {
+            "id": "a",
+            "role": "A01",
+            "host": "codex",
+            "model": "model-one",
+            "guide": "A01@1",
+            "prompt": digest(assignment("A01")[1]),
+            "case": digest(CASE),
+            "seconds": 3,
+            "answer": {
+                "refs": ["F-001"],
+                "finding": "</script><em>untrusted</em>",
+                "missing": "Unknown",
+                "counterexample": "Exception",
+                "escalation": "Review",
+            },
+        }
         other = dict(trial, id="b", host="claude", model="model-two")
         path, scores, bills = [self.root / name for name in ("runs.json", "scores.json", "bills.json")]
-        path.write_bytes(encoded(dict(trial=trial)))
-        grade = dict(reviewer="fixture", critical=False, accuracy=2, evidence=2, challenge=2, scope=2)
-        scores.write_bytes(encoded(dict(a=dict(grade, answer_digest=digest(trial)))))
+        path.write_bytes(encoded({"trial": trial}))
+        grade = {
+            "reviewer": "fixture",
+            "critical": False,
+            "accuracy": 2,
+            "evidence": 2,
+            "challenge": 2,
+            "scope": 2,
+        }
+        scores.write_bytes(encoded({"a": dict(grade, answer_digest=digest(trial))}))
         args = ("scorecard", path, "--ratings", scores)
         self.assertNotIn("A01", command(*args)["passed"])
-        path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
-        bills.write_bytes(encoded(dict(b=dict(source="private billing reference", yen=70))))
+        path.write_bytes(encoded({"benchmark_trials": [trial, other]}))
+        bills.write_bytes(encoded({"b": {"source": "private billing reference", "yen": 70}}))
         pack = self.root / "blind"
         partial = command(*args, "--bills", bills, "--review-pack", pack)
         self.assertEqual((partial["rated"], partial["billed"]), (1, 1))
@@ -660,18 +678,18 @@ class Rollout(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "REVIEW_PACK_REQUIRED"):
             command(*args, "--pending-only")
         extra = self.root / "second.json"
-        extra.write_bytes(encoded(dict(b=dict(grade, answer_digest=digest(other)))))
+        extra.write_bytes(encoded({"b": dict(grade, answer_digest=digest(other))}))
         merged = command(*args, "--ratings", extra, "--ratings", scores)
         self.assertEqual(merged["rated"], 2)
         self.assertEqual(merged["passed"], ["A01"])
-        extra.write_bytes(encoded(dict(a=dict(grade, critical=True))))
+        extra.write_bytes(encoded({"a": dict(grade, critical=True)}))
         with self.assertRaisesRegex(Problem, "RATING_CONFLICT"):
             command(*args, "--ratings", extra)
         markup = (pack / "review.html").read_text()
         for hidden in ("model-one", "claude", "codex", "private billing reference", "</script><em>"):
             self.assertNotIn(hidden, markup)
-        bills.write_bytes(encoded(dict(a=dict(source="line A", yen=0), b=dict(source="line B", yen=70))))
-        scores.write_bytes(encoded(dict(a=dict(grade, answer_digest=digest(trial)), b=grade)))
+        bills.write_bytes(encoded({"a": {"source": "line A", "yen": 0}, "b": {"source": "line B", "yen": 70}}))
+        scores.write_bytes(encoded({"a": dict(grade, answer_digest=digest(trial)), "b": grade}))
         complete = command(*args, "--bills", bills)
         self.assertEqual(complete["invoice_total_yen"], 70)
         self.assertEqual(complete["passed"], ["A01"])
@@ -679,15 +697,15 @@ class Rollout(unittest.TestCase):
             command(*args, "--pending-only", "--review-pack", self.root / "empty")
         self.assertFalse((self.root / "empty").exists())
         for prompt in (None, digest("Different prompt")):
-            path.write_bytes(encoded(dict(benchmark_trials=[dict(trial, prompt=prompt), other])))
+            path.write_bytes(encoded({"benchmark_trials": [dict(trial, prompt=prompt), other]}))
             with self.assertRaisesRegex(Problem, "TRIAL_PROMPT_MISMATCH"):
                 command("scorecard", path)
         trial["answer"]["finding"] = "Changed after scoring"
-        path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
+        path.write_bytes(encoded({"benchmark_trials": [trial, other]}))
         with self.assertRaisesRegex(Problem, "STALE_RATING"):
             command(*args)
         trial["answer"]["finding"] = " "
-        path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
+        path.write_bytes(encoded({"benchmark_trials": [trial, other]}))
         with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
             command(*args)
 
@@ -738,35 +756,35 @@ class Rollout(unittest.TestCase):
         self.assertEqual(result["passed"], [])
 
     def test_separate_fit_reviews_need_matching_versions(self):
-        source = dict(
-            provider="scalar",
-            ref="EXT-001@1",
-            resource="fictional",
-            version="test",
-            retrieved_at="2026-12-01T02:00:00+00:00",
-            valid_until="2100-01-01T00:00:00+00:00",
-            excerpts={"p2": "Test configuration supports X, excludes Y"},
-            revoked=False,
-        )
+        source = {
+            "provider": "scalar",
+            "ref": "EXT-001@1",
+            "resource": "fictional",
+            "version": "test",
+            "retrieved_at": "2026-12-01T02:00:00+00:00",
+            "valid_until": "2100-01-01T00:00:00+00:00",
+            "excerpts": {"p2": "Test configuration supports X, excludes Y"},
+            "revoked": False,
+        }
 
         def opinion(status, version="test"):
-            return dict(
-                status=status,
-                version=version,
-                reason="Check the test configuration",
-                ref="EXT-001@1",
-                locator="p2",
-            )
+            return {
+                "status": status,
+                "version": version,
+                "reason": "Check the test configuration",
+                "ref": "EXT-001@1",
+                "locator": "p2",
+            }
 
-        data = dict(
-            non_scalar="Use the existing database",
-            requirements=[
-                dict(question="X", D05=opinion("met"), D09=opinion("met")),
-                dict(question="Y", D05=opinion("unmet"), D09=opinion("unmet")),
-                dict(question="Guarantee", D05=opinion("unverified"), D09=opinion("met")),
-                dict(question="Later version", D05=opinion("met", "wrong"), D09=opinion("met")),
+        data = {
+            "non_scalar": "Use the existing database",
+            "requirements": [
+                {"question": "X", "D05": opinion("met"), "D09": opinion("met")},
+                {"question": "Y", "D05": opinion("unmet"), "D09": opinion("unmet")},
+                {"question": "Guarantee", "D05": opinion("unverified"), "D09": opinion("met")},
+                {"question": "Later version", "D05": opinion("met", "wrong"), "D09": opinion("met")},
             ],
-        )
+        }
         result = requirements(data, [source])
         self.assertEqual(
             [r["status"] for r in result["requirements"]], ["met", "unmet", "unverified", "unverified"]

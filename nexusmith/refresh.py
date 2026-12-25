@@ -3,16 +3,17 @@
 from copy import deepcopy
 from io import BytesIO
 from zipfile import ZipFile
+
 from docx import Document
-from openpyxl import load_workbook
 from lxml import etree
+from openpyxl import load_workbook
 
 from .brief import compute, digest, formula, require, require_current_selection
 from .changes import result, source_holds
 from .edits import elements
 from .inspection import check_book, inspect, safe_office
 from .render import render
-from .service import request, Service
+from .service import Service, request
 from .workspace import Workspace
 
 
@@ -155,12 +156,12 @@ def update(workspace, state, fresh, report):
         not inspect(fresh, state["brief"], report, state["content_rev"], previous["media"]),
         "RECHECK_REQUIRED",
     )
-    return dict(
-        changes=changes,
-        intent=digest(
+    return {
+        "changes": changes,
+        "intent": digest(
             [state["content_rev"], state["brief"], {n: digest(b) for n, b in current.items()}, changes]
         ),
-    )
+    }
 
 
 def refresh(args):
@@ -173,7 +174,7 @@ def refresh(args):
             request(
                 state,
                 "artifact.create",
-                production_spec=dict(refresh=args.apply, media=media),
+                production_spec={"refresh": args.apply, "media": media},
                 new_destination="draft",
                 approval_refs=[],
             )

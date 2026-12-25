@@ -1,14 +1,15 @@
 """An editable scale model and silent rotating comparison of like quantities."""
 
-from fractions import Fraction
 import json
 import math
-from pathlib import Path
 import shutil
-from subprocess import PIPE, DEVNULL, Popen
+from fractions import Fraction
+from pathlib import Path
+from subprocess import DEVNULL, PIPE, Popen
 from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageFont
+
 from .brief import require
 
 FACES = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
@@ -19,7 +20,7 @@ def scene(spec, report):
     for key in spec["metrics"]:
         row = report["rows"][key]
         items.append(
-            dict(id=key, label=row["label"], unit=row["unit"], value=row["exact"], text=row["display"])
+            {"id": key, "label": row["label"], "unit": row["unit"], "value": row["exact"], "text": row["display"]}
         )
     for item in items:
         peak = max(abs(Fraction(v["value"])) for v in items if v["unit"] == item["unit"])
@@ -46,7 +47,7 @@ def model(data):
     lines = ["# nexusmith / y up / units and scale in scene.json"]
     for i, vertices in enumerate(geometry(data["metrics"])):
         lines.append("o " + data["metrics"][i]["id"])
-        lines.extend("v %.7f %.7f %.7f" % v for v in vertices)
+        lines.extend(f"v {x:.7f} {y:.7f} {z:.7f}" for x, y, z in vertices)
         lines.extend("f " + " ".join(str(8 * i + j + 1) for j in face) for face in FACES)
     return ("\n".join(lines) + "\n").encode()
 

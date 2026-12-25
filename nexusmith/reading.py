@@ -1,15 +1,16 @@
 """Local text and OCR extraction. Image-derived numbers always need review."""
 
-from io import BytesIO
-from pathlib import Path
 import csv
 import os
 import re
 import shutil
 import subprocess
+from io import BytesIO
+from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 
 from PIL import Image
+
 from .brief import Problem, require
 
 
@@ -20,6 +21,7 @@ def tool(name, args, data, limit=8_000_000):
         try:
             proc = subprocess.run(
                 [exe, *args],
+                check=False,
                 input=data,
                 stdout=output,
                 stderr=subprocess.DEVNULL,

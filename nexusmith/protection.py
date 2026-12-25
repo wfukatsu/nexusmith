@@ -1,10 +1,10 @@
 """Opt-in protection at rest and explicit restrictions for model sessions."""
 
 import os
-from datetime import UTC, datetime
-from pathlib import Path
 import re
 import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .brief import Problem, decode, digest, require
@@ -164,13 +164,13 @@ def access_check(args):
     if args.project:
         config = Path(os.environ.get("NEXUSMITH_AUTHORITY", ""))
         require(config.is_absolute(), "AUTHORITY_REQUIRED", status="denied")
-        state = dict(
-            authority=read_authority(config),
-            customer_id=args.customer,
-            project_id=args.project,
-            purpose="internal_analysis",
-            project_uid="preflight",
-        )
+        state = {
+            "authority": read_authority(config),
+            "customer_id": args.customer,
+            "project_id": args.project,
+            "purpose": "internal_analysis",
+            "project_uid": "preflight",
+        }
         access(state, "edit")
         result["grant"] = "read_edit_verified"
     if args.key:
@@ -205,7 +205,7 @@ def ingest(args):
             "RECHECK_REQUIRED", status="denied",
         )
         os.link(pending, path)
-    return dict(name=path.name, version=digest(data), protected=w.sealed)
+    return {"name": path.name, "version": digest(data), "protected": w.sealed}
 
 
 def check_output(workspace, state, permission):
@@ -258,4 +258,4 @@ def export(args):
     files = w.files(bundle)
     require({n: digest(v) for n, v in files.items()} == bundle["hashes"], "RECHECK_REQUIRED")
     write_output(w, s, args.out, files, "approve" if args.package else "export")
-    return dict(directory=str(args.out), plaintext=True, files=list(files))
+    return {"directory": str(args.out), "plaintext": True, "files": list(files)}
