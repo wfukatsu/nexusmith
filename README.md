@@ -7,6 +7,12 @@ nexusmith は、顧客の課題分析から提案資料の制作・検証まで�
 
 **ローカル版 0.1.0**　Claude Code と Codex のプラグイン、共通 CLI を利用できます。案件ごとの根拠と操作履歴を保存し、編集できる提案一式を作成します。外部サービスの閲覧にはホストのコネクタと利用者の権限を使います。社外送付・公開を自動化する機能はありません。
 
+## ライセンス
+
+本プロジェクトは [MIT License](./LICENSE) で公開します。利用・改変・再配布の際は、著作権表示と許諾文を維持してください。第三者の依存物や引用資料にはそれぞれの利用条件が適用されます。nexusmith の商標出願は行わず、[名称調査は保留](./reports/implementation-20261225/rights.md)しています。
+
+配布候補の ZIP は [Pillow の既知の問題](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)を含む依存関係の確認が終わるまで保留しています。[監視ジョブ](./.github/workflows/pillow-watch.yml)は修正版や勧告の変化を検出します。
+
 ## まず架空案件を試す
 
 Python 3.11 以上を用意し、macOS または Linux で実行します。初回のインストールにはネットワーク接続が必要です。
@@ -54,7 +60,8 @@ case_dir="$(mktemp -d)/maintenance"
 | 文書 | 読みどころ |
 |---|---|
 | [商談資料からの提案と導入検証](./docs/implementation.md) | 調査、提言案、修正履歴、権限管理、配布前検査 |
-| [N01〜N26 の実装と検証記録](./reports/implementation-20261225/README.md) | 架空案件と両ホストで確認した範囲、未検証の項目、ライセンスと商標の保留事項 |
+| [提案の受入確認と残課題の検証](./reports/verification-20261225/README.md) | 図を中心にした提案の確認、失効通知、暗号化、3役の再評価、MIT と依存物の再検査 |
+| [N01〜N26 の実装と検証記録](./reports/implementation-20261225/README.md) | 架空案件と両ホストで確認した範囲、未検証の項目、ライセンスと名称の扱い |
 | [残課題17件の実装と検証](./reports/acceptance-20261225/README.md) | 調査予算、移行計画、法務照会、83役の実モデル評価、互換性と配布前の確認事項 |
 | [外部連携と配布前検査の再検証](./reports/integration-20261225/README.md) | Google Slides での訂正前後の実生成、外部原本の版管理、テンプレートの分離、Python 環境別の SBOM 照合 |
 | [確認票、Office と権限の追加検証](./reports/followup-20261225/README.md) | 人による確認と採点の手順、PowerPoint 全27枚、変更通知、両ホストの権限試験、配布保留の根拠 |

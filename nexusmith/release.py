@@ -74,6 +74,7 @@ class Run:
 
 PLUGIN_FILES = frozenset(
     (
+        "LICENSE",
         "pyproject.toml",
         "nexusmith/roles.json",
         "scripts/nexusmith",

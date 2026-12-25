@@ -1,4 +1,4 @@
-"""Build a reproducible, local review candidate. No signing, publishing or license decision."""
+"""Build a reproducible, local review candidate without signing or publishing it."""
 
 from collections import Counter
 from datetime import date
@@ -84,6 +84,14 @@ def assemble(root):
         else:
             raw[name] = read_local(path.parent, path.name)
     project = tomllib.loads(raw["pyproject.toml"].decode())["project"]
+    require(
+        project.get("license") == "MIT"
+        and project.get("license-files") == ["LICENSE"]
+        and raw["LICENSE"].startswith(b"MIT License\n\nCopyright (c) ")
+        and b"Permission is hereby granted" in raw["LICENSE"]
+        and b'THE SOFTWARE IS PROVIDED "AS IS"' in raw["LICENSE"],
+        "LICENSE_MISMATCH",
+    )
     for host in ("claude", "codex"):
         manifest = decode(raw[f".{host}-plugin/plugin.json"])
         require(
@@ -284,5 +292,5 @@ def candidate(args):
         files=len(release.files),
         checked=bool(args.check),
         distribution="held",
-        blockers=[*blockers, "name and license undecided"],
+        blockers=[*blockers, "third-party rights and name review pending"],
     )
