@@ -11,6 +11,7 @@ import unicodedata
 def configure(commands):
     p = commands.add_parser("knowledge-screen", help="Flag possible identifiers before independent review")
     p.add_argument("candidate", type=Path)
+    p.add_argument("--review-pack", type=Path, help="Write an isolated review copy only after screening")
     p.set_defaults(handler=screen)
     p = commands.add_parser(
         "knowledge-impact", help="Check a reviewed version across authorized workspaces"
@@ -22,7 +23,7 @@ def configure(commands):
 
 
 def screen(args):
-    from .brief import decode, digest, phrase, require
+    from .brief import decode, digest, encoded, phrase, require
     from .workspace import read_local
 
     data = decode(read_local(args.candidate.parent, args.candidate.name, 500_000))
@@ -48,10 +49,25 @@ def screen(args):
     flags = []
     if any(normalized(i) in folded for i in data["identifiers"]):
         flags.append("known_identifier")
-    if re.search(r"\d|@|https?://", text, re.I):
+    if re.search(r"\d|@|https?://", unicodedata.normalize("NFKC", text), re.I):
         flags.append("number_or_address")
     if any(all(normalized(value) in folded for value in group) for group in data["combinations"]):
         flags.append("identifying_combination")
+    if args.review_pack and not flags:
+        args.review_pack.mkdir(mode=0o700, exist_ok=False)
+        # Keep the candidate detached from the private identifiers and exclusion combinations.
+        record = dict(
+            procedure=text,
+            procedure_digest=digest(text),
+            reviewer=None,
+            names_checked=None,
+            numbers_checked=None,
+            identifiers_checked=None,
+            combinations_checked=None,
+            findings=None,
+        )
+        with (args.review_pack / "review.json").open("xb") as stream:
+            stream.write(encoded(record))
     return dict(
         procedure_digest=digest(text),
         flags=flags,

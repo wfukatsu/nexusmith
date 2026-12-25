@@ -23,7 +23,7 @@ MODULES = """
 __init__ __main__ advisory artifacts bridge brief calculation_inputs changes cli comparison contracts
 delivery discovery distribution edits evaluation exchange finance inspection intake knowledge ledger
 organization outcomes parallel playbooks project protection prototype reading refresh release render
-resources reviewer runtime scene service sources specialists telemetry workspace
+resources review_forms reviewer runtime scene service sources specialists telemetry workspace
 """.split()
 
 

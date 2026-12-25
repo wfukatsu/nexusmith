@@ -18,10 +18,14 @@ def configure(commands):
     )
     p.add_argument("workspace", type=Path)
     p.add_argument("receipt")
-    p.add_argument(
+    options = p.add_mutually_exclusive_group()
+    options.add_argument(
         "--interrupted",
         action="store_true",
         help="Hold a registered resource until a fresh, complete receipt is verified",
+    )
+    options.add_argument(
+        "--notice", action="store_true", help="Process a scoped metadata-only notice from a trusted host"
     )
     p.set_defaults(handler=receive)
     p = commands.add_parser(
@@ -174,6 +178,8 @@ def receive(args):
     identity = {k: receipt[k] for k in ("project_uid", "provider", "account", "resource")}
     require(all(phrase(v, 300) for v in identity.values()))
     key = digest(identity)
+    if getattr(args, "notice", False):
+        return record_notice(workspace, state, key, receipt)
     require(type(receipt["revoked"]) is bool)
 
     def register(s, r):
@@ -210,6 +216,13 @@ def receive(args):
             retrieved.tzinfo and until.tzinfo and retrieved <= now < until,
             "SOURCE_UNVERIFIED",
         )
+        if old and old.get("notice"):
+            event = old["notice"]
+            require(retrieved > datetime.fromisoformat(event["observed_at"]), "FRESH_RECEIPT_REQUIRED")
+            require(
+                not old.get("expected_version") or receipt["version"] == old["expected_version"],
+                "STALE_SOURCE",
+            )
         raw = workspace.read_file(workspace.inbox, receipt["file"], 8_000_000)
         require(digest(raw) == receipt["digest"], "STALE_SOURCE")
         rows = extract_source(receipt, raw)
@@ -244,6 +257,7 @@ def receive(args):
                     "FRESH_RECEIPT_REQUIRED",
                 )
                 old.update(receipt, interrupted=False)
+                old.pop("notice", None)
                 invalidate(s)
                 s["content_rev"] += 1
                 return dict(
@@ -296,6 +310,49 @@ def receive(args):
         ), True
 
     return workspace.transact(request(state, "resource.receive", receipt=receipt), register)
+
+
+def record_notice(workspace, state, key, notice):
+    """Hold on a connector event without requesting any restricted file contents."""
+    fields = {"project_uid", "provider", "account", "resource", "event", "observed_at"}
+    changed = notice.get("event") == "changed"
+    require(
+        notice.get("event") in ("changed", "unavailable", "revoked")
+        and set(notice) == (fields | {"version"} if changed else fields)
+        and (not changed or phrase(notice["version"], 140)),
+        "INVALID_NOTICE",
+    )
+    observed = datetime.fromisoformat(notice["observed_at"])
+    require(observed.tzinfo and observed <= datetime.now(timezone.utc), "INVALID_NOTICE")
+
+    def hold(s, _):
+        old = s.get("imports", {}).get(key)
+        require(old, "INVALID_REFERENCE")
+        prior = old.get("notice")
+        if prior == notice:
+            return dict(ref=old["ref"], reused=True, held=True), False
+        previous = (prior or {}).get("observed_at", old["retrieved_at"])
+        require(observed > datetime.fromisoformat(previous), "STALE_NOTICE")
+        if old["revoked"]:
+            # A later availability event is never a grant.
+            return dict(ref=old["ref"], reused=True, held=True), False
+        if changed and notice["version"] == old["version"]:
+            require(not prior, "STALE_NOTICE")
+            return dict(ref=old["ref"], reused=True, held=old["ref"] in holds(workspace, s)), False
+        if changed:
+            old["expected_version"] = notice["version"]
+        affected = impact(s, old["bindings"].values())
+        if notice["event"] == "revoked":
+            old["revoked"] = True
+            old["revoked_at"] = notice["observed_at"]
+        else:
+            old["interrupted"] = True
+        old["notice"] = notice
+        invalidate(s)
+        s["content_rev"] += 1
+        return dict(ref=old["ref"], held=True, event=notice["event"], **affected), True
+
+    return workspace.transact(request(state, "resource.receive", notice=notice), hold)
 
 
 def citations(state):

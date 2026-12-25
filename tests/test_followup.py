@@ -93,6 +93,40 @@ class Followup(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "VERSION_CONFLICT"):
             self.submit(receipt)
 
+    def test_connector_notices_hold_without_reopening_revoked_content(self):
+        self.start()
+        for provider in ("drive", "box", "mail", "slack", "github", "gitlab"):
+            receipt = self.receipt(provider, b"Initial quote", provider + ".txt")
+            self.submit(receipt)
+            identity = {k: receipt[k] for k in ("project_uid", "provider", "account", "resource")}
+            notice = dict(identity, event="changed", version="2", observed_at="2026-01-02T00:00:00+00:00")
+            with self.assertRaisesRegex(Problem, "SCOPE_DENIED"):
+                self.submit(dict(notice, project_uid="wrong"), "--notice")
+            with self.assertRaisesRegex(Problem, "INVALID_REFERENCE"):
+                self.submit(dict(notice, account="wrong"), "--notice")
+            with self.assertRaisesRegex(Problem, "INVALID_NOTICE"):
+                self.submit(dict(notice, content="not allowed"), "--notice")
+            change = self.submit(notice, "--notice")
+            self.assertIn("REC-001", change["affected"])
+            self.assertTrue(self.submit(notice, "--notice")["reused"])
+            with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+                self.submit(receipt)
+            unavailable = dict(identity, event="unavailable", observed_at="2026-01-03T00:00:00+00:00")
+            self.submit(unavailable, "--notice")
+            receipt["retrieved_at"] = "2026-01-04T00:00:00+00:00"
+            with self.assertRaisesRegex(Problem, "STALE_SOURCE"):
+                self.submit(receipt)
+            receipt["version"] = "2"
+            self.assertFalse(self.submit(receipt)["held"])
+            with self.assertRaisesRegex(Problem, "STALE_NOTICE"):
+                self.submit(notice, "--notice")
+            (self.w.inbox / receipt["file"]).unlink()
+            revoked = dict(identity, event="revoked", observed_at="2026-01-05T00:00:00+00:00")
+            self.assertTrue(self.submit(revoked, "--notice")["held"])
+            self.assertTrue(self.submit(revoked, "--notice")["reused"])
+        self.assertEqual(len(source_holds(self.w, self.w.read())), 6)
+        self.assertEqual(command("build", self.case)["status"], "needs_input")
+
     def test_architecture_holds_and_trace(self):
         self.start()
         finding = dict(id="UX-001", title="Slow retrieval", location="Checkout", verification="unverified")
@@ -348,9 +382,21 @@ class Followup(unittest.TestCase):
 
         self.assertEqual(check("EXAMPLE-inc 21")["flags"], ["known_identifier", "number_or_address"])
         self.assertEqual(check("Hotel in the north")["flags"], ["identifying_combination"])
+        self.assertEqual(check("Contact owner\uff20site")["flags"], ["number_or_address"])
+        pack = self.root / "review"
+        command("knowledge-screen", path, "--review-pack", pack)
+        self.assertFalse(pack.exists())
         result = check("Reconcile the proposal with the invoice.")
         self.assertEqual(result["next"], "independent_review")
         self.assertFalse(result["approved"])
+        command("knowledge-screen", path, "--review-pack", pack)
+        raw = (pack / "review.json").read_bytes()
+        self.assertNotIn(b"Example Inc", raw)
+        self.assertNotIn(b"north", raw)
+        row = decode(raw)
+        self.assertEqual(row["procedure_digest"], result["procedure_digest"])
+        self.assertIsNone(row["reviewer"])
+        self.assertIsNone(row["combinations_checked"])
 
     def test_both_hosts_cover_every_role_without_implicit_human_scores(self):
         path = ROOT.parent / "reports/acceptance-20261225/trials.json"

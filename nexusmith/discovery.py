@@ -100,6 +100,9 @@ def configure(commands):
     audit.add_argument("workspace", type=Path)
     forms = audit.add_mutually_exclusive_group()
     forms.add_argument("--form", type=Path, help="Write a blank human review for this exact revision")
+    forms.add_argument(
+        "--review-page", type=Path, help="Create an offline human review form for this revision"
+    )
     forms.add_argument("--review", type=Path, help="Check a completed human review against this revision")
     audit.set_defaults(handler=pilot)
     parser = commands.add_parser("discover", help="Analyze authorized notes and produce a reviewable brief")
@@ -154,6 +157,10 @@ def pilot(args):
     )
     if getattr(args, "form", None):
         save(args.form.parent, args.form.name, form)
+    if getattr(args, "review_page", None):
+        from .review_forms import pilot_page
+
+        pilot_page(args.review_page, form, state["content_rev"])
     human = None
     if getattr(args, "review", None):
         entry = decode(read_local(args.review.parent, args.review.name))

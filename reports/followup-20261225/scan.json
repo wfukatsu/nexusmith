@@ -1,0 +1,73 @@
+{
+  "sha256": "1b4297fd8a0201d94dc610d4d7ed27cc6171cb1c9825b13632870de4e7c05053",
+  "scans": [
+    {
+      "runtime": "3.11",
+      "created": "2026-12-25T10:50:49.095277+09:00",
+      "tool": "Trivy 0.72.0",
+      "sbom_sha256": "1a023473cb6bbab5a3c851039a04bec02f3e152908a59452e6f61d7f4164a7c8",
+      "packages": [
+        "pkg:pypi/attrs@26.1.0",
+        "pkg:pypi/cffi@2.1.1",
+        "pkg:pypi/cryptography@51.0.1",
+        "pkg:pypi/defusedxml@0.7.1",
+        "pkg:pypi/et-xmlfile@2.0.0",
+        "pkg:pypi/jsonschema-specifications@2025.9.1",
+        "pkg:pypi/jsonschema@4.26.0",
+        "pkg:pypi/lxml@6.2.1",
+        "pkg:pypi/openpyxl@3.1.5",
+        "pkg:pypi/packaging@26.4",
+        "pkg:pypi/pillow@13.0.0",
+        "pkg:pypi/pycparser@3.12",
+        "pkg:pypi/python-docx@1.2.0",
+        "pkg:pypi/python-pptx@1.0.2",
+        "pkg:pypi/referencing@0.37.0",
+        "pkg:pypi/rpds-py@2026.9.1",
+        "pkg:pypi/typing-extensions@4.16.0",
+        "pkg:pypi/xlsxwriter@3.3.7"
+      ],
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "Severity": "MEDIUM"
+        }
+      ]
+    },
+    {
+      "runtime": "3.14",
+      "created": "2026-12-25T10:50:50.386943+09:00",
+      "tool": "Trivy 0.72.0",
+      "sbom_sha256": "63d25e7a1686bea28e9137f1947b451d2d693fdf1d3b2cf3da57bf182abb71a8",
+      "packages": [
+        "pkg:pypi/attrs@26.1.0",
+        "pkg:pypi/cffi@2.1.1",
+        "pkg:pypi/cryptography@51.0.1",
+        "pkg:pypi/defusedxml@0.7.1",
+        "pkg:pypi/et-xmlfile@2.0.0",
+        "pkg:pypi/jsonschema-specifications@2025.9.1",
+        "pkg:pypi/jsonschema@4.26.0",
+        "pkg:pypi/lxml@6.2.1",
+        "pkg:pypi/openpyxl@3.1.5",
+        "pkg:pypi/packaging@26.4",
+        "pkg:pypi/pillow@13.0.0",
+        "pkg:pypi/pycparser@3.12",
+        "pkg:pypi/python-docx@1.2.0",
+        "pkg:pypi/python-pptx@1.0.2",
+        "pkg:pypi/referencing@0.37.0",
+        "pkg:pypi/rpds-py@2026.12.2",
+        "pkg:pypi/typing-extensions@4.16.0",
+        "pkg:pypi/xlsxwriter@3.3.7"
+      ],
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "Severity": "MEDIUM"
+        }
+      ]
+    }
+  ]
+}
