@@ -282,25 +282,20 @@ def execute(args):
         ):
             service.confirm = human(ws, req)
         return service.invoke(req)
+    if name == "history" and not args.revision:
+        return {"history": ws.history()}
     state = ws.read(args.revision if name == "history" else None)
     if name == "revise":
         from .changes import revise
 
         return revise(ws, state, decode(args.patch.read_bytes()), args.reason)
     if name == "history":
-        if args.revision:
-            return dict(
-                revision=state["content_rev"],
-                brief=state["brief"],
-                analysis=compute(state["brief"], state["versions"]),
-                decisions=state["decisions"],
-            )
-        with ws.connect() as db:
-            return {
-                "history": [
-                    dict(row) for row in db.execute("SELECT seq,rev,op,intent FROM log ORDER BY seq")
-                ]
-            }
+        return {
+            "revision": state["content_rev"],
+            "brief": state["brief"],
+            "analysis": compute(state["brief"], state["versions"]),
+            "decisions": state["decisions"],
+        }
     if name == "verify":
         from .organization import access
 

@@ -15,7 +15,7 @@ from pptx import Presentation
 from nexusmith.brief import ROOT, Problem, decode, digest, encoded
 from nexusmith.changes import result, source_holds
 from nexusmith.inspection import check_inputs
-from nexusmith.evaluation import CASE
+from nexusmith.evaluation import CASE, assignment
 from nexusmith.organization import access, approved_knowledge, select_template
 from nexusmith.outcomes import summarize
 from nexusmith.resources import requirements
@@ -186,6 +186,17 @@ class Rollout(unittest.TestCase):
             with self.assertRaisesRegex(Problem, "INVALID_KNOWLEDGE"):
                 approved_knowledge(self.issue(knowledge=entries))
 
+    def test_knowledge_review_and_approval_require_distinct_identities(self):
+        for changed in (
+            {"approver": "ＡＵＴＨＯＲ"},
+            {"reviewer": "Offi.cer"},
+            {"reviewer": "Author"},
+            {"reviewer": "___"},
+        ):
+            grant = self.issue(knowledge=[dict(self.note, **changed)])
+            self.assertFalse(approved_knowledge(grant))
+        self.assertIn("guide@2", approved_knowledge(self.issue(knowledge=[dict(self.note, reviewer="peer")])))
+
     def test_pinned_issuer_and_cross_project_withdrawal(self):
         self.create("--knowledge", "guide@2")
         original = self.case
@@ -229,10 +240,16 @@ class Rollout(unittest.TestCase):
         args = ("knowledge-impact", "guide@2", original)
         audit = command(*args, second, "--registry", registry)
         self.assertTrue(audit["inventory"]["matched"])
+        self.assertEqual(audit["reassess"], projects[1:])
+        self.assertFalse(audit["all_active_and_accounted_for"])
+        self.assertIn("proposal.pptx", audit["uses"][projects[1]]["files"])
+        self.assertNotIn(self.note["procedure"], json.dumps(audit))
         partial = command(*args, "--registry", registry)
         self.assertEqual(partial["inventory"]["unchecked"], projects[1:])
         self.assertFalse(partial["inventory"]["matched"])
         registry.write_bytes(encoded(dict(ref="guide@2", projects=projects[:1])))
+        self.assertTrue(command(*args, "--registry", registry)["all_active_and_accounted_for"])
+        self.assertFalse(command(*args)["all_active_and_accounted_for"])
         self.assertEqual(
             command(*args, second, "--registry", registry)["inventory"]["unregistered"], projects[1:]
         )
@@ -240,6 +257,25 @@ class Rollout(unittest.TestCase):
             command(*args, original)
         self.assertNotIn("another", json.dumps(results))
         self.assertEqual(first_token, first_grant.read_bytes())
+
+    def test_knowledge_reassessment_on_expiry_replacement_and_retirement(self):
+        self.create("--knowledge", "guide@2")
+        uid = self.w.read()["project_uid"]
+        registry = self.root / "registry.json"
+        registry.write_bytes(encoded(dict(ref="guide@2", projects=[uid])))
+        for change in (
+            dict(expires=self.now - 1),
+            dict(ref="guide@3"),
+            dict(procedure="Compare revised source material."),
+            dict(state="retired"),
+        ):
+            with self.subTest(change=change):
+                self.issue(knowledge=[dict(self.note, **change)])
+                audit = command("knowledge-impact", "guide@2", self.case, "--registry", registry)
+                self.assertTrue(audit["inventory"]["matched"])
+                self.assertEqual(audit["reassess"], [uid])
+                self.assertFalse(audit["all_active_and_accounted_for"])
+                self.assertIsNone(command("resume", self.case)["result"]["bundle"])
 
     def test_medium_requirements_and_customer_isolation(self):
         from nexusmith.render import FILES
@@ -474,6 +510,7 @@ class Rollout(unittest.TestCase):
                 host="codex",
                 model="version" + str(i),
                 guide="A01@1",
+                prompt=digest(assignment("A01")[1]),
                 case=digest(CASE),
                 seconds=2,
                 answer=dict(
@@ -509,6 +546,7 @@ class Rollout(unittest.TestCase):
             host="codex",
             model="model-one",
             guide="A01@1",
+            prompt=digest(assignment("A01")[1]),
             case=digest(CASE),
             seconds=3,
             answer=dict(
@@ -531,9 +569,18 @@ class Rollout(unittest.TestCase):
         pack = self.root / "blind"
         partial = command(*args, "--bills", bills, "--review-pack", pack)
         self.assertEqual((partial["rated"], partial["billed"]), (1, 1))
+        self.assertEqual((partial["current_sessions"], partial["pending_reviews"]), (2, 1))
         self.assertIsNone(partial["invoice_total_yen"])
         self.assertNotIn("private billing reference", json.dumps(partial))
         self.assertEqual(partial["roles"]["A01"]["pending_reviews"], ["b"])
+        pending = self.root / "pending"
+        only = command(*args, "--pending-only", "--review-pack", pending)
+        self.assertEqual(only["pending_reviews"], 1)
+        self.assertEqual(list(decode((pending / "answers.json").read_bytes())["answers"]), ["b"])
+        self.assertEqual(list(decode((pending / "ratings.json").read_bytes())), ["b"])
+        self.assertNotIn(digest(trial), (pending / "review.html").read_text())
+        with self.assertRaisesRegex(Problem, "REVIEW_PACK_REQUIRED"):
+            command(*args, "--pending-only")
         extra = self.root / "second.json"
         extra.write_bytes(encoded(dict(b=dict(grade, answer_digest=digest(other)))))
         merged = command(*args, "--ratings", extra, "--ratings", scores)
@@ -550,6 +597,13 @@ class Rollout(unittest.TestCase):
         complete = command(*args, "--bills", bills)
         self.assertEqual(complete["invoice_total_yen"], 70)
         self.assertEqual(complete["passed"], ["A01"])
+        with self.assertRaisesRegex(Problem, "NO_PENDING_TRIALS"):
+            command(*args, "--pending-only", "--review-pack", self.root / "empty")
+        self.assertFalse((self.root / "empty").exists())
+        for prompt in (None, digest("Different prompt")):
+            path.write_bytes(encoded(dict(benchmark_trials=[dict(trial, prompt=prompt), other])))
+            with self.assertRaisesRegex(Problem, "TRIAL_PROMPT_MISMATCH"):
+                command("scorecard", path)
         trial["answer"]["finding"] = "Changed after scoring"
         path.write_bytes(encoded(dict(benchmark_trials=[trial, other])))
         with self.assertRaisesRegex(Problem, "STALE_RATING"):

@@ -190,6 +190,22 @@ PRODUCTS = {
 }
 
 
+REVIEW_CHECKS = {
+    "B04": (
+        "Define the time horizon and total cost of ownership for each option, including the baseline. "
+        "Show incremental cost separately. Do not label a difference as total cost."
+    ),
+    "D04": (
+        "Separate requests, attempts and outcomes. Confirm whether retries, human fallback and corrections "
+        "are included in each price. Treat unspecified coverage as unknown, not excluded."
+    ),
+    "S06": (
+        "Separate mandatory constraints from controls eligible for exceptions. Do not waive data residency "
+        "or approved-environment requirements. For eligible exceptions require an owner, expiry and retest."
+    ),
+}
+
+
 def playbook(role):
     require(role in ROSTER, "UNDEFINED_ROLE")
     entry = ROSTER[role]
@@ -206,6 +222,9 @@ def playbook(role):
         boundary=limit,
         deliverable=output,
     )
+    if role in REVIEW_CHECKS:
+        guide["id"] = role + "@2"
+        guide["check"] += " " + REVIEW_CHECKS[role]
     if role == "B07":
         guide["referral"] = (
             "Return counsel with the supplied source reference, clause and document version, "

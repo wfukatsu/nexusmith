@@ -40,16 +40,24 @@ function save(name, value) {{
         stream.write(html)
 
 
-def pilot_page(path, form, revision):
+def pilot_page(path, form, revision, copies=()):
+    from html import escape
+
+    links = "".join(
+        f'<a href="./{escape(name)}" target="_blank" rel="noopener">{escape(name)}</a>'
+        for name in copies
+    )
+    if not links:
+        links = '<a href="proposal-review.pdf" target="_blank" rel="noopener">Proposal PDF</a>'
     write_page(
         path,
         f"Fictional proposal · Revision {revision}",
-        """
+        f"""
 <p>Review the exact proposal and sources. Downloads stay on this device. No answers are preselected.</p>
 <form id="review"><article><section>
 <h2>Evidence and scope</h2><p id="binding"></p>
 <p>For the renewal exercise, open the files next to this form.</p>
-<nav><a href="proposal-review.pdf" target="_blank" rel="noopener">Proposal PDF</a>
+<nav>{links}
 <a href="README.md" target="_blank" rel="noopener">Review guide</a>
 <a href="scope.json" target="_blank" rel="noopener">Input manifest</a></nav>
 <p>Compare the claim, source location and revision. Check each page and the decision against the alternatives.</p>
@@ -94,6 +102,12 @@ function tick() {
 function switchTask(next) {
   const now = performance.now();
   if (task) elapsed[task] += now - since;
+  if (next && transferred) {
+    const fields = byId("review").elements;
+    fields.active_minutes.value = "";
+    fields.rework_minutes.value = "";
+    transferred = false;
+  }
   task = next;
   since = now;
   for (const id of ["work","fix"]) byId(id).disabled = task === id;
@@ -101,13 +115,18 @@ function switchTask(next) {
   message("");
   tick();
 }
+let transferred = false;
 for (const id of ["work","fix"]) byId(id).onclick = () => switchTask(id);
+for (const key of ["active_minutes","rework_minutes"]) {
+  byId("review").elements[key].oninput = () => { transferred = false; };
+}
 byId("pause").onclick = () => switchTask(null);
 byId("transfer").onclick = () => {
   const [total, rework] = times(performance.now());
   const fields = byId("review").elements;
   fields.active_minutes.value = Math.round(total / 60000);
   fields.rework_minutes.value = Math.round(rework / 60000);
+  transferred = true;
   message("Check the measured times. Update them if work continued outside this session.");
 };
 setInterval(tick, 500);

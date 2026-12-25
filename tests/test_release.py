@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from nexusmith.distribution import verification_inputs
+from nexusmith.distribution import assemble, verification_inputs
 from nexusmith.release import Component, ExceptionReview, Finding, Release, Scan, Run, assess, evidence
 from nexusmith.artifacts import Artifact, Confirmation
 from nexusmith.project import Project
@@ -37,6 +37,18 @@ class ReleaseTests(unittest.TestCase):
         args = dict(release=self.release, bundle=self.bundle, scan=self.scan,
                     runs=self.runs, today="2026-12-24")
         return assess(**dict(args, **changes))
+
+    def test_mit_notice_is_in_the_plugin_and_inventory(self):
+        root = Path(__file__).resolve().parents[1]
+        license_text = (root / "LICENSE").read_bytes()
+        release, bundle, inventory = assemble(root)
+        self.assertIn("LICENSE", release.files)
+        self.assertIn(b"Copyright (c) 2026", license_text)
+        self.assertIn(b"permission notice shall be included", license_text)
+        self.assertEqual(json.loads(inventory)["files"]["LICENSE"], sha256(license_text).hexdigest())
+        with ZipFile(BytesIO(bundle)) as archive:
+            self.assertEqual(archive.read("LICENSE"), license_text)
+            self.assertIn(b'license = "MIT"', archive.read("pyproject.toml"))
 
     def test_pillow_hold_does_not_depend_on_a_scanner_claim(self):
         for version in ("12.3.0", "13.0.0"):

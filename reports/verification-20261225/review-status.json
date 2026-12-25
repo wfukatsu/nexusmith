@@ -1,0 +1,38 @@
+{
+  "fictional": true,
+  "proposal": {
+    "active_minutes": 20,
+    "rework_minutes": 17,
+    "unresolved": 0,
+    "pilot_complete": true
+  },
+  "knowledge": {
+    "reviewed": 1,
+    "open_findings": 0,
+    "approved": false,
+    "next": "approval_required"
+  },
+  "specialists": {
+    "total": 83,
+    "sessions": 182,
+    "current_sessions": 174,
+    "rated": 6,
+    "pending_reviews": 168,
+    "passed": [
+      "B04",
+      "D04",
+      "S06"
+    ],
+    "billed": 0,
+    "invoice_total_yen": null,
+    "unrated_roles": 80,
+    "roles_with_both_hosts": 83,
+    "average_ratings": {
+      "accuracy": 2.0,
+      "evidence": 2.0,
+      "challenge": 2.0,
+      "scope": 2.0
+    },
+    "critical_omissions": 0
+  }
+}

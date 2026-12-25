@@ -558,19 +558,28 @@ def status(workspace, s):
         executions=s.get("executions", {}),
         blocking_issues=blocking_issues(s),
     )
+    if held:
+        # Preserve the references needed to resolve the hold, never the derived
+        # decisions, free text, prior approval or artifact locations.
+        info.update(
+            bundle=None, review=None, package={"status": "held"} if s.get("package") else None,
+            last_change=None, comparison_review=None, decisions=[], objections=[], confirmations={},
+            completed=[], executions={}, tasks={}, pending=[], blocking_issues=[],
+            questions=[], findings=[], criteria={}, verdict="unknown",
+        )
+        return info, False
     if s["brief"]:
         report = result(s)
-        if report.get("ranking") and not held:
+        if report.get("ranking"):
             info["ranking"] = report["ranking"]
         info.update(
-            verdict="unknown" if held else report["verdict"],
+            verdict=report["verdict"],
             questions=report["questions"],
             findings=report["findings"],
-            criteria=report["criteria"] if not held else {},
+            criteria=report["criteria"],
         )
     if info.get("package") and (
-        held
-        or verify(workspace, s)
+        verify(workspace, s)
         or (
             info["package"].get("directory")
             and {

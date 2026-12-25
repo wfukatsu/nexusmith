@@ -37,6 +37,7 @@ def dump(value):
 class Workspace:
     def __init__(self, root, sealed=False):
         self.sealed = sealed
+        self.private_metadata = False
         self.root = Path(root).absolute()
         self.db = self.root / "history.sqlite"
         self.inbox = self.root / "inbox"
@@ -103,15 +104,16 @@ class Workspace:
                     "CREATE TABLE IF NOT EXISTS log(seq INTEGER PRIMARY KEY, rev INTEGER, op TEXT UNIQUE,"
                     "intent TEXT, snapshot TEXT, receipt TEXT)"
                 )
-                db.execute("PRAGMA user_version=2" if self.sealed else "PRAGMA user_version=1")
+                db.execute("PRAGMA user_version=3" if self.sealed else "PRAGMA user_version=1")
                 self.inbox.mkdir(mode=0o700, exist_ok=True)
             version = db.execute("PRAGMA user_version").fetchone()[0]
             require(
-                version in (1, 2),
+                version in (1, 2, 3),
                 "UNSUPPORTED_VERSION",
                 status="unsupported",
             )
-            self.sealed = version == 2
+            self.sealed = version in (2, 3)
+            self.private_metadata = version == 3
             try:
                 yield db
                 db.commit()
@@ -204,6 +206,22 @@ class Workspace:
                 continue
         return result
 
+    def history(self):
+        """Only expose operation identifiers after authorization and decryption."""
+        from .organization import access
+
+        with self.connect() as db:
+            latest = db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()
+            require(latest, "INVALID_REFERENCE")
+            access(self.unpack(latest[0]))
+            rows = []
+            for row in db.execute("SELECT seq,rev,op,intent FROM log ORDER BY seq"):
+                item = dict(row)
+                if self.private_metadata:
+                    item["op"], item["intent"] = self.unpack(item["intent"])
+                rows.append(item)
+            return rows
+
     def transact(self, req, operation):
         from .organization import access, enroll, operation_permission
 
@@ -211,12 +229,16 @@ class Workspace:
         intent = digest(req)
         with self.connect(create) as db:
             identity = db.execute("SELECT * FROM identity").fetchone()
-            identify = digest if self.sealed else lambda value: value
+            identify = digest if self.sealed and not self.private_metadata else lambda value: value
+            operation_id = req["operation_id"]
             if identity:
+                if self.private_metadata:
+                    identity = self.unpack(identity["uid"])
+                uid = identity["uid"]
                 require(
                     identify(req["customer_id"]) == identity["customer"]
                     and identify(req["project_id"]) == identity["project"]
-                    and req.get("project_uid", identity["uid"]) == identity["uid"]
+                    and req.get("project_uid", uid) == uid
                     and identify(req["purpose"]) == identity["purpose"],
                     "SCOPE_DENIED",
                     status="denied",
@@ -224,13 +246,19 @@ class Workspace:
                 state = self.unpack(
                     db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()[0]
                 )
+                require(state["project_uid"] == uid, "SCOPE_DENIED", status="denied")
                 permission = operation_permission(state, req)
                 actor = access(state, permission)
                 previous = db.execute(
-                    "SELECT intent,receipt,snapshot FROM log WHERE op=?", (req["operation_id"],)
+                    "SELECT intent,receipt,snapshot FROM log WHERE op=?",
+                    (digest([uid, operation_id]) if self.private_metadata else operation_id,),
                 ).fetchone()
                 if previous:
-                    require(previous["intent"] == intent, "OPERATION_CONFLICT", status="conflict")
+                    expected = self.unpack(previous["intent"]) if self.private_metadata else previous["intent"]
+                    require(
+                        expected == ([operation_id, intent] if self.private_metadata else intent),
+                        "OPERATION_CONFLICT", status="conflict",
+                    )
                     if state.get("imports") or state.get("knowledge"):
                         self.check_replay(state, self.unpack(previous["snapshot"]))
                     return self.unpack(previous["receipt"])
@@ -238,15 +266,16 @@ class Workspace:
             else:
                 require(create, "STORE_UNAVAILABLE", status="failed")
                 uid = str(uuid4())
-                db.execute(
-                    "INSERT INTO identity VALUES(?,?,?,?)",
-                    (
-                        uid,
-                        identify(req["customer_id"]),
-                        identify(req["project_id"]),
-                        identify(req["purpose"]),
-                    ),
-                )
+                identity = {
+                    "uid": uid,
+                    "customer": identify(req["customer_id"]),
+                    "project": identify(req["project_id"]),
+                    "purpose": identify(req["purpose"]),
+                }
+                if self.private_metadata:
+                    db.execute("INSERT INTO identity(uid) VALUES(?)", (self.pack(identity),))
+                else:
+                    db.execute("INSERT INTO identity VALUES(:uid,:customer,:project,:purpose)", identity)
                 state = {
                     "project_uid": uid,
                     "customer_id": req["customer_id"],
@@ -303,8 +332,8 @@ class Workspace:
                     "INSERT INTO log(rev,op,intent,snapshot,receipt) VALUES(?,?,?,?,?)",
                     (
                         state["content_rev"],
-                        req["operation_id"],
-                        intent,
+                        digest([uid, operation_id]) if self.private_metadata else operation_id,
+                        self.pack([operation_id, intent]) if self.private_metadata else intent,
                         self.pack(state),
                         self.pack(response),
                     ),

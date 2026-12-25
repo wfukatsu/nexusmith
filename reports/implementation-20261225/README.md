@@ -50,7 +50,7 @@ Claude Code の A01 と F10 は初回に形式検査で拒否され、複数行�
 | [N22 / #43](https://github.com/wfukatsu/nexusmith/issues/43) | P2 | 全83役の試験計画と採点集計。今回の4役を含めて19役で実モデルの回答記録あり。残り64役と新基準での人による採点が残る。 |
 | [N23 / #44](https://github.com/wfukatsu/nexusmith/issues/44) | P2 | 架空のベーカリーで OBJ、無音 MP4、字幕、HTML を検証。3Dと動画の表現は指標比較に限定。 |
 | [N24 / #45](https://github.com/wfukatsu/nexusmith/issues/45) | P2 | 実際の ZIP と SBOM を照合し両ホストの隔離環境で導入、旧版案件の再開、旧版への切り戻しを確認。配布判定は保留。 |
-| [N25 / #46](https://github.com/wfukatsu/nexusmith/issues/46) | P2 | 利用条件と調査項目を整理。権利者によるライセンス決定と商標調査の範囲は未確定。商標の検索は未実施。 |
+| [N25 / #46](https://github.com/wfukatsu/nexusmith/issues/46) | P2 | [MIT License](../../LICENSE) を採用。商標出願は行わず、[名称調査は保留](rights.md)。 |
 | [N26 / #47](https://github.com/wfukatsu/nexusmith/issues/47) | P2 | 指定どおり架空3件で測定ロジックを検証。実際の工数、費用、品質、商談の改善幅は未測定。 |
 
 ## 日本語表示の検査

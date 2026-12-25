@@ -98,6 +98,10 @@ def configure(commands):
         "pilot", help="Check a case against the proposal pilot criteria without sending data"
     )
     audit.add_argument("workspace", type=Path)
+    audit.add_argument(
+        "--review-copy", type=Path, action="append", default=[],
+        help="Bind an additional local review file by name and content. Repeat for each file.",
+    )
     forms = audit.add_mutually_exclusive_group()
     forms.add_argument("--form", type=Path, help="Write a blank human review for this exact revision")
     forms.add_argument(
@@ -140,9 +144,16 @@ def pilot(args):
         issues.append({"code": "REBUTTAL_REQUIRED"})
     if (info.get("package") or {}).get("status") != "ready":
         issues.append({"code": "PACKAGE_NOT_READY"})
-    binding = digest(
-        [state["project_uid"], state["content_rev"], (state.get("bundle") or {}).get("hashes")]
-    )
+    materials = [state["project_uid"], state["content_rev"], (state.get("bundle") or {}).get("hashes")]
+    copies = {}
+    for path in getattr(args, "review_copy", []):
+        require(path.name.casefold() not in copies, "DUPLICATE_REVIEW_COPY")
+        if getattr(args, "review_page", None):
+            require(path.parent.samefile(args.review_page.parent), "REVIEW_COPY_NOT_ADJACENT")
+        copies[path.name.casefold()] = (path.name, digest(read_local(path.parent, path.name)))
+    if copies:
+        materials.append(copies)
+    binding = digest(materials)
     form = dict(
         binding=binding,
         fictional=True,
@@ -162,8 +173,14 @@ def pilot(args):
     if getattr(args, "review_page", None):
         from .review_forms import pilot_page
 
-        pilot_page(args.review_page, form, state["content_rev"])
+        pilot_page(args.review_page, form, state["content_rev"], sorted(name for name, _ in copies.values()))
     human = None
+    checks = {
+        "citations_checked": "citation meaning",
+        "layout_checked": "layout",
+        "recommendation_checked": "recommendation",
+    }
+    pending = ["source permissions", *checks.values(), "actual work time", "open findings"]
     if getattr(args, "review", None):
         entry = decode(read_local(args.review.parent, args.review.name))
         require(
@@ -173,10 +190,7 @@ def pilot(args):
         require(
             entry["fictional"] is True
             and all(phrase(entry[k], 500) for k in ("reviewer", "input_scope", "storage", "disclosure"))
-            and all(
-                type(entry[k]) is bool
-                for k in ("citations_checked", "layout_checked", "recommendation_checked")
-            )
+            and all(type(entry[k]) is bool for k in checks)
             and all(type(entry[k]) is int for k in ("active_minutes", "rework_minutes"))
             and entry["active_minutes"] > 0
             and 0 <= entry["rework_minutes"] <= entry["active_minutes"]
@@ -184,9 +198,10 @@ def pilot(args):
             and all(phrase(x, 500) for x in entry["unresolved"]),
             "INCOMPLETE_PILOT_REVIEW",
         )
-        if entry["unresolved"] or not all(
-            entry[k] for k in ("citations_checked", "layout_checked", "recommendation_checked")
-        ):
+        pending = [label for key, label in checks.items() if not entry[key]]
+        if entry["unresolved"]:
+            pending.append("open findings")
+        if pending:
             issues.append(dict(code="HUMAN_REVIEW_PENDING"))
         human = dict(
             record=digest(entry),
@@ -205,9 +220,7 @@ def pilot(args):
             review=review.get("level"),
             human_review=human,
             pilot_complete=human is not None and not issues,
-            requires_human_check=[]
-            if human and not issues
-            else ["source permissions", "citation meaning", "layout", "actual work time"],
+            requires_human_check=pending,
         ),
     )
 

@@ -280,14 +280,15 @@ def receive(args):
                     held=bool(old.get("unconfirmed") or old.get("pending_targets")),
                     **impact(s, bindings.values()),
                 ), True
-            if old.get("interrupted"):
+            timed_out = expired(old)
+            if old.get("interrupted") or timed_out:
+                cutoff = old["valid_until"] if timed_out else old["retrieved_at"]
                 require(
                     not old["revoked"]
                     and all(
                         old[k] == v for k, v in receipt.items() if k not in ("retrieved_at", "valid_until")
                     )
-                    and datetime.fromisoformat(receipt["retrieved_at"])
-                    > datetime.fromisoformat(old["retrieved_at"]),
+                    and retrieved > datetime.fromisoformat(cutoff),
                     "FRESH_RECEIPT_REQUIRED",
                 )
                 old.update(receipt, interrupted=False)
@@ -297,6 +298,7 @@ def receive(args):
                 return dict(
                     ref=old["ref"],
                     resumed=True,
+                    refreshed=timed_out,
                     held=bool(old.get("unconfirmed") or old.get("pending_targets")),
                     **impact(s, bindings.values()),
                 ), True
@@ -367,12 +369,15 @@ def record_notice(workspace, state, key, notice):
         prior = old.get("notice")
         if prior == notice:
             return dict(ref=old["ref"], reused=True, held=True), False
-        previous = (prior or {}).get("observed_at", old["retrieved_at"])
-        require(observed > datetime.fromisoformat(previous), "STALE_NOTICE")
-        if old["revoked"]:
-            # A later availability event is never a grant.
-            return dict(ref=old["ref"], reused=True, held=True), False
-        if changed and notice["version"] == old["version"]:
+        previous = max(
+            datetime.fromisoformat(timestamp)
+            for timestamp in (old["retrieved_at"], (prior or {}).get("observed_at"), old.get("revoked_at"))
+            if timestamp
+        )
+        require(observed > previous, "STALE_NOTICE")
+        # While revoked, retain later events so an earlier receipt cannot restore
+        # access or supersede a more recent change to the expected version.
+        if not old["revoked"] and changed and notice["version"] == old["version"]:
             require(not prior, "STALE_NOTICE")
             return dict(ref=old["ref"], reused=True, held=old["ref"] in holds(workspace, s)), False
         if changed:
@@ -381,7 +386,7 @@ def record_notice(workspace, state, key, notice):
         if notice["event"] == "revoked":
             old["revoked"] = True
             old["revoked_at"] = notice["observed_at"]
-        else:
+        elif not old["revoked"]:
             old["interrupted"] = True
         old["notice"] = notice
         invalidate(s)

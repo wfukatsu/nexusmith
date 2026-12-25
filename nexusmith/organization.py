@@ -117,6 +117,8 @@ def operation_permission(state, req):
 
 
 def approved_knowledge(grant):
+    from .knowledge import independent
+
     entries = {}
     seen = set()
     candidates = grant.get("knowledge", [])
@@ -138,7 +140,8 @@ def approved_knowledge(grant):
             and item.get("expires", 0) > time.time()
             and item.get("sanitized") is True
             and item.get("reidentification_reviewed") is True
-            and item.get("owner") != item.get("approver")
+            and independent(item.get("owner"), item.get("approver"))
+            and ("reviewer" not in item or independent(item["owner"], item["reviewer"], item["approver"]))
             and all(phrase(item.get(k), 500) for k in ("ref", "owner", "approver", "test", "procedure"))
         ):
             continue
