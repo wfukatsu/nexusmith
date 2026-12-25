@@ -56,6 +56,24 @@ def check(ledger, workbook):
         elif Fraction(item["exact"]) != value or not isclose(cached, float(value), rel_tol=1e-14):
             return False
         results[key] = value
+    if "selection" in ledger:
+        # Recompute the minimum independently. A passing cap alone is insufficient.
+        selection = ledger["selection"]
+        options = selection["options"]
+        criterion = rows["CR-001"]
+        selected, ceiling = criterion["inputs"]
+        if (
+            selection["rule"] != "lowest_eligible"
+            or criterion["op"] != "le"
+            or len(options) != 3
+            or len(set(options)) != 3
+            or selection["selected"] != selected
+            or selected not in options
+            or ceiling in options
+            or not results["CR-001"]
+            or any(results[key] <= results[selected] for key in options if key != selected)
+        ):
+            return False
     decisions = [v for v in results.values() if type(v) is bool]
     return (
         bool(decisions)

@@ -8,7 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from threading import Event
 
-from .brief import TOPICS, Problem, compute, decode, digest, encoded, numeric, phrase, require
+from .brief import TOPICS, Problem, compute, decode, digest, encoded, numeric, phrase, ranking_basis, require
 from .intake import fragments
 from .specialists import Host
 from .workspace import read_local
@@ -111,6 +111,8 @@ def configure(commands):
     parser.add_argument("--host", choices=("codex", "claude"), required=True)
     parser.add_argument("--model")
     parser.add_argument("--max-runs", type=int, default=5)
+    parser.add_argument("--selection-rule", choices=("lowest_eligible",),
+                        help="Use only when the lowest cost among eligible offers is the decision rule")
     parser.add_argument("--budget-yen", type=int, help="Maximum total reserved expense for this invocation")
     parser.add_argument("--max-yen-per-run", type=int, help="Pre-agreed upper bound per host session")
     parser.add_argument("--timeout", type=int, default=180)
@@ -484,9 +486,21 @@ def discover(args, host=None):
     record["review"] = review
     if review["blockers"]:
         return finish([dict(code="REBUTTAL_REQUIRED", reason=r) for r in review["blockers"]])
-    decision = ask("O01", WRITE, dict(assessment=snapshot, review=review, measures=nodes), DECISION)
+    selection = getattr(args, "selection_rule", None)
+    instructions = WRITE
+    if selection:
+        require(selection == "lowest_eligible" and frame["direction"] == "le", "INVALID_SELECTION_RULE")
+        instructions += "\nThe decision rule is the lowest cost among eligible offers."
+    decision = ask("O01", instructions, dict(assessment=snapshot, review=review, measures=nodes), DECISION)
     record["decision"] = decision
     brief, keys = compile_brief(frame, nodes, outcomes, decision)
+    if selection:
+        brief["comparison"]["selection_rule"] = selection
+    ranking = compute(brief).get("ranking")
+    if ranking and ranking["status"] != "current":
+        return finish([dict(code="RANKING_REVIEW_REQUIRED", owner=frame["owner"], ranking=ranking)])
+    if selection:
+        brief["comparison"]["reviewed_ranking"] = ranking_basis(ranking)
     record.update(decision=decision, ledger_keys=keys, brief_digest=digest(brief))
     save(args.out, "brief.json", brief)
     return finish([])

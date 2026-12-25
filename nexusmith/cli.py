@@ -79,7 +79,7 @@ def parser():
     cmd.add_argument("--guides", action="store_true")
     cmd = commands.add_parser("evaluate")
     cmd.add_argument("input", type=Path)
-    cmd = commands.add_parser("revise", help="Propose a versioned prose correction for human review")
+    cmd = commands.add_parser("revise", help="Propose a prose correction or offer reselection for human review")
     cmd.add_argument("workspace", type=Path)
     cmd.add_argument("patch", type=Path)
     cmd.add_argument("--reason", required=True)

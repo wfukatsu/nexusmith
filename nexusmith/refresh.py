@@ -7,7 +7,7 @@ from docx import Document
 from openpyxl import load_workbook
 from lxml import etree
 
-from .brief import compute, digest, formula, require
+from .brief import compute, digest, formula, require, require_current_selection
 from .changes import result, source_holds
 from .edits import elements
 from .inspection import check_book, inspect, safe_office
@@ -118,6 +118,13 @@ def update(workspace, state, fresh, report):
     previous = state.get("bundle")
     require(saved and previous and previous["rev"] < state["content_rev"], "BASELINE_REQUIRED")
     old = compute(saved["spec"], saved["versions"])
+    # Text-only merging cannot move slide highlights, replace a diagram or
+    # rebind the presentation safely after the decision owner changes options.
+    if report.get("ranking") and (
+        saved["spec"]["comparison"]["selected"] != state["brief"]["comparison"]["selected"]
+        or saved["spec"]["flow"] != state["brief"]["flow"]
+    ):
+        require(False, "FULL_REBUILD_REQUIRED", "comparison")
     original = render(saved["spec"], old, previous["rev"])
     current = workspace.files(previous)
     require(current.keys() == fresh.keys(), "INCOMPLETE_PACKAGE")
@@ -172,6 +179,7 @@ def refresh(args):
             )
         )
     report = result(state)
+    require_current_selection(report)
     require(report["verdict"] != "unknown", "UNKNOWN_VALUE")
     fresh = render(state["brief"], report, state["content_rev"], media)
     return update(workspace, state, fresh, report)

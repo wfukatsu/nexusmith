@@ -86,7 +86,7 @@ def transfer(state):
             basis = row.get("basis_refs", [])
             source = row.get("source")
             if key == "REC-001":
-                basis = recommendation_basis(report)
+                basis = recommendation_basis(spec, report)
                 source = report.get("comparison_sources", {}).get("selection")
             elif key == "challenge":
                 source = report.get("comparison_sources", {}).get("challenge")
@@ -148,7 +148,7 @@ def render_local(deck):
         title = slide.shapes.add_textbox(Inches(0.55), Inches(0.22), Inches(12.2), Inches(1.06))
         title.text = expected["title"]
         title.text_frame.word_wrap = True
-        title.text_frame.paragraphs[0].font.size = Pt(23)
+        title.text_frame.paragraphs[0].font.size = Pt(23 if len(expected["title"]) <= 90 else 14)
         title.text_frame.paragraphs[0].font.bold = True
         table = expected["figures"][0]
         contents = [table["headers"], *table["rows"]]

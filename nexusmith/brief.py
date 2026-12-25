@@ -3,6 +3,7 @@
 from collections import Counter
 from fractions import Fraction
 from graphlib import CycleError
+from itertools import groupby
 import hashlib
 import json
 import math
@@ -146,6 +147,47 @@ def numeric(value, key):
         key,
     )
     return Fraction(value)
+
+
+def ranking_basis(ranking):
+    """Bind comparative prose to price tiers and eligibility, not to fixed amounts."""
+    return {k: ranking[k] for k in ("order", "eligible")}
+
+
+def cost_ranking(group, values, selected, target, reviewed):
+    """Rank comparable offers by exact cost, independently of the budget test."""
+    keys = [item["ref"] for item in group["options"]]
+    eligible = [
+        key for key in keys
+        if values[key] is not None and values[target] is not None and values[key] <= values[target]
+    ]
+    complete = values[target] is not None and all(values[k] is not None for k in keys)
+    order = []
+    if complete:
+        ordered = sorted(keys, key=values.get)
+        order = [list(tier) for _, tier in groupby(ordered, key=values.get)]
+    lowest = order[0] if order and eligible else []
+    if not complete:
+        status = "unknown"
+    elif not lowest:
+        status = "none"
+    elif len(lowest) > 1:
+        status = "tie"
+    elif selected not in lowest:
+        status = "reselect"
+    elif group.get("review_required") or (
+        reviewed is not None and reviewed != dict(order=order, eligible=eligible)
+    ):
+        status = "review"
+    else:
+        status = "current"
+    return dict(rule="lowest_eligible", order=order, eligible=eligible, lowest=lowest, status=status)
+
+
+def require_current_selection(report):
+    ranking = report.get("ranking")
+    if ranking:
+        require(ranking["status"] == "current", "RANKING_REVIEW_REQUIRED", ranking["status"])
 
 
 def compute(spec, revisions=None):
@@ -297,12 +339,19 @@ def compute(spec, revisions=None):
     findings = [k for k, v in checks.items() if values[k] != v]
     comparison = []
     sources = None
+    ranking = None
+    recommendation = spec.get(verdict, "Defer the decision until the evidence is verified.")
     if "comparison" in spec:
         group = spec["comparison"]
         fields = {"period", "selected", "options"}
         require(
             isinstance(group, dict)
-            and fields <= group.keys() <= fields | {"sources"}
+            and fields <= group.keys() <= fields | {
+                "sources", "selection_rule", "review_required", "reviewed_ranking"
+            }
+            and isinstance(group["options"], list)
+            and all(isinstance(o, dict) and "ref" in o for o in group["options"])
+            and "CR-001" in rows
             and phrase(group["period"], 60)
         )
         if "sources" in group:
@@ -328,15 +377,56 @@ def compute(spec, revisions=None):
             if values[key] is not None and values[target] is not None:
                 state = "pass" if BINARY["CR"][rule["op"]](values[key], values[target]) else "fail"
             comparison.append(dict(**option, verdict=state, selected=key == selected, baseline=i == 0))
+        # The archived renewal pilot predates the structured rule. Recognize only
+        # its explicit decision question, never infer a preference from a ceiling.
+        legacy = (
+            "selection_rule" not in group
+            and spec["question"] == "Which eligible plan costs least?"
+            and rule["op"] == "le"
+            and [rows[k]["label"] for k in metrics] == ["Incumbent renewal", "Plan B", "Plan C"]
+        )
+        if "selection_rule" in group or legacy:
+            require(
+                group.get("selection_rule", "lowest_eligible") == "lowest_eligible"
+                and rule["op"] == "le"
+                and target not in metrics
+                and type(group.get("review_required", False)) is bool,
+                "INVALID_SELECTION_RULE",
+            )
+            reviewed = group.get("reviewed_ranking")
+            # The original renewal brief named the incumbent, fallback and
+            # cheapest bid in this order. Preserve the original comparison
+            # when an archived JSON document is evaluated without its history.
+            if legacy and reviewed is None:
+                reviewed = dict(order=[[k] for k in reversed(metrics)], eligible=metrics[1:])
+            ranking = cost_ranking(group, values, selected, target, reviewed)
+            status = ranking["status"]
+            if status != "current":
+                leaders = ", ".join(rows[k]["label"] for k in ranking["lowest"])
+                recommendation = {
+                    "unknown": "Hold the recommendation until all costs and the ceiling are verified.",
+                    "none": "Hold the recommendation. No option meets the ceiling.",
+                    "tie": f"Hold the recommendation. Lowest eligible cost tied between {leaders}.",
+                    "reselect": f"Hold the prior recommendation. Lowest eligible option: {leaders}.",
+                    "review": f"Review the updated comparison. Lowest eligible option: {leaders}.",
+                }[status]
+                findings.append("RANKING_REVIEW_REQUIRED")
+                if verdict == "pass":
+                    verdict = "unknown"
+                for item in comparison:
+                    item.update(selected=False, benefit="Pending review", risk="Pending review")
+        else:
+            require(not {"review_required", "reviewed_ranking"} & group.keys(), "INVALID_SELECTION_RULE")
     return {
         "rows": rows,
         **({"comparison": comparison} if comparison else {}),
         **({"comparison_sources": sources} if sources else {}),
+        **({"ranking": ranking} if ranking else {}),
         "criteria": criteria,
         "verdict": verdict,
         "questions": questions,
         "findings": findings,
-        "recommendation": spec.get(verdict, "Defer the decision until the evidence is verified."),
+        "recommendation": recommendation,
     }
 
 

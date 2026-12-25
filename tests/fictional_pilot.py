@@ -97,6 +97,12 @@ def prepare(root):
     spec["nodes"]["F-004"]["label"] = "Annual cost ceiling"
     spec["nodes"]["CR-001"]["label"] = "Within budget (excl. tax)"
     spec["comparison"]["period"] = "Coming contract year, excluding tax"
+    spec["comparison"]["selection_rule"] = "lowest_eligible"
+    spec["comparison"]["reviewed_ranking"] = {
+        "order": [["F-003"], ["F-002"], ["F-001"]],
+        "eligible": ["F-002", "F-003"],
+    }
+    spec["nodes"]["F-002"]["source"] = f"S003-1 / S003-2 quotes.txt lines-1-2 {digest(files['quotes.txt'])[-12:]}"
     spec["comparison"]["sources"] = {
         "selection": f"terms.txt lines-3-5 {terms}",
         "challenge": f"meeting.md line-7 {meeting} / terms.txt lines-3-5 {terms}",
