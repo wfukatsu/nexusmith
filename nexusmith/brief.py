@@ -296,9 +296,23 @@ def compute(spec, revisions=None):
     require(isinstance(checks, dict) and all(k in criteria and type(v) is bool for k, v in checks.items()))
     findings = [k for k, v in checks.items() if values[k] != v]
     comparison = []
+    sources = None
     if "comparison" in spec:
         group = spec["comparison"]
-        require(set(group) == {"period", "selected", "options"} and phrase(group["period"], 60))
+        fields = {"period", "selected", "options"}
+        require(
+            isinstance(group, dict)
+            and fields <= group.keys() <= fields | {"sources"}
+            and phrase(group["period"], 60)
+        )
+        if "sources" in group:
+            sources = group["sources"]
+            require(
+                isinstance(sources, dict)
+                and sources.keys() == {"selection", "challenge"}
+                and all(phrase(value, 140) for value in sources.values()),
+                "INVALID_COMPARISON_SOURCES",
+            )
         require([o["ref"] for o in group["options"]] == metrics and len(metrics) == 3)
         rule = rows["CR-001"]
         selected, target = rule["inputs"]
@@ -317,6 +331,7 @@ def compute(spec, revisions=None):
     return {
         "rows": rows,
         **({"comparison": comparison} if comparison else {}),
+        **({"comparison_sources": sources} if sources else {}),
         "criteria": criteria,
         "verdict": verdict,
         "questions": questions,

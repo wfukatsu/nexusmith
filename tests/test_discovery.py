@@ -2,6 +2,7 @@ from argparse import Namespace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from nexusmith.brief import compute, decode, Problem
 from nexusmith.discovery import compare, discover, ANALYSIS, CRITIQUE
@@ -114,6 +115,70 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(result["result"]["sessions"], 1)
         self.assertTrue(result["issues"][0]["unresolved"])
         self.assertEqual(result["issues"][0]["owner"], "Director")
+
+    def test_declared_conflict_or_denial_stops_before_acquisition(self):
+        class Blocked(Script):
+            def structured(self, *args):
+                frame, tokens = super().structured(*args)
+                frame["gaps"] = [
+                    {"claim": "Quote", "owner": "Procurement", "question": "Can we use it?", "reason": reason}
+                ]
+                return frame, tokens
+
+        base = self.args.out
+        for reason in ("conflict", "permission"):
+            with self.subTest(reason=reason):
+                self.args.out = base / reason
+                self.args.research = [base / "never-read.txt"]
+                reply = discover(self.args, Blocked())
+                self.assertEqual(reply["result"]["sessions"], 1)
+                self.assertEqual(reply["issues"][0]["reason"], reason)
+                self.assertEqual(reply["issues"][0]["owner"], "Procurement")
+                self.assertFalse((self.args.out / "brief.json").exists())
+
+    def test_unavailable_research_preserves_gaps_without_dispatch_or_fallback(self):
+        base = self.args.out
+        unavailable = base.parent / "private-quote.txt"
+        link = base.parent / "unsafe.txt"
+        link.symlink_to(FIXTURES / "quotes.txt")
+        empty = base.parent / "empty.txt"
+        empty.write_text("  \n")
+        self.args.budget_yen, self.args.max_yen_per_run = 40, 10
+        for target, reason in [(unavailable, "missing"), (link, "permission"), (empty, "empty")]:
+            with self.subTest(reason=reason):
+                self.args.out = base / reason
+                self.args.research = [target, FIXTURES / "quotes.txt"]
+                reply = discover(self.args, Script())
+                self.assertEqual(reply["status"], "needs_input")
+                self.assertEqual(reply["result"]["sessions"], 1)
+                study = decode((self.args.out / "study.json").read_bytes())
+                self.assertEqual(study["issues"], reply["issues"])
+                issue = study["issues"][0]
+                self.assertEqual((issue["reason"], issue["source"]), (reason, "S002"))
+                self.assertEqual(issue["unresolved"], study["rounds"][0]["gaps"])
+                self.assertEqual(issue["owner"], "Director")
+                self.assertTrue(issue["question"])
+                self.assertEqual(study["budget"]["reserved_yen"], 10)
+                self.assertNotIn(target.name, str(study))
+                self.assertNotIn("S002-2", study["documents"])
+                self.assertFalse((self.args.out / "brief.json").exists())
+
+    def test_permission_denied_on_initial_source_does_not_start_host(self):
+        host = Script()
+        with (
+            patch("nexusmith.discovery.read_local", side_effect=PermissionError("private path")),
+            patch.object(host, "check") as check,
+        ):
+            reply = discover(self.args, host)
+        check.assert_not_called()
+        issue = reply["issues"][0]
+        self.assertEqual((issue["reason"], issue["source"]), ("permission", "S001"))
+        self.assertTrue(issue["owner"] and issue["question"])
+        self.assertEqual(reply["result"]["sessions"], 0)
+        study = decode((self.args.out / "study.json").read_bytes())
+        self.assertNotIn("private path", str(study))
+        self.assertEqual(study["documents"], {})
+        self.assertFalse((self.args.out / "brief.json").exists())
 
     def test_expense_and_review_limits(self):
         base = self.args.out

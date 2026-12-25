@@ -179,8 +179,12 @@ def deck(path, spec, report):
         label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, 29 if len(title) <= 26 else 21, INK, True)
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51
-            box(prefix + key + ".panel", 0.75, y, 11.82, 1.34, PALE if i else INK)
-            fg = INK if i else WHITE
+            highlight = i == 0 and section != SECTION
+            if report.get("comparison") and section in ("Key estimates", "Option comparison"):
+                selected = spec["comparison"]["selected"]
+                highlight = report["verdict"] == "pass" and key.removeprefix("option.") == selected
+            box(prefix + key + ".panel", 0.75, y, 11.82, 1.34, INK if highlight else PALE)
+            fg, emphasis = (WHITE, "6DE0C8") if highlight else (INK, accent)
             if section == SECTION:
                 basis = report["rows"][key.removeprefix("input.")]["source"]
                 label(key + ".title", title, 1.02, y + 0.04, 7.25, 0.57, 14, fg, True)
@@ -192,14 +196,14 @@ def deck(path, spec, report):
                     3.97,
                     0.57,
                     17 if len(body) <= 21 else 12,
-                    accent if i else "6DE0C8",
+                    emphasis,
                     True,
                 )
                 label(
                     key + ".basis", basis, 1.02, y + 0.62, 11.25, 0.62, 14 if len(basis) <= 95 else 11, fg
                 )
                 continue
-            label(key + ".title", title, 1.02, y + 0.10, 11.25, 0.37, 14, accent if i else "6DE0C8", True)
+            label(key + ".title", title, 1.02, y + 0.10, 11.25, 0.37, 14, emphasis, True)
             size = 24 if len(body) <= 30 else 16 if len(body) <= 80 else 13
             label(key, body, 1.02, y + 0.47, 11.25, 0.76, size, fg, len(body) <= 30)
         label(
@@ -276,6 +280,11 @@ def workbook(path, report):
         sheet = book.add_worksheet("Cost")
         sheet.freeze_panes(1, 2)
         sheet.hide_gridlines(2)
+        # Keep the amount, unit, tax basis and source together on every printed row.
+        sheet.set_landscape()
+        sheet.set_paper(9)
+        sheet.fit_to_pages(1, 0)
+        sheet.repeat_rows(0)
         for col, width in enumerate((20, 38, 25, 22, 16, 65)):
             sheet.set_column(col, col, width)
         header = book.add_format(dict(bg_color="#" + INK, bold=True, font_color="white", valign="vcenter"))
@@ -289,11 +298,16 @@ def workbook(path, report):
         cells = {}
         for i, (key, node) in enumerate(report["rows"].items(), 1):
             cells[key] = f"C{i + 1}"
-            sheet.set_row(i, 25)
+            source = node.get("source", ", ".join(node["basis_refs"]))
+            # Leave room for wrapped references, including full-width Japanese text.
+            width = sum(1 if c.isascii() else 2 for c in source)
+            sheet.set_row(i, max(25, 16 * ((width + 49) // 50)))
             style = dict(font_name=FONT, valign="vcenter", bg_color="#" + (PALE if i % 2 else WHITE))
             base = book.add_format(style)
             unit = node["unit"]
             fmt = "0.00%" if unit in RATIO_UNITS else "#,##0.00;[Red](#,##0.00);0"
+            if unit == "verdict":
+                fmt = '"Pass";"Fail";"Fail"'
             money = book.add_format(
                 {
                     **style,
@@ -313,14 +327,14 @@ def workbook(path, report):
                 )
             else:
                 sheet.write_number(i, 2, float(Fraction(node["exact"])), money)
-            sheet.write_string(i, 3, unit, base)
+            sheet.write_string(i, 3, unit, book.add_format({**style, "indent": 1}))
             sheet.write_string(
                 i,
                 4,
                 TAX[node["tax"]] or "—",
                 base,
             )
-            sheet.write_string(i, 5, node.get("source", ", ".join(node["basis_refs"])), base)
+            sheet.write_string(i, 5, source, book.add_format({**style, "text_wrap": True}))
         sheet.autofilter(0, 0, len(cells), 5)
 
 
@@ -365,6 +379,8 @@ def narrative(spec, report):
             f"- {markdown_cell(t)} — {markdown_cell(b)}" for _, t, b in derivations(spec, report)
         )
     if report.get("comparison"):
+        if report.get("comparison_sources"):
+            tests += '\n\n<a id="comparison"></a>'
         tests += "\n\n### Option comparison — " + markdown_cell(spec["comparison"]["period"]) + "\n\n"
         tests += "\n".join(
             f"- {markdown_cell(t)}  \n  {markdown_cell(b)}" for _, t, b in option_rows(report)
@@ -386,6 +402,13 @@ def narrative(spec, report):
         f"## What would change the decision?\n\n{spec['challenge']}\n\n{spec['next']}\n"
     )
     return {"analysis.md": analysis.encode(), "qa.md": qa.encode()}
+
+
+def recommendation_basis(report):
+    keys = list(report["criteria"])
+    if report.get("comparison_sources"):
+        keys.extend(item["ref"] for item in report["comparison"])
+    return [report["rows"][key]["ref"] for key in keys]
 
 
 def ledger(spec, report, revision, media=False, *, include_inputs=True):
@@ -419,16 +442,18 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
                     ["proposal.pptx#milestone." + step["id"], "proposal.docx#roadmap/" + step["id"]]
                 )
         entries[key] = dict(row, used_in=uses)
+    sources = report.get("comparison_sources", {})
     entries["OPN-001"] = dict(
         type="opinion",
         statement=spec["challenge"],
-        source=spec["owner"],
+        source=sources.get("challenge", spec["owner"]),
         used_in=["proposal.pptx#challenge", "proposal.docx", "analysis.md", "qa.md"],
     )
     entries["REC-001"] = dict(
         type="recommendation",
         statement=report["recommendation"],
-        basis_refs=[entries[k]["ref"] for k in report["criteria"]],
+        basis_refs=recommendation_basis(report),
+        **({"source": sources["selection"]} if sources else {}),
         used_in=["proposal.pptx#REC-001", "proposal.docx", "analysis.md", "qa.md"],
     )
     return {
