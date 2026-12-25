@@ -24,9 +24,9 @@ from nexusmith.protection import model_access
 from nexusmith.refresh import update_sheet, office_text
 from nexusmith.render import render
 from nexusmith.resources import extract_source, receive, PROVIDERS
-from nexusmith.service import Service, request, verify
+from nexusmith.service import verify
 from nexusmith.workspace import Workspace
-from nexusmith.parallel import Coordinator
+from tests.fictional_pilot import prepare
 from tests.test_parallel import RecordingHost
 
 
@@ -142,7 +142,7 @@ class Operations(unittest.TestCase):
         self.assertIn(b"Calculation trace", files["analysis.md"])
         self.assertFalse(verify(self.w, s))
         deck, links = transfer(s)
-        self.assertTrue(any(l["ref"] == "F-012@1" for l in links["bindings"]))
+        self.assertTrue(any(link["ref"] == "F-012@1" for link in links["bindings"]))
         out = Presentation()
         for entry in deck["slides"]:
             page = out.slides.add_slide(out.slide_layouts[5])
@@ -206,43 +206,69 @@ class Operations(unittest.TestCase):
         self.assertTrue(load_workbook(BytesIO(data[name]))["Cost"].max_row)
 
     def test_fictional_pilot_through_handover(self):
-        folder = ROOT.parent / "reports/implementation-20261225"
-        self.input = folder / "brief.json"
-        study = decode((folder / "study.json").read_bytes())
-        self.assertEqual(digest(decode(self.input.read_bytes())), study["brief_digest"])
-        for doc in study["documents"].values():
-            raw = (ROOT.parent / "tests/fixtures" / doc["name"]).read_bytes()
-            self.assertEqual(doc["version"], digest(raw))
-            self.assertEqual(raw.decode().splitlines()[int(doc["locator"].split("-")[1]) - 1], doc["text"])
-        self.create("--defer-build")
-        api = Service(self.w, confirm=lambda *_: True)
-
-        def call(action, **kw):
-            reply = api.invoke(request(self.w.read(), action, **kw))
-            self.assertEqual(reply["status"], "ok", reply)
-            return reply["result"]
-
-        def team():
-            reply = Coordinator(self.w, RecordingHost()).execute()
-            self.assertEqual(reply["result"]["next"], "handover", reply["issues"])
-
-        team()
-        change = command(
-            "preview", self.case, "F-003", "515000", "--reason", "Fictional annual quote correction"
-        )["result"]
-        call("approval.record", challenge_id=change["change_id"], response="approve")
-        self.assertEqual(command("apply", self.case, change["change_id"])["status"], "ok")
-        self.assertIn("F-003", command("refresh", self.case)["changes"]["estimate.xlsx"])
-        team()
-        self.assertEqual(result(self.w.read())["verdict"], "pass")
-        self.assertEqual(result(self.w.read())["rows"]["F-003"]["ref"], "F-003@2")
-        self.assertIn("CHG-001", result(self.w.read())["rows"]["F-003"]["source"])
-        self.assertTrue(self.w.read()["comparison_review"])
-        call("approval.record", challenge_id="handover", response="approve")
-        self.assertEqual(command("package", self.case)["result"]["status"], "ready")
-        self.assertEqual(pilot(Namespace(workspace=self.case))["status"], "ok")
-        form = self.root / "human.json"
-        self.assertFalse(pilot(Namespace(workspace=self.case, form=form))["result"]["pilot_complete"])
+        folder = self.root / "exercise"
+        self.case = prepare(folder)
+        with self.assertRaises(FileExistsError):
+            prepare(folder)
+        scope = decode((folder / "scope.json").read_bytes())
+        self.assertTrue(scope["fictional"])
+        self.assertFalse(scope["customer_data"])
+        for name, version in scope["inputs"].items():
+            self.assertEqual(version, digest((folder / "sources" / name).read_bytes()))
+        report = decode((folder / "checks.json").read_bytes())
+        self.assertTrue(report["simulated_approvals"])
+        self.assertFalse(report["checks"]["pilot_complete"])
+        self.assertIsNone(report["checks"]["human_review"])
+        self.assertIn("F-003", report["impacts"]["estimate.xlsx"])
+        before = decode((self.case / report["original"] / "ledger.json").read_bytes())
+        self.assertEqual(before["entries"]["F-003"]["value"], "510000")
+        state = Workspace(self.case).read()
+        self.assertEqual(state["bundle"]["directory"], report["corrected"])
+        self.assertEqual(result(state)["verdict"], "pass")
+        updated = result(state)["rows"]["F-003"]
+        self.assertEqual((updated["ref"], updated["value"]), ("F-003@2", "515000"))
+        self.assertIn("CHG-001", updated["source"])
+        self.assertIn(scope["inputs"]["quote-amendment.txt"][-12:], updated["source"])
+        self.assertTrue(state["comparison_review"])
+        files = Workspace(self.case).files(state["bundle"])
+        entries = decode(files["ledger.json"])["entries"]
+        recommendation = entries["REC-001"]
+        self.assertEqual(recommendation["basis_refs"], ["CR-001@2", "F-001@1", "F-002@1", "F-003@2"])
+        self.assertIn("terms.txt lines-3-5", recommendation["source"])
+        self.assertIn("meeting.md line-7", entries["OPN-001"]["source"])
+        for name in ("analysis.md", "qa.md"):
+            self.assertIn(b'<a id="comparison"></a>', files[name])
+            self.assertIn(b"another plan costs less", files[name])
+        _, links = transfer(state)
+        decision = next(row for row in links["bindings"] if row["key"] == "REC-001")
+        self.assertEqual(decision["basis"], recommendation["basis_refs"])
+        self.assertEqual(decision["source"], recommendation["source"])
+        deck = Presentation(BytesIO(files["proposal.pptx"]))
+        for index, prefix in [(1, ""), (2, "option.")]:
+            panels = {s.name: s for s in deck.slides[index].shapes if s.name.endswith(".panel")}
+            selected = panels[f"page-{index + 1}.{prefix}F-003.panel"]
+            self.assertEqual(str(selected.fill.fore_color.rgb), "102B40")
+        input_colors = {
+            str(s.fill.fore_color.rgb)
+            for slide in deck.slides
+            for s in slide.shapes
+            if ".input." in s.name and s.name.endswith(".panel")
+        }
+        self.assertEqual(input_colors, {"EDF5F4"})
+        invalid = deepcopy(state["brief"])
+        del invalid["comparison"]["sources"]["selection"]
+        with self.assertRaisesRegex(Problem, "INVALID_COMPARISON_SOURCES"):
+            compute(invalid)
+        sheet = load_workbook(self.case / report["corrected"] / "estimate.xlsx")["Cost"]
+        self.assertTrue(sheet.sheet_properties.pageSetUpPr.fitToPage)
+        self.assertEqual(sheet.page_setup.orientation, "landscape")
+        self.assertEqual(sheet.page_setup.fitToHeight, 0)
+        self.assertEqual(sheet.print_title_rows, "$1:$1")
+        self.assertTrue(sheet["F2"].alignment.wrap_text)
+        self.assertIn('"Pass"', sheet["C6"].number_format)
+        self.assertEqual(sheet["C6"].value, "=C2<=C3")
+        form = folder / "review.json"
+        self.assertEqual(form.stat().st_mode & 0o077, 0)
         entry = decode(form.read_bytes())
         with self.assertRaisesRegex(Problem, "INCOMPLETE_PILOT_REVIEW"):
             pilot(Namespace(workspace=self.case, review=form))
@@ -260,6 +286,18 @@ class Operations(unittest.TestCase):
         )
         form.write_text(json.dumps(entry))
         self.assertTrue(pilot(Namespace(workspace=self.case, review=form))["result"]["pilot_complete"])
+        for reason in ({"layout_checked": False}, {"unresolved": ["Check the revised quote"]}):
+            form.write_text(json.dumps(dict(entry, **reason)))
+            pending = pilot(Namespace(workspace=self.case, review=form))
+            self.assertFalse(pending["result"]["pilot_complete"])
+            self.assertEqual(pending["issues"][0]["code"], "HUMAN_REVIEW_PENDING")
+        for invalid in ({"rework_minutes": 11}, {"active_minutes": True}, {"input_scope": "  "}):
+            form.write_text(json.dumps(dict(entry, **invalid)))
+            with self.assertRaisesRegex(Problem, "INCOMPLETE_PILOT_REVIEW"):
+                pilot(Namespace(workspace=self.case, review=form))
+        form.write_text(json.dumps(list(entry)))
+        with self.assertRaisesRegex(Problem, "STALE_PILOT_REVIEW"):
+            pilot(Namespace(workspace=self.case, review=form))
         entry["binding"] = "old"
         form.write_text(json.dumps(entry))
         with self.assertRaisesRegex(Problem, "STALE_PILOT_REVIEW"):

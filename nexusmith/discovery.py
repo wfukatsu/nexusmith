@@ -1,12 +1,14 @@
 """Build a reviewable, evidence-bound proposal from explicitly selected local materials."""
 
+import errno
 import json
+import os
 import re
 from decimal import Decimal
 from pathlib import Path
 from threading import Event
 
-from .brief import TOPICS, compute, decode, digest, encoded, numeric, phrase, require
+from .brief import TOPICS, Problem, compute, decode, digest, encoded, numeric, phrase, require
 from .intake import fragments
 from .specialists import Host
 from .workspace import read_local
@@ -155,7 +157,10 @@ def pilot(args):
     human = None
     if getattr(args, "review", None):
         entry = decode(read_local(args.review.parent, args.review.name))
-        require(set(entry) == set(form) and entry["binding"] == binding, "STALE_PILOT_REVIEW")
+        require(
+            isinstance(entry, dict) and entry.keys() == form.keys() and entry["binding"] == binding,
+            "STALE_PILOT_REVIEW",
+        )
         require(
             entry["fictional"] is True
             and all(phrase(entry[k], 500) for k in ("reviewer", "input_scope", "storage", "disclosure"))
@@ -199,20 +204,45 @@ def pilot(args):
 
 
 def save(folder, name, data):
-    with (folder / name).open("xb") as stream:
+    fd = os.open(folder / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as stream:
         stream.write(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode() + b"\n")
+
+
+class UnavailableSource(Problem):
+    """An acquisition failure that can be reported without exposing a local path."""
+
+    def __init__(self, position, reason):
+        super().__init__("RESEARCH_REQUIRED", f"S{position:03}")
+        self.reason = reason
 
 
 def documents(paths, index):
     docs = {}
     for position, path in enumerate(paths, index):
-        raw = read_local(path.parent, path.name, 8_000_000)
+        try:
+            raw = read_local(path.parent, path.name, 8_000_000)
+        except OSError as exc:
+            if isinstance(exc, FileNotFoundError):
+                reason = "missing"
+            elif isinstance(exc, PermissionError) or exc.errno == errno.ELOOP:
+                reason = "permission"
+            else:
+                reason = "unavailable"
+            raise UnavailableSource(position, reason) from exc
+        except Problem as exc:
+            if exc.code != "UNSAFE_FILE":
+                raise
+            raise UnavailableSource(position, "permission") from exc
         version = digest(raw)
+        before = len(docs)
         for line, (locator, text) in enumerate(fragments(raw, path.suffix.lower()), 1):
             if text.strip():
                 key = f"S{position:03}-{line}"
                 docs[key] = dict(name=path.name, version=version, locator=locator, text=text)
                 require(len(docs) <= 2000, "TOO_MANY_FRAGMENTS")
+        if len(docs) == before:
+            raise UnavailableSource(position, "empty")
     require(docs, "EMPTY_SOURCE")
     return docs
 
@@ -355,8 +385,7 @@ def discover(args, host=None):
     )
     host = host or Host(args.host, args.model, args.timeout)
     args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    docs = documents(args.sources, 1)
-    record = dict(host=host.name, model=host.model, documents=docs, runs=[], rounds=[])
+    record = dict(host=host.name, model=host.model, documents={}, runs=[], rounds=[])
     if budget is not None:
         record["budget"] = dict(limit_yen=budget, max_yen_per_run=price, reserved_yen=0)
 
@@ -366,7 +395,7 @@ def discover(args, host=None):
         if count <= args.max_runs and not over:
             return None
         prior = record["rounds"][-1] if record["rounds"] else {}
-        owner = prior.get("frame", {}).get("owner", "Project owner")
+        owner = prior.get("frame", {}).get("owner") or "Project owner"
         return finish(
             [
                 dict(
@@ -402,6 +431,23 @@ def discover(args, host=None):
             ),
         )
 
+    def acquisition_failed(error):
+        prior = record["rounds"][-1] if record["rounds"] else {}
+        issue = {
+            "code": error.code,
+            "source": error.path,
+            "reason": error.reason,
+            "owner": prior.get("frame", {}).get("owner") or "Project owner",
+            "pending": ["AD02", "R01"],
+            "unresolved": prior.get("gaps", []),
+            "question": f"Can you confirm access and provide a readable, authorized copy of {error.path}?",
+        }
+        return finish([issue])
+
+    try:
+        docs = record["documents"] = documents(args.sources, 1)
+    except UnavailableSource as error:
+        return acquisition_failed(error)
     research = list(args.research)
     while True:
         if stopped := stop_before(["R01"]):
@@ -419,7 +465,10 @@ def discover(args, host=None):
         if stopped := stop_before(["R01"]):
             return stopped
         path = research.pop(0)
-        more = documents([path], len(args.sources) + len(args.research) - len(research))
+        try:
+            more = documents([path], len(args.sources) + len(args.research) - len(research))
+        except UnavailableSource as error:
+            return acquisition_failed(error)
         snapshot["assignment"] = dict(role="AD02", questions=gaps, acquired=list(more))
         docs.update(more)
     if stopped := stop_before(["Q01", "O01"]):

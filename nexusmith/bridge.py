@@ -11,7 +11,7 @@ from .brief import digest, require
 from .changes import result
 from .discovery import save
 from .inspection import safe_office
-from .render import pages, SECTION
+from .render import pages, recommendation_basis, SECTION
 from .service import verify
 from .workspace import Workspace
 
@@ -44,8 +44,12 @@ def transfer(state):
                 k = next(s["basis"] for s in spec["roadmap"] if s["id"] == k)
             row = report["rows"].get(k, {})
             basis = row.get("basis_refs", [])
+            source = row.get("source")
             if key == "REC-001":
-                basis = [report["rows"][c]["ref"] for c in report["criteria"]]
+                basis = recommendation_basis(report)
+                source = report.get("comparison_sources", {}).get("selection")
+            elif key == "challenge":
+                source = report.get("comparison_sources", {}).get("challenge")
             entry.append(row.get("ref") or f"Revision {state['content_rev']}")
             if section == SECTION:
                 entry.append(report["rows"][k]["source"])
@@ -57,7 +61,7 @@ def transfer(state):
                     key=key,
                     ref=row.get("ref"),
                     basis=basis,
-                    source=row.get("source"),
+                    source=source,
                     unit=row.get("unit"),
                 )
             )
