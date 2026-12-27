@@ -265,13 +265,13 @@ def forge(args):
 
     workspace = Workspace(args.workspace)
     state = workspace.read()
-    access(state, "verify" if args.check else "export")
+    grant = access(state, "verify" if args.check else "export")
     require(not verify(workspace, state), "RECHECK_REQUIRED")
     deck, bindings = transfer(state)
     if args.check:
         require(not args.local, "INVALID_REQUEST")
         inspected = check_return(deck, workspace.read_file(workspace.inbox, args.check), bindings)
-        check_output(workspace, state, "verify")
+        require(check_output(workspace, state, "verify") == grant, "GRANT_CHANGED", status="denied")
         return dict(inspected, bindings=bindings)
     files = {"deck.json": encoded(deck), "bindings.json": encoded(bindings)}
     if args.local:
@@ -279,5 +279,5 @@ def forge(args):
         inspected = check_return(deck, raw, bindings)
         files["proposal.pptx"] = raw
         files["readback.json"] = encoded(dict(inspected, revision=bindings["rev"], source=bindings["source"]))
-    write_output(workspace, state, args.out, files)
+    write_output(workspace, state, args.out, files, grant)
     return {"slides": len(deck["slides"]), "files": list(files), "plaintext": True, "delivery": "held"}

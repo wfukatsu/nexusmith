@@ -81,22 +81,22 @@
       "end": "2025-07-01",
       "proposals": [
         {
-          "id": "P1",
+          "id": "prior-P1",
           "date": "2025-01-10"
         },
         {
-          "id": "P2",
+          "id": "prior-P2",
           "date": "2025-02-10"
         },
         {
-          "id": "P3",
+          "id": "prior-P3",
           "date": "2025-03-10"
         }
       ],
       "deals": [
         {
-          "id": "D1",
-          "proposal": "P1",
+          "id": "prior-D1",
+          "proposal": "prior-P1",
           "date": "2025-01-21",
           "qualified": true
         }

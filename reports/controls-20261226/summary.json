@@ -1,0 +1,173 @@
+{
+  "test_counts": {
+    "3.11": {
+      "tests": 204,
+      "checks": 10
+    },
+    "3.14": {
+      "tests": 204,
+      "checks": 10
+    }
+  },
+  "external_version_matches": 4,
+  "production_revocation_tested": false,
+  "simulated_retention": {
+    "fictional": true,
+    "locations": {
+      "backup": {
+        "after": 0,
+        "before": 9
+      },
+      "case": {
+        "after": 0,
+        "before": 9
+      },
+      "export": {
+        "after": 0,
+        "before": 7
+      },
+      "log": {
+        "after": 0,
+        "before": 1
+      },
+      "original": {
+        "after": 0,
+        "before": 1
+      },
+      "temp": {
+        "after": 0,
+        "before": 1
+      }
+    },
+    "physical_erasure_verified": false,
+    "simulated_key_denials": 12,
+    "simulated_vault": true,
+    "temporary_directory_removed": true,
+    "vault_access_revoked": false
+  },
+  "knowledge": {
+    "approval_granted": false,
+    "decision": null,
+    "flags": 0,
+    "review_matches_form": true
+  },
+  "quality": {
+    "total": 83,
+    "sessions": 182,
+    "current_sessions": 174,
+    "rated": 6,
+    "pending_reviews": 168,
+    "billed": 0,
+    "missing_invoices": 182,
+    "invoice_total_yen": null,
+    "regression_comparisons": 0,
+    "passed_roles": 3,
+    "failed_roles": 0,
+    "unrated_roles": 80,
+    "roles_without_both_hosts": 0,
+    "priority_roles": 49,
+    "ai_review": {
+      "covered": 168,
+      "double_checked": 168,
+      "disagreements": 59,
+      "split_verdicts": 31,
+      "critical": 8,
+      "pending_by_reason": {
+        "critical": 8,
+        "verdict": 23,
+        "failed": 0,
+        "scores": 28
+      },
+      "disagreements_by_field": {
+        "accuracy": 22,
+        "evidence": 27,
+        "challenge": 6,
+        "scope": 15,
+        "critical": 8
+      }
+    }
+  },
+  "outcomes": {
+    "limitations": [
+      "fictional_inputs_only",
+      "incomplete_cost"
+    ],
+    "eligible_for_business_reporting": false,
+    "observation_days": 90,
+    "human_totals": {
+      "before": 900,
+      "after": 540
+    },
+    "quality_change": 4.0,
+    "fictional": true,
+    "matched": 3,
+    "excluded": 0,
+    "human_minutes": {
+      "before": {
+        "research": 270,
+        "production": 360,
+        "review": 180,
+        "correction": 90
+      },
+      "after": {
+        "research": 175,
+        "production": 205,
+        "review": 120,
+        "correction": 40
+      }
+    },
+    "model_minutes": 48,
+    "wait_minutes": 27,
+    "measured_yen": null,
+    "unpriced": 1,
+    "major_omissions": 1,
+    "quality_means": [
+      77.0,
+      81.0
+    ],
+    "reduction_percent": 40.0,
+    "targets": {
+      "30": true,
+      "50": false
+    },
+    "verified_targets": {
+      "30": null,
+      "50": null
+    },
+    "prior": {
+      "proposals": 3,
+      "converted": 1,
+      "deals": 1,
+      "rate": 0.3333,
+      "duplicate_records": 0
+    },
+    "current": {
+      "proposals": 3,
+      "converted": 2,
+      "deals": 2,
+      "rate": 0.6667,
+      "duplicate_records": 1
+    },
+    "deal_count_change": 1,
+    "conversion_change_points": 33.33,
+    "comparable_cohorts": true
+  },
+  "media": {
+    "generated_files": 10,
+    "office_pages": {
+      "pptx": 7,
+      "docx": 2,
+      "xlsx": 1
+    },
+    "video": {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 1280,
+      "height": 720,
+      "duration": "6.000000",
+      "nb_frames": "144"
+    },
+    "verified_across_runtimes": true,
+    "approval_recorded": false
+  }
+}

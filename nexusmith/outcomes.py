@@ -13,8 +13,34 @@ def configure(commands):
     p = commands.add_parser(
         "outcomes", help="Calculate anonymized matched effort, quality and opportunity counts"
     )
-    p.add_argument("input", type=Path)
-    p.set_defaults(handler=lambda a: summarize(decode(a.input.read_bytes())))
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("input", type=Path, nargs="?")
+    source.add_argument("--template", type=Path, help="Write a private blank measurement form")
+    p.set_defaults(handler=outcomes)
+
+
+def outcomes(args):
+    if args.input:
+        return summarize(decode(args.input.read_bytes()))
+    from .discovery import save
+
+    case = {
+        "id": None, "comparable": None, "before": dict.fromkeys(STAGES), "after": dict.fromkeys(STAGES),
+        "model_minutes": None, "wait_minutes": None, "yen": None, "major": None,
+        "quality_before": None, "quality_after": None,
+    }
+    period = {
+        "start": None, "end": None,
+        "proposals": [{"id": None, "date": None}],
+        "deals": [{"id": None, "proposal": None, "date": None, "qualified": None}],
+    }
+    form = {
+        "fictional": None, "as_of": None,
+        "policy": {"minimum": 3, "scope": None, "quality": None, "qualified": None},
+        "cases": [case] * 3, "cohorts": [period, period],
+    }
+    save(args.template.parent, args.template.name, form)
+    return {"template_created": True, "eligible_for_business_reporting": False}
 
 
 def cohort(rows, as_of, minimum):
@@ -94,16 +120,26 @@ def summarize(data):
     change = reduction(*(sum(t.values()) for t in times.values()), comparable=enough)
     as_of = date.fromisoformat(data["as_of"])
     periods = data["cohorts"]
-    require(len(periods) == 2, "INVALID_PERIOD")
+    require(
+        len(periods) == 2
+        and date.fromisoformat(periods[0]["end"]) <= date.fromisoformat(periods[1]["start"]),
+        "INVALID_PERIOD",
+    )
     previous, current = [cohort(p, as_of, policy["minimum"]) for p in periods]
+    for kind in ("proposals", "deals"):
+        prior_ids, current_ids = ({row["id"] for row in p[kind]} for p in periods)
+        require(prior_ids.isdisjoint(current_ids), "DUPLICATE_COHORT_ID")
     same = True
     for key in ("start", "end"):
         old, new = [date.fromisoformat(p[key]) for p in periods]
         same &= old.year + 1 == new.year and (old.month, old.day) == (new.month, new.day)
-    known = same and all(p["rate"] is not None for p in (previous, current))
+    future = not data["fictional"] and as_of > date.today()
+    known = same and not future and all(p["rate"] is not None for p in (previous, current))
     limits = []
     if data["fictional"]:
         limits.append("fictional_inputs_only")
+    if future:
+        limits.append("future_observation")
     if not enough:
         limits.append("insufficient_matched_cases")
     elif not sum(times["before"].values()):
@@ -115,9 +151,11 @@ def summarize(data):
     for cohort_row in (previous, current):
         if "reason" in cohort_row and cohort_row["reason"] not in limits:
             limits.append(cohort_row["reason"])
+    eligible = not limits and known and change is not None
+    targets = {str(k): change * 100 >= k if change is not None else None for k in (30, 50)}
     return {
         "limitations": limits,
-        "eligible_for_business_reporting": not limits and known and change is not None,
+        "eligible_for_business_reporting": eligible,
         "observation_days": 90,
         "human_totals": {stage: sum(t.values()) for stage, t in times.items()} if enough else None,
         "quality_change": round((total("quality_after") - total("quality_before")) / len(matched), 2)
@@ -136,7 +174,8 @@ def summarize(data):
         if enough
         else None,
         "reduction_percent": round(float(change) * 100, 2) if change is not None else None,
-        "targets": {str(k): change * 100 >= k if change is not None else None for k in (30, 50)},
+        "targets": targets,
+        "verified_targets": targets if eligible else dict.fromkeys(targets),
         "prior": previous,
         "current": current,
         "deal_count_change": current["deals"] - previous["deals"] if known else None,

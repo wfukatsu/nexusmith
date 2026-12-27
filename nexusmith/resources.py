@@ -10,9 +10,17 @@ from .service import request
 from .workspace import Workspace
 
 PROVIDERS = ("drive", "box", "mail", "slack", "github", "gitlab", "nexus-architect", "scalar")
+POLLABLE = ("drive", "box", "github", "gitlab")
+IDENTITY = ("project_uid", "provider", "account", "resource")
 
 
 def configure(commands):
+    p = commands.add_parser("source-check", help="Start or complete a scoped host metadata check")
+    p.add_argument("workspace", type=Path)
+    phase = p.add_mutually_exclusive_group(required=True)
+    phase.add_argument("--begin", action="store_true", help="Hold registered files during the check")
+    phase.add_argument("--finish", metavar="INBOX_FILE", help="Apply one complete batch of host observations")
+    p.set_defaults(handler=source_check)
     p = commands.add_parser(
         "receive", help="Register a host connector receipt or a revocation from the project inbox"
     )
@@ -60,7 +68,7 @@ def fit(args):
 
 def requirements(assessment, imports):
     sources = {
-        r["ref"]: r for r in imports if r["provider"] == "scalar" and not r["revoked"] and not expired(r)
+        r["ref"]: r for r in imports if r["provider"] == "scalar" and not unavailable(r)
     }
     require(phrase(assessment["non_scalar"], 500) and assessment["requirements"], "MISSING_ALTERNATIVE")
     rows = []
@@ -108,16 +116,19 @@ def expired(item):
     return datetime.fromisoformat(item["valid_until"]) <= datetime.now(UTC)
 
 
+def unavailable(item, *, allow_pending=False):
+    return bool(
+        item["revoked"] or item.get("checking") or item.get("interrupted") or item.get("unconfirmed")
+        or (not allow_pending and item.get("pending_targets")) or expired(item)
+    )
+
+
 def holds(workspace, state, *, allow_pending=False):
     blocked = []
     for item in state.get("imports", {}).values():
         try:
             if (
-                item["revoked"]
-                or item.get("interrupted")
-                or item.get("unconfirmed")
-                or (not allow_pending and item.get("pending_targets"))
-                or expired(item)
+                unavailable(item, allow_pending=allow_pending)
                 or digest(workspace.read_file(workspace.inbox, item["file"], 8_000_000)) != item["digest"]
             ):
                 blocked.append(item["ref"])
@@ -182,7 +193,7 @@ def receive(args):
         "SCOPE_DENIED",
         status="denied",
     )
-    identity = {k: receipt[k] for k in ("project_uid", "provider", "account", "resource")}
+    identity = {k: receipt[k] for k in IDENTITY}
     require(all(phrase(v, 300) for v in identity.values()))
     key = digest(identity)
     if getattr(args, "observe", False):
@@ -235,6 +246,8 @@ def receive(args):
             retrieved.tzinfo and until.tzinfo and retrieved <= now < until,
             "SOURCE_UNVERIFIED",
         )
+        if receipt["provider"] in POLLABLE:
+            require(not s.get("source_check"), "SOURCE_CHECK_PENDING")
         if old and old.get("notice"):
             event = old["notice"]
             require(retrieved > datetime.fromisoformat(event["observed_at"]), "FRESH_RECEIPT_REQUIRED")
@@ -267,7 +280,7 @@ def receive(args):
         if old and old["version"] == receipt["version"]:
             if renewed:
                 require(
-                    retrieved > datetime.fromisoformat(old["revoked_at"])
+                    retrieved > last_event(old)
                     and all(
                         old[k] == v
                         for k, v in receipt.items()
@@ -294,7 +307,7 @@ def receive(args):
                     and all(
                         old[k] == v for k, v in receipt.items() if k not in ("retrieved_at", "valid_until")
                     )
-                    and retrieved > datetime.fromisoformat(cutoff),
+                    and retrieved > max(datetime.fromisoformat(cutoff), last_event(old)),
                     "FRESH_RECEIPT_REQUIRED",
                 )
                 old.update(receipt, interrupted=False)
@@ -318,8 +331,7 @@ def receive(args):
         if old:
             copies.add((old["file"], old["version"]))
             require(
-                datetime.fromisoformat(receipt["retrieved_at"])
-                > datetime.fromisoformat(old.get("revoked_at", old["retrieved_at"])),
+                retrieved > last_event(old),
                 "STALE_SOURCE",
             )
             if receipt["provider"] not in ("nexus-architect", "scalar"):
@@ -358,41 +370,46 @@ def receive(args):
     return workspace.transact(request(state, "resource.receive", receipt=receipt), register)
 
 
-def observe_remote(workspace, state, key, identity, observation):
-    """Translate the authorized host's lookup into a hold, never a grant."""
+def observation_notice(identity, observation):
     code = observation.get("status")
     required = set(identity) | {"observed_at", "status"}
     require(
-        identity["provider"] in ("drive", "box", "github", "gitlab")
+        identity["provider"] in POLLABLE
         and type(code) is int and (code in (0, 200) or 400 <= code <= 599)
         and set(observation) == (required | {"version"} if code == 200 else required)
         and (code != 200 or phrase(observation["version"], 140)),
         "INVALID_OBSERVATION",
     )
-    old = state.get("imports", {}).get(key)
-    require(old, "INVALID_REFERENCE")
     event = "changed" if code == 200 else "revoked" if code in (401, 403) else "unavailable"
     notice = dict(identity, event=event, observed_at=observation["observed_at"])
     if code == 200:
         notice["version"] = observation["version"]
-        if notice["version"] == old["version"]:
-            # An available response after a hold cannot override the expected
-            # version, clear an interruption, or renew an expired receipt.
-            seen = notice_time(notice["observed_at"])
-            require(seen > last_event(old), "STALE_NOTICE")
+    return notice
 
-            # No content is returned. Recheck the grant even on a held source.
-            from .organization import access
 
-            latest = workspace.read()
-            access(latest, "edit")
-            require(latest["workflow_rev"] == state["workflow_rev"], "STALE_REVISION")
-            return {
-                "operation_id": request(state, "resource.receive")["operation_id"],
-                "status": "ok", "committed": False, "issues": [], "content_rev": state["content_rev"],
-                "workflow_rev": state["workflow_rev"],
-                "result": {"ref": old["ref"], "reused": True, "held": old["ref"] in holds(workspace, state)},
-            }
+def observe_remote(workspace, state, key, identity, observation):
+    """Translate the authorized host's lookup into a hold, never a grant."""
+    notice = observation_notice(identity, observation)
+    old = state.get("imports", {}).get(key)
+    require(old, "INVALID_REFERENCE")
+    if notice.get("version") == old["version"]:
+        # An available response after a hold cannot override the expected
+        # version, clear an interruption, or renew an expired receipt.
+        seen = notice_time(notice["observed_at"])
+        require(seen > last_event(old), "STALE_NOTICE")
+
+        # No content is returned. Recheck the grant even on a held source.
+        from .organization import access
+
+        latest = workspace.read()
+        access(latest, "edit")
+        require(latest["workflow_rev"] == state["workflow_rev"], "STALE_REVISION")
+        return {
+            "operation_id": request(state, "resource.receive")["operation_id"],
+            "status": "ok", "committed": False, "issues": [], "content_rev": state["content_rev"],
+            "workflow_rev": state["workflow_rev"],
+            "result": {"ref": old["ref"], "reused": True, "held": old["ref"] in holds(workspace, state)},
+        }
     return record_notice(workspace, state, key, notice)
 
 
@@ -408,9 +425,81 @@ def notice_time(timestamp):
 def last_event(item):
     return max(
         datetime.fromisoformat(stamp)
-        for stamp in (item["retrieved_at"], item.get("notice", {}).get("observed_at"), item.get("revoked_at"))
+        for stamp in (
+            item["retrieved_at"], item.get("notice", {}).get("observed_at"),
+            item.get("revoked_at"), item.get("checked_at"),
+        )
         if stamp
     )
+
+
+def apply_notice(old, notice):
+    if notice["event"] == "changed":
+        old["expected_version"] = notice["version"]
+    if notice["event"] == "revoked":
+        old["revoked"] = True
+        old["revoked_at"] = notice["observed_at"]
+    elif not old["revoked"]:
+        old["interrupted"] = True
+    old["notice"] = notice
+
+
+def source_check(args):
+    """Keep a durable hold across host interruption. Never treat a lookup as a grant."""
+    from .organization import access
+
+    workspace = Workspace(args.workspace)
+    state = workspace.read()
+    access(state, "edit")
+    batch = None if args.begin else decode(workspace.read_file(workspace.inbox, args.finish, 2_000_000))
+
+    def update(s, req):
+        require(s["workflow_rev"] == state["workflow_rev"], "STALE_REVISION")
+        rows = {k: v for k, v in s.get("imports", {}).items() if v["provider"] in POLLABLE}
+        require(rows, "NO_REGISTERED_FILES")
+        if args.begin:
+            check = {"id": req["operation_id"], "started_at": datetime.now(UTC).isoformat()}
+            s["source_check"] = check
+            for row in rows.values():
+                row["checking"] = True
+            targets = [{k: row[k] for k in IDENTITY} for row in rows.values()]
+            return {**check, "targets": targets}, True
+
+        check = s.get("source_check")
+        require(
+            check and isinstance(batch, dict) and set(batch) == {"id", "observations"}
+            and batch["id"] == check["id"] and isinstance(batch["observations"], list)
+            and len(batch["observations"]) == len(rows),
+            "INCOMPLETE_SOURCE_CHECK",
+        )
+        pending = set(rows)
+        changed = []
+        for obs in batch["observations"]:
+            require(isinstance(obs, dict) and all(k in obs for k in IDENTITY), "INVALID_OBSERVATION")
+            identity = {k: obs[k] for k in IDENTITY}
+            key = digest(identity)
+            require(key in pending, "SCOPE_DENIED", status="denied")
+            pending.remove(key)
+            row = rows[key]
+            notice = observation_notice(identity, obs)
+            seen = notice_time(notice["observed_at"])
+            require(seen >= datetime.fromisoformat(check["started_at"]), "STALE_NOTICE")
+            require(seen > last_event(row), "STALE_NOTICE")
+            if notice.get("version") != row["version"]:
+                apply_notice(row, notice)
+                changed.append({
+                    "ref": row["ref"], "event": notice["event"],
+                    **impact(s, row["bindings"].values()),
+                })
+            row["checked_at"] = notice["observed_at"]
+            row.pop("checking", None)
+        del s["source_check"]
+        if changed:
+            invalidate(s)
+            s["content_rev"] += 1
+        return {"checked": len(rows), "events": changed, "held": sorted(holds(workspace, s))}, True
+
+    return workspace.transact(request(state, "resource.receive", check=batch), update)
 
 
 def record_notice(workspace, state, key, notice):
@@ -437,15 +526,8 @@ def record_notice(workspace, state, key, notice):
         if not old["revoked"] and changed and notice["version"] == old["version"]:
             require(not prior, "STALE_NOTICE")
             return {"ref": old["ref"], "reused": True, "held": old["ref"] in holds(workspace, s)}, False
-        if changed:
-            old["expected_version"] = notice["version"]
         affected = impact(s, old["bindings"].values())
-        if notice["event"] == "revoked":
-            old["revoked"] = True
-            old["revoked_at"] = notice["observed_at"]
-        elif not old["revoked"]:
-            old["interrupted"] = True
-        old["notice"] = notice
+        apply_notice(old, notice)
         invalidate(s)
         s["content_rev"] += 1
         return dict(ref=old["ref"], held=True, event=notice["event"], **affected), True
@@ -457,6 +539,5 @@ def citations(state):
     return [
         {k: row[k] for k in ("ref", "provider", "resource", "version", "scope", "bindings", "excerpts")}
         for row in state.get("imports", {}).values()
-        if not expired(row)
-        and not any(row.get(flag) for flag in ("revoked", "interrupted", "unconfirmed", "pending_targets"))
+        if not unavailable(row)
     ]

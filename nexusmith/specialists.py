@@ -127,7 +127,10 @@ def inputs(state, task_ref, report, files=None):
         from .organization import invalid_knowledge
 
         require(not invalid_knowledge(state), "INACTIVE_KNOWLEDGE")
-        packet["reviewed_procedures"] = list(state["knowledge"].values())
+        packet["reviewed_procedures"] = [
+            {"ref": entry["ref"], "procedure": entry["procedure"]}
+            for entry in state["knowledge"].values()
+        ]
     if phase != "analysis":
         packet.update(
             recommendation=report["recommendation"], risk=spec["challenge"], next_step=spec["next"]

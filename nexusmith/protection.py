@@ -214,7 +214,7 @@ def check_output(workspace, state, permission):
     from .organization import access
 
     current = workspace.read()
-    access(current, permission)
+    grant = access(current, permission)
     require(
         current["project_uid"] == state["project_uid"]
         and current["workflow_rev"] == state["workflow_rev"]
@@ -223,12 +223,13 @@ def check_output(workspace, state, permission):
         "RECHECK_REQUIRED",
         status="denied",
     )
+    return grant
 
 
-def write_output(workspace, state, directory, files, permission="export"):
+def write_output(workspace, state, directory, files, grant, permission="export"):
     """Keep incomplete plaintext private and discard it on failure or withdrawal."""
     require(not os.path.lexists(directory), "DIRECTORY_NOT_EMPTY")
-    check_output(workspace, state, permission)
+    require(check_output(workspace, state, permission) == grant, "GRANT_CHANGED", status="denied")
     with TemporaryDirectory(dir=directory.parent) as scratch:
         stage = Path(scratch) / "files"
         stage.mkdir(mode=0o700)
@@ -237,7 +238,7 @@ def write_output(workspace, state, directory, files, permission="export"):
             fd = os.open(stage / name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "wb") as stream:
                 stream.write(data)
-        check_output(workspace, state, permission)
+        require(check_output(workspace, state, permission) == grant, "GRANT_CHANGED", status="denied")
         require(not os.path.lexists(directory), "DIRECTORY_NOT_EMPTY")
         stage.rename(directory)
 
@@ -248,7 +249,8 @@ def export(args):
 
     w = Workspace(args.workspace)
     s = w.read()
-    access(s, "approve" if args.package else "export")
+    permission = "approve" if args.package else "export"
+    grant = access(s, permission)
     require(not verify(w, s), "RECHECK_REQUIRED")
     bundle = s["bundle"]
     if args.package:
@@ -257,5 +259,5 @@ def export(args):
         bundle = dict(bundle, directory=s["package"]["directory"])
     files = w.files(bundle)
     require({n: digest(v) for n, v in files.items()} == bundle["hashes"], "RECHECK_REQUIRED")
-    write_output(w, s, args.out, files, "approve" if args.package else "export")
+    write_output(w, s, args.out, files, grant, permission)
     return {"directory": str(args.out), "plaintext": True, "files": list(files)}

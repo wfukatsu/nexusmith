@@ -1,0 +1,57 @@
+{
+  "fictional": true,
+  "gitlab": {
+    "active_test_tokens": 0,
+    "after_token_revocation": 401,
+    "direct_member": false,
+    "effective_member": false,
+    "fresh_receipt_required": true,
+    "held_cases_after_cleanup": 2,
+    "identity": "project_service_account",
+    "owner_verified_unchanged_file": true,
+    "rejected_stale_receipt": true,
+    "revisions": 2,
+    "role": "Reporter",
+    "same_token_http": [
+      200,
+      404,
+      200
+    ],
+    "scope": "read_repository",
+    "source_count_after_retry": 1,
+    "visibility": "private"
+  },
+  "retention": {
+    "denied_without_reference": 12,
+    "fictional": true,
+    "locations": {
+      "backup": {
+        "after": 0,
+        "before": 9
+      },
+      "case": {
+        "after": 0,
+        "before": 9
+      },
+      "export": {
+        "after": 0,
+        "before": 7
+      },
+      "log": {
+        "after": 0,
+        "before": 1
+      },
+      "original": {
+        "after": 0,
+        "before": 1
+      },
+      "temp": {
+        "after": 0,
+        "before": 1
+      }
+    },
+    "physical_erasure_verified": false,
+    "temporary_directory_removed": true,
+    "vault_access_revoked": false
+  }
+}

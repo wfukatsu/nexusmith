@@ -128,7 +128,7 @@ class Workspace:
             latest = db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()
             require(latest, "INVALID_REFERENCE")
             current = self.unpack(latest[0])
-            access(current)
+            actor = access(current)
             if rev is None:
                 return current
             row = db.execute(
@@ -137,6 +137,7 @@ class Workspace:
             require(row, "INVALID_REFERENCE")
             snapshot = self.unpack(row[0])
             self.check_replay(current, snapshot)
+            require(actor == access(current), "GRANT_CHANGED", status="denied")
             return snapshot
 
     def check_replay(self, current, snapshot):
@@ -213,13 +214,15 @@ class Workspace:
         with self.connect() as db:
             latest = db.execute("SELECT snapshot FROM log ORDER BY seq DESC LIMIT 1").fetchone()
             require(latest, "INVALID_REFERENCE")
-            access(self.unpack(latest[0]))
+            current = self.unpack(latest[0])
+            actor = access(current)
             rows = []
             for row in db.execute("SELECT seq,rev,op,intent FROM log ORDER BY seq"):
                 item = dict(row)
                 if self.private_metadata:
                     item["op"], item["intent"] = self.unpack(item["intent"])
                 rows.append(item)
+            require(actor == access(current), "GRANT_CHANGED", status="denied")
             return rows
 
     def transact(self, req, operation):
@@ -261,7 +264,9 @@ class Workspace:
                     )
                     if state.get("imports") or state.get("knowledge"):
                         self.check_replay(state, self.unpack(previous["snapshot"]))
-                    return self.unpack(previous["receipt"])
+                    receipt = self.unpack(previous["receipt"])
+                    require(actor == access(state, permission), "GRANT_CHANGED", status="denied")
+                    return receipt
                 require(not create, "PROJECT_EXISTS", status="conflict")
             else:
                 require(create, "STORE_UNAVAILABLE", status="failed")

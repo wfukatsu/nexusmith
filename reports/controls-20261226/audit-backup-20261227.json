@@ -1,0 +1,83 @@
+{
+  "fictional": true,
+  "date_jst": "2026-12-27",
+  "gitlab_project_audit": {
+    "source": "project_audit_events_api",
+    "scope": "private_project_in_organization",
+    "event_counts": {
+      "service_account_created": 1,
+      "member_created": 3,
+      "member_destroyed": 3
+    },
+    "actor_project_and_target_matched": true,
+    "reporter_membership_cycles": 3,
+    "denial_intervals_correlated_with_local_holds": 2,
+    "recovery_with_same_token_and_file_version": true,
+    "final_membership_absent": true,
+    "token_revocation_inferred_from_audit_log": false
+  },
+  "box_backup": {
+    "scope": "organization_owned_test_account_private_folder",
+    "archive_encrypted": true,
+    "download_sha256_match": true,
+    "verified_files": 9,
+    "restored_source_extracted": true,
+    "file_versions_before_deletion": 1,
+    "trash_identity_checked": true,
+    "trash_deletion_accepted": true,
+    "http_after_deletion": {
+      "file": 404,
+      "trash": 404,
+      "download": 404,
+      "download_by_version": 404
+    },
+    "repeat_check": {
+      "elapsed_seconds": 484,
+      "not_found": 4,
+      "files_downloaded": 0
+    },
+    "version_listing": {
+      "http": 400,
+      "conclusive": false
+    },
+    "original_folder_inventory_unchanged": true,
+    "matched_user_events": [
+      "ITEM_DOWNLOAD",
+      "ITEM_TRASH",
+      "ITEM_UPLOAD"
+    ],
+    "enterprise_report": {
+      "source": "Box Admin Console / User Activity / View",
+      "matched_actions": [
+        "Uploaded",
+        "Download",
+        "Trash",
+        "Emptied from trash"
+      ],
+      "matched_rows": 4,
+      "matched_fields": [
+        "actor_id",
+        "file_id",
+        "file_name",
+        "parent_folder",
+        "displayed_size",
+        "service",
+        "local_minute"
+      ],
+      "report_exported": false
+    },
+    "purge_event_independently_confirmed": true
+  },
+  "local_test_locations": {
+    "files_removed": 21,
+    "directories_checked": 4,
+    "remaining_entries": 0
+  },
+  "not_verified": [
+    "organization_1password_audit",
+    "provider_internal_backups",
+    "other_devices_and_replicas",
+    "physical_erasure"
+  ],
+  "cleared_for_confidential_cases": false
+}

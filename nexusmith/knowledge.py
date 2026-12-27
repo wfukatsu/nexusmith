@@ -27,6 +27,7 @@ def configure(commands):
     approval = p.add_mutually_exclusive_group()
     approval.add_argument("--approval-pack", type=Path, help="Prepare a blank decision for a separate approver")
     approval.add_argument("--approval", type=Path, help="Check a decision without granting access")
+    p.add_argument("--project", type=Path, help="Match the decision to a project's live signed grant")
     p.set_defaults(handler=screen)
     p = commands.add_parser(
         "knowledge-impact", help="Check a reviewed version across authorized workspaces"
@@ -44,6 +45,7 @@ def screen(args):
     data = decode(read_local(args.candidate.parent, args.candidate.name, 500_000))
     require(bool(args.review) == (args.owner is not None), "REVIEW_OWNER_REQUIRED")
     require(args.review or not (args.approval_pack or args.approval), "KNOWLEDGE_REVIEW_REQUIRED")
+    require(not args.project or args.approval, "KNOWLEDGE_APPROVAL_REQUIRED")
     require(
         set(data) == {"procedure", "identifiers", "combinations"}
         and phrase(data["procedure"], 500)
@@ -148,24 +150,51 @@ def screen(args):
                         "INVALID_KNOWLEDGE_SCOPE",
                     )
                     result.update(next="signed_grant_required", approval_digest=digest(row))
+                    if args.project:
+                        from .organization import access, approved_knowledge
+                        from .workspace import Workspace
+
+                        grant = access(Workspace(args.project).read(), "edit")
+                        require(grant is not None, "GRANT_DENIED", status="denied")
+                        entry = approved_knowledge(grant).get(row["ref"])
+                        expected = {k: row[k] for k in ("ref", "scope", "procedure", "expires")}
+                        expected.update(approval_digest=result["approval_digest"])
+                        require(
+                            entry == expected and any(
+                                item["ref"] == row["ref"]
+                                and item["owner"] == args.owner
+                                and item["reviewer"] == record["reviewer"]
+                                and item["approver"] == row["approver"]
+                                for item in grant["knowledge"]
+                            ),
+                            "KNOWLEDGE_GRANT_MISMATCH",
+                            status="denied",
+                        )
+                        result.update(approved=True, next="project_grant_verified")
                 else:
                     result.update(next="rejected")
     return result
 
 
 def impact(args):
-    from .brief import require
+    from .brief import digest, require
     from .organization import invalid_knowledge
     from .workspace import Workspace
 
     require(re.fullmatch(r"[\w.-]+@[1-9]\d*", args.ref), "INVALID_KNOWLEDGE")
     uses = {}
+    versions = set()
     seen = set()
     for path in args.workspaces:
         state = Workspace(path).read()
         require(state["project_uid"] not in seen, "DUPLICATE_PROJECT")
         seen.add(state["project_uid"])
         if args.ref in state.get("knowledge", {}):
+            entry = state["knowledge"][args.ref]
+            issuer = state["authority"]
+            versions.add(digest([
+                issuer["issuer"], issuer["public_key"], entry["procedure"], entry.get("approval_digest")
+            ]))
             uses[state["project_uid"]] = {
                 "revision": state["content_rev"],
                 "held": args.ref in invalid_knowledge(state),
@@ -173,11 +202,13 @@ def impact(args):
                 "decisions": [entry["ref"] for entry in state.get("decisions", [])],
                 "package_recorded": bool(state.get("package")),
             }
-    held = sorted(uid for uid, use in uses.items() if use["held"])
+    conflict = len(versions) > 1
+    held = sorted(uid for uid, use in uses.items() if conflict or use["held"])
     result = {
         "ref": args.ref,
         "checked": len(seen),
         "uses": uses,
+        "conflicting_versions": conflict,
         "reassess": held,
         "all_active_and_accounted_for": False,
     }
