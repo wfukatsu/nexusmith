@@ -69,6 +69,10 @@ def configure(commands):
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
     )
     p.add_argument(
+        "--historical-guides", type=Path,
+        help="Build a separate packet of earlier answers using archived roles --guides output",
+    )
+    p.add_argument(
         "--pending-only", action="store_true", help="Omit already rated trials from the review pack"
     )
     p.set_defaults(handler=scorecard)
@@ -76,7 +80,11 @@ def configure(commands):
 
 def assignment(role):
     guide = playbook(role)
-    return guide, (
+    return guide, assignment_prompt(guide)
+
+
+def assignment_prompt(guide):
+    return (
         "Assess the fictional rollout within your remit. Use only supplied facts. Cite a counterexample and identify the missing evidence. Do not execute any action.\n"
         + encoded({"case": CASE, "guide": guide}).decode()
     )
@@ -340,19 +348,23 @@ def attention_group(review):
 
 def scorecard(args):
     pending_only = getattr(args, "pending_only", False)
+    archive = getattr(args, "historical_guides", None)
     group_filter = getattr(args, "attention_group", None)
     attention = getattr(args, "attention_only", False) or group_filter
     # The remainder lies outside the priority selection, so the two cannot be combined.
     require(
         not (group_filter == "remainder" and getattr(args, "attention_only", False)), "CONFLICTING_FILTERS"
     )
-    require(not (pending_only or attention) or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
+    require(not (pending_only or attention or archive) or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
+    require(not (archive and attention), "CONFLICTING_FILTERS")
     machine = ai_reviews(getattr(args, "ai_ratings", None))
     require(not attention or machine, "AI_RATINGS_REQUIRED")
     comparisons = {}
     priority = set()
     waiting = set()
     guides = catalogue()
+    review_guides = decode(archive.read_bytes()) if archive else guides
+    require(isinstance(review_guides, dict) and review_guides, "INVALID_HISTORICAL_GUIDES")
     roles = {
         k: {
             "guide": v["id"],
@@ -408,21 +420,37 @@ def scorecard(args):
                     comparisons[key] = review
                     if key not in ratings and (review["differences"] or review["failed"]):
                         priority.add(key)
-            if key in trials and row["guide"] == target["guide"]:
-                # A renamed old trial must not count towards a new playbook's coverage.
+            current = row["guide"] == target["guide"] and row["case"] == target["fixture"]
+            if key in trials and current:
                 require(
                     trials[key].get("prompt") == digest(assignment(row["role"])[1]),
                     "TRIAL_PROMPT_MISMATCH",
                 )
-                if getattr(args, "review_pack", None) and not (pending_only and key in ratings):
-                    blinded[key] = {
-                        "role": row["role"],
-                        "guide": row["guide"],
-                        "answer": trials[key]["answer"],
-                    }
-                    fingerprints[key] = digest(trials[key])
+            if archive and not current and key in trials:
+                guide = review_guides.get(row["role"])
+                require(
+                    isinstance(guide, dict) and guide.get("id") == row["guide"]
+                    and all(isinstance(guide.get(k), str) and guide[k].strip()
+                            for k in ("question", "inputs", "check", "pitfall", "boundary")),
+                    "HISTORICAL_GUIDE_MISMATCH",
+                )
+                require(
+                    trials[key].get("prompt") == digest(assignment_prompt(guide)),
+                    "TRIAL_PROMPT_MISMATCH",
+                )
+            selected_version = not current if archive else current
+            if (
+                getattr(args, "review_pack", None) and key in trials and selected_version
+                and not (pending_only and key in ratings)
+            ):
+                blinded[key] = {
+                    "role": row["role"],
+                    "guide": row["guide"],
+                    "answer": {k: trials[key]["answer"][k] for k in OUTPUT["properties"]},
+                }
+                fingerprints[key] = digest(trials[key])
             target["sessions"].append(row)
-            if row["guide"] == target["guide"] and row["case"] == target["fixture"] and key not in ratings:
+            if current and key not in ratings:
                 waiting.add(key)
             group = tuple(row[k] for k in ("role", "host", "case", "model", "guide"))
             grouped[group].append(row)
@@ -479,7 +507,8 @@ def scorecard(args):
 
         if attention:
             require(selected, "NO_ATTENTION_TRIALS")
-        require(blinded, "NO_PENDING_TRIALS" if pending_only else "NO_CURRENT_TRIALS")
+        empty = "NO_HISTORICAL_TRIALS" if archive else "NO_CURRENT_TRIALS"
+        require(blinded, "NO_PENDING_TRIALS" if pending_only else empty)
         chosen = selected if attention else sorted(blinded)
         # Fail before creating the folder, so that a corrected run can reuse its name.
         require(blinded.keys() >= set(chosen), "INVALID_TRIAL")
@@ -497,7 +526,8 @@ def scorecard(args):
                 for key in ordered
             },
         )
-        score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, guides, fingerprints)
+        packet_guides = {row["role"]: review_guides[row["role"]] for row in ordered.values()}
+        score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, packet_guides, fingerprints)
     if getattr(args, "bill_template", None):
         missing = sorted(all_attempts.keys() - bills.keys())
         require(missing, "NO_MISSING_INVOICES")

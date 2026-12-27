@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from nexusmith.brief import Problem, decode, digest, encoded
-from nexusmith.evaluation import CASE, assignment
+from nexusmith.evaluation import CASE, assignment, assignment_prompt
 from nexusmith.specialists import Host
 from tests.test_operations import command
 
@@ -38,6 +38,59 @@ class BenchmarkCosts(unittest.TestCase):
             "reviewer": "reviewer", "critical": False, "accuracy": 2, "evidence": 2, "scope": 2,
             "challenge": 2,
         }
+
+    def test_historical_pack_uses_verified_previous_guide_and_separate_scores(self):
+        path = self.root / "previous.json"
+        pack = self.root / "review"
+        archived = dict(assignment("B04")[0], id="B04@1", check="Verify previous assumptions.")
+        path.write_bytes(encoded({"B04": archived}))
+        self.old.update(prompt=digest(assignment_prompt(archived)), answer=dict(ANSWER, model="private"))
+        self.report.write_bytes(encoded({"benchmark_trials": [self.old, self.current]}))
+        args = ("scorecard", self.report, "--historical-guides", path, "--review-pack", pack)
+        initial = command(*args, "--pending-only")
+        self.assertEqual(initial["pending_reviews"], 1)
+        self.assertEqual(initial["regression_comparisons"], 0)
+        sheet = decode((pack / "ratings.json").read_bytes())
+        self.assertEqual(list(sheet), ["old"])
+        self.assertEqual(sheet["old"]["answer_digest"], digest(self.old))
+        self.assertEqual(decode((pack / "answers.json").read_bytes())["answers"]["old"]["answer"], ANSWER)
+        page = (pack / "review.html").read_text()
+        self.assertIn(archived["check"], page)
+        self.assertNotIn('"model":', page)
+        self.assertNotIn('"host":', page)
+        self.assertNotIn("B04@2", page)
+        self.grade.write_bytes(encoded({"old": dict(sheet["old"], **self.scores)}))
+        with self.assertRaisesRegex(Problem, "NO_PENDING_TRIALS"):
+            command(*args[:-1], self.root / "empty", "--pending-only", "--ratings", self.grade)
+        self.assertFalse((self.root / "empty").exists())
+        result = command("scorecard", self.report, "--ratings", self.grade)
+        self.assertEqual(result["pending_reviews"], 1)
+        self.assertEqual(result["regression_comparisons"], 0)
+        sheet["old"].update(self.scores)
+        sheet["new"] = dict(self.scores, evidence=1)
+        self.grade.write_bytes(encoded(sheet))
+        paired = command("scorecard", self.report, "--ratings", self.grade)
+        self.assertEqual(paired["regression_comparisons"], 1)
+        self.assertEqual(paired["regressions"][0]["criterion"], "evidence")
+
+    def test_historical_pack_rejects_wrong_guidance_and_filters_before_writing(self):
+        path = self.root / "previous.json"
+        pack = self.root / "review"
+        args = ("scorecard", self.report, "--historical-guides", path)
+        with self.assertRaisesRegex(Problem, "REVIEW_PACK_REQUIRED"):
+            command(*args)
+        with self.assertRaisesRegex(Problem, "CONFLICTING_FILTERS"):
+            command(*args, "--review-pack", pack, "--attention-only")
+        guide = assignment("B04")[0]
+        for doc, code in (
+            ([], "INVALID_HISTORICAL_GUIDES"),
+            ({"B04": guide}, "HISTORICAL_GUIDE_MISMATCH"),
+            ({"B04": dict(guide, id="B04@1")}, "TRIAL_PROMPT_MISMATCH"),
+        ):
+            path.write_bytes(encoded(doc))
+            with self.assertRaisesRegex(Problem, code):
+                command(*args, "--review-pack", pack)
+            self.assertFalse(pack.exists())
 
     def test_separate_invoices_preserve_history_without_reusing_old_grades(self):
         self.grade.write_bytes(encoded({"old": dict(self.scores, yen=10)}))

@@ -220,8 +220,7 @@ def receive(args):
                 return {"ref": old["ref"], "reused": True, "held": True}, False
             affected = impact(s, old["bindings"].values())
             old[reason] = True
-            if reason == "revoked":
-                old["revoked_at"] = datetime.now(UTC).isoformat()
+            old[f"{reason}_at"] = datetime.now(UTC).isoformat()
             invalidate(s)
             s["content_rev"] += 1
             return dict(ref=old["ref"], held=True, **{reason: True}, **affected), True
@@ -291,7 +290,7 @@ def receive(args):
                     "FRESH_RECEIPT_REQUIRED",
                 )
                 old.update(receipt, interrupted=False)
-                for field in ("notice", "revoked_at", "expected_version"):
+                for field in ("notice", "revoked_at", "interrupted_at", "expected_version"):
                     old.pop(field, None)
                 invalidate(s)
                 s["content_rev"] += 1
@@ -314,6 +313,7 @@ def receive(args):
                 )
                 old.update(receipt, interrupted=False)
                 old.pop("notice", None)
+                old.pop("interrupted_at", None)
                 invalidate(s)
                 s["content_rev"] += 1
                 return dict(
@@ -399,6 +399,16 @@ def observe_remote(workspace, state, key, identity, observation):
         # version, clear an interruption, or renew an expired receipt.
         seen = notice_time(notice["observed_at"])
         require(seen > last_event(old), "STALE_NOTICE")
+        if old["revoked"] or old.get("interrupted") or expired(old):
+            # Match batch checks: a successful lookup is a freshness boundary,
+            # never a replacement for a fresh receipt or a grant.
+            def remember(s, _):
+                require(s["workflow_rev"] == state["workflow_rev"], "STALE_REVISION")
+                row = s["imports"][key]
+                row["checked_at"] = notice["observed_at"]
+                return {"ref": row["ref"], "reused": True, "held": True}, True
+
+            return workspace.transact(request(state, "resource.receive", notice=notice), remember)
 
         # No content is returned. Recheck the grant even on a held source.
         from .organization import access
@@ -429,7 +439,7 @@ def last_event(item):
         datetime.fromisoformat(stamp)
         for stamp in (
             item["retrieved_at"], item.get("notice", {}).get("observed_at"),
-            item.get("revoked_at"), item.get("checked_at"),
+            item.get("revoked_at"), item.get("interrupted_at"), item.get("checked_at"),
         )
         if stamp
     )

@@ -145,9 +145,15 @@ def retention_audit(args):
         require(
             isinstance(baseline, dict) and baseline.get("directory_id") == identity
             and baseline.get("phase") == "inventory" and type(baseline.get("entries")) is int
-            and baseline["entries"] > 0,
+            and baseline["entries"] > 0 and baseline.get("empty") is False
+            and baseline.get("physical_erasure_verified") is False,
             "INVALID_RETENTION_BASELINE",
         )
+        try:
+            observed = datetime.fromisoformat(baseline.get("observed_at"))
+        except (TypeError, ValueError):
+            raise Problem("INVALID_RETENTION_BASELINE") from None
+        require(observed.tzinfo is not None and observed <= now, "INVALID_RETENTION_BASELINE")
         deadline = baseline.get("deadline")
     else:
         require(count > 0, "EMPTY_RETENTION_BASELINE")
@@ -157,6 +163,8 @@ def retention_audit(args):
     except (TypeError, ValueError):
         raise Problem("INVALID_RETENTION_DEADLINE") from None
     require(expires.tzinfo is not None, "INVALID_RETENTION_DEADLINE")
+    if args.baseline:
+        require(baseline.get("overdue") is (expires <= observed), "INVALID_RETENTION_BASELINE")
     return {
         "phase": "recheck" if args.baseline else "inventory",
         "directory_id": identity, "entries": count, "observed_at": now.isoformat(),

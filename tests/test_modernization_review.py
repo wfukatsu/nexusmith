@@ -5,8 +5,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from nexusmith.brief import Problem, decode, encoded
-from tests.modernization_live import EXPECTED, PIN
+from nexusmith.brief import Problem, decode, digest, encoded
+from tests.modernization_live import EXPECTED, INSTRUCTIONS, PIN
 from tests.modernization_review import HOSTS, prepare, summarize
 
 
@@ -61,6 +61,39 @@ class Comparison(unittest.TestCase):
             self.assertEqual(rows[group]["coverage"], "incomplete")
         with self.assertRaises(FileExistsError):
             prepare(self.raw, self.packet)
+
+    def test_page_only_exposes_the_blinded_answers_and_original_exercise(self):
+        html = (self.packet / "review.html").read_text()
+        text = html.split('id="payload">')[1].split("</script>")[0]
+        data = decode(text.encode())
+        self.assertEqual(digest(data.pop("fixture")), PIN)
+        self.assertEqual(data.pop("task"), INSTRUCTIONS)
+        self.assertEqual(data, read(self.packet / "answers.json"))
+        self.assertNotRegex(html.lower(), "codex|claude|billed_cost|binding.json")
+        for trial in self.keys.values():
+            self.assertNotIn(trial, html)
+        self.assertIn("default-src 'none'", html)
+
+    def test_download_preserves_the_template_and_checks_target_and_rework(self):
+        path = self.raw / "observations.json"
+        original = self.form.read_bytes()
+        form = read(self.form)
+        form["reviewer"] = "fixture-reviewer"
+        row = form["observations"]["A"]
+        row.update(human_seconds=60, rework_seconds=0, major_omissions=0)
+        path.write_bytes(encoded(form))
+        groups = summarize(self.raw, self.packet, review_file=path)["comparison"]
+        self.assertCountEqual([r["human_seconds"] for r in groups.values()], [60, None])
+        self.assertTrue(all(r["coverage"] == "incomplete" for r in groups.values()))
+        self.assertEqual(self.form.read_bytes(), original)
+        row["rework_seconds"] = 61
+        path.write_bytes(encoded(form))
+        with self.assertRaisesRegex(Problem, "INVALID_REWORK"):
+            summarize(self.raw, self.packet, review_file=path)
+        form["target"] = "different-order"
+        path.write_bytes(encoded(form))
+        with self.assertRaisesRegex(Problem, "STALE_REVIEW"):
+            summarize(self.raw, self.packet, review_file=path)
 
     def test_partial_billing_does_not_undercount_the_team(self):
         form = read(self.form)

@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -28,6 +29,25 @@ class FictionalPerformanceTests(unittest.TestCase):
         self.assertTrue(decode((self.folder / "input.json").read_bytes())["fictional"])
         with self.assertRaises(FileExistsError):
             exercise(self.folder)
+
+    def test_qualified_deal_must_follow_first_presentation_even_after_a_revision(self):
+        data = decode((self.folder / "input.json").read_bytes())
+        current = data["cohorts"][1]
+        deal = current["deals"][-1]
+        proposal = next(p for p in current["proposals"] if p["id"] == deal["proposal"])
+        first = date.fromisoformat(proposal["date"])
+        current["proposals"].insert(0, dict(proposal, date=(first + timedelta(days=7)).isoformat()))
+        deal["date"] = (first - timedelta(days=1)).isoformat()
+        with self.assertRaisesRegex(Problem, "DEAL_BEFORE_PROPOSAL") as error:
+            summarize(data)
+        self.assertNotIn(deal["id"], str(error.exception))
+        for days, expected in ((0, 2), (89, 2), (90, 1)):
+            with self.subTest(days=days):
+                deal["date"] = (first + timedelta(days=days)).isoformat()
+                result = summarize(data)
+                self.assertEqual(result["current"]["deals"], expected)
+                self.assertEqual(result["current"]["proposals"], 3)
+                self.assertFalse(result["eligible_for_business_reporting"])
 
     def test_stable_fields_never_claim_performance_or_approval(self):
         report = self.report

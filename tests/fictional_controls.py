@@ -85,7 +85,7 @@ def source_access(root):
             "FAILED_INTERRUPTION_HOLD",
         )
         denied("FRESH_RECEIPT_REQUIRED", submit, workspace, receipt)
-        receipt["retrieved_at"] = (today - timedelta(days=1)).isoformat()
+        receipt["retrieved_at"] = datetime.now(UTC).isoformat()
         require(submit(workspace, receipt)["ref"] == initial["ref"], "DUPLICATE_SOURCE")
         receipts[provider] = receipt
 

@@ -109,4 +109,29 @@ class ManualRecheck(unittest.TestCase):
         self.assertTrue(
             submit(self.workspace, dict(slack, retrieved_at=now()))["resumed"]
         )
+
+    def test_individual_recheck_while_held_requires_a_later_receipt(self):
+        for provider in ("drive", "box", "github", "gitlab", "mail", "slack"):
+            with self.subTest(provider=provider):
+                receipt, ref = self.register(provider)
+                target = {
+                    k: receipt[k] for k in ("project_uid", "provider", "account", "resource")
+                }
+                for status in (403, 404):
+                    failed = dict(target, status=status, observed_at=now())
+                    self.assertTrue(submit(self.workspace, failed, "--observe")["held"])
+                    before = now()
+                    check = dict(target, status=200, version="1", observed_at=now())
+                    self.assertTrue(submit(self.workspace, check, "--observe")["held"])
+                    flags = ("--reauthorized",) if status == 403 else ()
+                    for stamp in (before, check["observed_at"]):
+                        with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+                            submit(self.workspace, dict(receipt, retrieved_at=stamp), *flags)
+                    self.assertEqual(source_holds(self.workspace, self.workspace.read()), [ref])
+                    fresh = dict(receipt, retrieved_at=now())
+                    result = submit(self.workspace, fresh, *flags)
+                    self.assertEqual(result["ref"], ref)
+                    self.assertFalse(result["held"])
+                    self.assertTrue(submit(self.workspace, fresh)["reused"])
+        self.assertEqual(len(self.workspace.read()["imports"]), 6)
         self.assertEqual(source_holds(self.workspace, self.workspace.read()), [])
