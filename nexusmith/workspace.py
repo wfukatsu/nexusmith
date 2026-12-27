@@ -144,16 +144,45 @@ class Workspace:
         """An old revision or cached operation cannot restore withdrawn evidence."""
         from .changes import source_holds
 
+        require(
+            not source_holds(self, current) and not source_holds(self, snapshot),
+            "SOURCE_UNVERIFIED",
+            status="denied",
+        )
         imports = snapshot.get("imports", {})
-        if imports or snapshot.get("knowledge"):
+        current_imports = current.get("imports", {})
+        sources = snapshot.get("sources", {})
+        current_sources = current.get("sources", {})
+        if (
+            imports
+            or current_imports
+            or sources
+            or current_sources
+            or snapshot.get("knowledge")
+            or current.get("knowledge")
+        ):
             require(
-                not source_holds(self, current)
-                and all(
+                all(
                     all(
-                        current.get("imports", {}).get(key, {}).get(field) == item[field]
+                        current_imports.get(key, {}).get(field) == item[field]
                         for field in ("ref", "retrieved_at", "digest")
                     )
                     for key, item in imports.items()
+                )
+                and all(
+                    item.get("revision") == 1
+                    for key, item in current_imports.items()
+                    if key not in imports
+                )
+                and all(
+                    current_sources.get(sid, {}).get("ref") == item.get("ref")
+                    and not current_sources.get(sid, {}).get("unverified")
+                    for sid, item in sources.items()
+                )
+                and all(
+                    item.get("ref") == f"{sid}@1" and not item.get("unverified")
+                    for sid, item in current_sources.items()
+                    if sid not in sources
                 )
                 and snapshot.get("knowledge") == current.get("knowledge"),
                 "SOURCE_UNVERIFIED",

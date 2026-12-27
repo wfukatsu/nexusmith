@@ -1,14 +1,17 @@
 """Offline rendering, element-level checks, and a revision-bound delivery hold."""
 
 import os
+import shutil
 import subprocess
 import sys
 import unicodedata
 from collections import Counter
+from contextlib import contextmanager
 from io import BytesIO
 from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from xml.etree import ElementTree as ET
 
 from defusedxml.ElementTree import fromstring
@@ -18,7 +21,7 @@ from PIL import Image
 from pptx import Presentation
 from pptx.util import Pt
 
-from .brief import Problem, decode, digest, encoded, require
+from .brief import Problem, decode, digest, encoded, require, translate_failures
 from .changes import result, source_holds
 from .organization import access
 from .protection import write_output
@@ -48,10 +51,10 @@ def command(*args, env=None):
     return process.stdout
 
 
-def office_env(root):
+def office_env(root, env=None):
     """Use system fonts on macOS even when headless Office has only its bundled fonts."""
     if sys.platform != "darwin" or os.environ.get("FONTCONFIG_FILE"):
-        return None
+        return env
     config = ET.Element("fontconfig")
     for folder in ["/System/Library/Fonts", "/Library/Fonts", Path.home() / "Library/Fonts"]:
         ET.SubElement(config, "dir").text = str(folder)
@@ -63,7 +66,7 @@ def office_env(root):
         ET.SubElement(prefer, "family").text = font
     path = root / "fonts.conf"
     path.write_bytes(ET.tostring(config, encoding="utf-8", xml_declaration=True))
-    return {**os.environ, "FONTCONFIG_FILE": str(path)}
+    return {**(os.environ if env is None else env), "FONTCONFIG_FILE": str(path)}
 
 
 def clean(text):
@@ -249,13 +252,13 @@ def diagram_checks(raw, flow, pages, images, records):
             yield issue("ARROW_DIRECTION", 1, edge)
 
 
-def inspect_pdf(name, raw, flow, root, stub, output):
+def inspect_pdf(name, raw, flow, root, stub, output, *, env=None):
     pdf = root / (stub + ".pdf")
-    text = fromstring(command("pdftotext", "-bbox-layout", pdf, "-"))
+    text = fromstring(command("pdftotext", "-bbox-layout", pdf, "-", env=env))
     pages = [normalize_page(page) for page in text.iter() if page.tag.split("}")[-1] == "page"]
     require(0 < len(pages) <= 100, "INVALID_RENDER")
-    command("pdftoppm", "-png", "-scale-to", "1450", pdf, root / stub)
-    fonts = command("pdffonts", pdf).decode().splitlines()[2:]
+    command("pdftoppm", "-png", "-scale-to", "1450", pdf, root / stub, env=env)
+    fonts = command("pdffonts", pdf, env=env).decode().splitlines()[2:]
     fonts = sorted({line.split()[0].split("+")[-1] for line in fonts if line.strip()})
     require(fonts, "NO_RENDERED_FONTS")
     output[pdf.name] = pdf.read_bytes()
@@ -275,30 +278,75 @@ def inspect_pdf(name, raw, flow, root, stub, output):
     return {"fonts": fonts, "pages": inputs, "elements": records, "issues": list(issues)}
 
 
-def render_pages(files, flow, *, compare=None):
+@contextmanager
+def render_directory(parent):
+    """Confine sealed scratch to the inspected case and remove only our own directory."""
+    if parent is None:
+        with TemporaryDirectory() as path:
+            yield Path(path)
+        return
+
+    with translate_failures("PRIVATE_DIRECTORY_REQUIRED", status="denied"):
+        fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(fd)
+        require(info.st_uid == os.getuid() and not info.st_mode & 0o077,
+                "PRIVATE_DIRECTORY_REQUIRED", status="denied")
+        # A previous crash or an active render requires attention, never blind deletion.
+        require(not any(entry.startswith(".render-") for entry in os.listdir(fd)),
+                "RENDER_CLEANUP_REQUIRED", status="denied")
+        name = ".render-" + uuid4().hex
+        os.mkdir(name, 0o700, dir_fd=fd)
+        scratch = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        try:
+            require(os.path.samestat(info, parent.lstat()), "PRIVATE_DIRECTORY_REQUIRED", status="denied")
+            yield parent / name
+        finally:
+            with translate_failures("RENDER_CLEANUP_REQUIRED", status="denied"):
+                current = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                require(os.path.samestat(scratch, current), "RENDER_CLEANUP_REQUIRED", status="denied")
+                shutil.rmtree(name, dir_fd=fd)
+                require(name not in os.listdir(fd), "RENDER_CLEANUP_REQUIRED", status="denied")
+    finally:
+        os.close(fd)
+
+
+def renderer_env(root):
+    """Request private temp and profile locations without forwarding host credentials."""
+    allowed = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "DISPLAY", "XAUTHORITY", "FONTCONFIG_FILE")
+    env = {key: os.environ[key] for key in allowed if key in os.environ}
+    env.update(dict.fromkeys(("HOME", "TMPDIR", "TMP", "TEMP"), str(root)))
+    for folder in ("cache", "config", "data", "state"):
+        env[f"XDG_{folder.upper()}_HOME"] = str(root / folder)
+    return env
+
+
+def render_pages(files, flow, *, compare=None, scratch_parent=None):
     """Use isolated local profiles. Never export an unchecked project file to a renderer."""
     output, files_by_type = {}, {}
     inputs = [(name, stub, files[name]) for name, stub in TYPES.items()]
     if compare is not None:
         inputs.append((SLIDES, "reference", compare))
-    with TemporaryDirectory() as path:
-        root = Path(path)
-        env = office_env(root)
+    with render_directory(scratch_parent) as root:
+        private = renderer_env(root) if scratch_parent is not None else None
+        env = office_env(root, private)
         for name, stub, raw in inputs:
             info = {"file": name, "source": digest(raw), "pages": [], "elements": {}}
             files_by_type[stub] = info
             original = root / (stub + Path(name).suffix)
-            original.write_bytes(raw)
+            fd = os.open(original, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(raw)
             try:
                 if name == DIAGRAM:
-                    info["renderer"] = "draw.io " + command("drawio", "--version").decode().strip()
+                    info["renderer"] = "draw.io " + command("drawio", "--version", env=private).decode().strip()
                     command("drawio", "--export", "--format", "pdf", "--crop",
-                            "--output", root / (stub + ".pdf"), original)
+                            "--output", root / (stub + ".pdf"), original, env=private)
                 else:
-                    info["renderer"] = command("soffice", "--version").decode().strip()
+                    info["renderer"] = command("soffice", "--version", env=private).decode().strip()
                     command("soffice", "-env:UserInstallation=" + (root / "office").as_uri(),
                             "--headless", "--convert-to", "pdf", "--outdir", root, original, env=env)
-                info.update(inspect_pdf(name, raw, flow, root, stub, output))
+                info.update(inspect_pdf(name, raw, flow, root, stub, output, env=private))
             except (Problem, OSError, ValueError, subprocess.SubprocessError, ET.ParseError) as error:
                 info["issues"] = [issue(error.code if isinstance(error, Problem) else "RENDER_FAILED", None, stub)]
     return files_by_type, output
@@ -410,7 +458,8 @@ def run(args):
         buffer = BytesIO()
         deck(buffer, state["brief"], result(state), visual=False)
         reference = buffer.getvalue()
-    reports, output = render_pages(files, state["brief"]["flow"], compare=reference)
+    reports, output = render_pages(files, state["brief"]["flow"], compare=reference,
+                                   scratch_parent=workspace.root if workspace.sealed else None)
     scope = {"project": state["project_uid"], "revision": state["content_rev"], "hashes": hashes}
     target_data = [scope, {key: report["pages"] for key, report in reports.items()}]
     comparison_check = comparison_status(reports)
@@ -424,6 +473,10 @@ def run(args):
     if args.review and not rejected:
         human = review_form(decode(workspace.read_file(workspace.inbox, args.review, 64000)), blank)
     report = {**scope, "rendered": reports, "human_review": human, "target": target}
+    if workspace.sealed:
+        report["temporary_render"] = {
+            "location": "workspace", "removed": True, "physical_erasure_verified": False,
+        }
     outcome = summarize(state, reports, human, digest(report))
     output["report.json"] = encoded(report)
     output["comparison.json"] = encoded(outcome["comparison"])

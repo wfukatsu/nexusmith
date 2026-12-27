@@ -9,7 +9,7 @@ from openpyxl import load_workbook
 from pptx import Presentation
 
 from .brief import decode, digest, require
-from .changes import next_op, result
+from .changes import next_op, result, source_holds
 from .inspection import safe_office
 
 
@@ -95,6 +95,19 @@ def bound(state, items, name):
     return values
 
 
+def edit_scope(state):
+    return digest([state["sources"], state.get("imports"), state.get("knowledge")])
+
+
+def require_active_artifact(workspace, state, name):
+    require(not source_holds(workspace, state), "SOURCE_UNVERIFIED", status="denied")
+    imports = state.get("imports", {})
+    linked = [item for item in imports.values() if item["file"].casefold() == name.casefold()]
+    for key, pairs in workspace.prior_resources(state).items():
+        if any(old.casefold() == name.casefold() for old, _ in pairs):
+            require(imports[key] in linked, "SUPERSEDED_SOURCE", status="denied")
+
+
 def edit(workspace, state, req):
     action = req["action"]
     attachments = state["attachments"]
@@ -106,6 +119,7 @@ def edit(workspace, state, req):
             status="denied",
         )
         name = resource["name"]
+        require_active_artifact(workspace, state, name)
         raw = workspace.read_file(workspace.inbox, name)
         require(digest(raw) == req["current_version"], "STALE_ARTIFACT", status="conflict")
         baseline, _ = elements(name, raw)
@@ -118,6 +132,7 @@ def edit(workspace, state, req):
         ref = req["artifact_ref"]
         require(ref in attachments and req.get("baseline_ref", ref) == ref, "INVALID_REFERENCE")
         item = attachments[ref]
+        require_active_artifact(workspace, state, item["name"])
         raw = workspace.read_file(workspace.inbox, item["name"])
         require(digest(raw) == req["expected_version"], "STALE_ARTIFACT", status="conflict")
         seen, _ = elements(item["name"], raw)
@@ -129,6 +144,7 @@ def edit(workspace, state, req):
         plan = {
             "ref": ref,
             "rev": state["content_rev"],
+            "scope": edit_scope(state),
             "seen": seen,
             "changes": changes,
             "conflicts": conflicts,
@@ -151,12 +167,14 @@ def edit(workspace, state, req):
         plan
         and not plan.get("done")
         and plan["rev"] == state["content_rev"]
-        and plan["workflow"] == state.get("workflow_id"),
+        and plan["workflow"] == state.get("workflow_id")
+        and ("scope" not in plan or plan["scope"] == edit_scope(state)),
         "STALE_REVISION",
         status="conflict",
     )
     ref = plan["ref"]
     item = attachments[ref]
+    require_active_artifact(workspace, state, item["name"])
     raw = workspace.read_file(workspace.inbox, item["name"])
     proof = state["confirmations"].get(key)
     require(

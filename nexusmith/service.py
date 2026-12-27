@@ -25,9 +25,19 @@ from .brief import (
     require_current_selection,
     team,
 )
-from .changes import apply, next_op, preview, result, source_action, source_holds
+from .changes import (
+    apply,
+    next_op,
+    observe,
+    preview,
+    require_active_inputs,
+    result,
+    source_action,
+    source_holds,
+)
+from .changes import current as current_source
 from .contracts import Action
-from .edits import edit
+from .edits import edit, edit_scope, require_active_artifact
 from .exchange import generate
 from .inspection import inspect
 from .render import FILES, VIDEO, render
@@ -768,6 +778,29 @@ class Service:
     def approve(self, s, r):
         key = r["challenge_id"]
         intent, info = challenge(s, key)
+        if key in s["edits"]:
+            plan = s["edits"][key]
+            require(
+                "scope" not in plan or plan["scope"] == edit_scope(s),
+                "STALE_REVISION",
+                status="conflict",
+            )
+            require_active_artifact(self.workspace, s, s["attachments"][plan["ref"]]["name"])
+        elif key in s["changes"]:
+            plan = s["changes"][key]
+            require(plan["scope"] == digest(s["sources"]), "STALE_REVISION", status="conflict")
+            require_active_inputs(self.workspace, s)
+            for item in s["sources"].values():
+                try:
+                    require(
+                        not item["unverified"] and observe(self.workspace, s, item) == current_source(item),
+                        "SOURCE_UNVERIFIED",
+                        status="denied",
+                    )
+                except (OSError, ValueError, TypeError, KeyError, AttributeError, Problem):
+                    raise Problem("SOURCE_UNVERIFIED", status="denied") from None
+        elif key in ("question", "plan"):
+            require(not source_holds(self.workspace, s), "SOURCE_UNVERIFIED", status="denied")
         if key in ("recommendation", "production", "review", "handover"):
             require(not source_holds(self.workspace, s) and not blockers(s), "RECHECK_REQUIRED")
         if key == "handover":
