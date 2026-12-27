@@ -143,13 +143,27 @@ class ManagedReview(unittest.TestCase):
                         {"model": "model-b", "run_id": "author-run"}, {"endpoint": "elsewhere"}):
             with self.subTest(invalid=invalid):
                 self.assertIsNone(issue(**invalid))
-        for run_id in ("author-run ", " author-run", "unknown", "DEFAULT", "None", "auto", "latest"):
-            with self.subTest(verifier_run_id=run_id):
-                self.assertIsNone(issue(model="model-b", run_id=run_id))
-            with self.subTest(creator_run_id=run_id), patch.dict(actor, run_id=run_id), patch.dict(
+        placeholders = (
+            "unknown", "DEFAULT", "None", "auto", "latest", "N/A", "n.a.", "NULL", "unverified",
+            "not confirmed", "Not_Confirmed", "NOT-VERIFIED", "not/available", "T.B.D.", "pending",
+            "-", "...", "_:/-", "?", "—", "author-run ", " author-run", "author run",
+        )
+        for key in ("run_id", "model"):
+            for value in placeholders:
+                change = {key: value}
+                with self.subTest(verifier_field=key, value=value):
+                    self.assertIsNone(issue(**({"model": "model-b"} | change)))
+                with self.subTest(creator_field=key, value=value), patch.dict(actor, change), patch.dict(
+                    s["executions"]["creator"], change
+                ):
+                    self.assertIsNone(issue(model="model-b"))
+        for run_id in ("5dcb2552-e61d-4e4d-92f0-80b48924af01", "provider:team/run_3.2", "run+AB/12==", "run-unknown-2"):
+            with self.subTest(verified_run=run_id):
+                self.assertEqual(issue(model="model-b", run_id=run_id)["runtime"]["run_id"], run_id)
+            with self.subTest(creator_run=run_id), patch.dict(actor, run_id=run_id), patch.dict(
                 s["executions"]["creator"], run_id=run_id
             ):
-                self.assertIsNone(issue(model="model-b"))
+                self.assertIsNotNone(issue(model="model-b"))
         self.assertIsNotNone(issue(host="claude"))
         self.assertIsNotNone(issue(model="model-b"))
         r = {"target_refs": list(s["bundle"]["refs"].values()), "checks": ["all"], "min_independence": "L3"}
