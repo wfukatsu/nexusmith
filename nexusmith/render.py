@@ -26,6 +26,7 @@ from .calculation_inputs import (
     markdown_cell,
     required_inputs,
 )
+from .visuals import illustrate, width
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
 FONT = "Yu Gothic"
@@ -157,13 +158,13 @@ def pages(spec, report):
     )
 
 
-def deck(path, spec, report):
+def deck(path, spec, report, *, visual=True):
     accent = report.get("template", {}).get("accent", TEAL)
     book = Presentation()
     book.slide_width, book.slide_height = Inches(13.333), Inches(7.5)
 
-    def box(name, x, y, w, h, bg):
-        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    def box(name, x, y, w, h, bg, kind=MSO_SHAPE.RECTANGLE):
+        shape = slide.shapes.add_shape(kind, Inches(x), Inches(y), Inches(w), Inches(h))
         shape.name = name
         shape.fill.solid()
         shape.fill.fore_color.rgb = RGBColor.from_string(bg)
@@ -184,6 +185,7 @@ def deck(path, spec, report):
         para.text = text
         para.font.name, para.font.size, para.font.bold = FONT, Pt(size), bold
         para.font.color.rgb = RGBColor.from_string(color)
+        return shape
 
     for number, (section, title, content) in enumerate(pages(spec, report), 1):
         slide = book.slides.add_slide(book.slide_layouts[6])
@@ -192,8 +194,10 @@ def deck(path, spec, report):
         label(
             prefix + "section", f"{number:02d}     /     {section}", 0.76, 0.4, 10, 0.36, 14, accent, True
         )
-        title_size = 29 if len(title) <= 26 else 21 if len(title) <= 90 else 14
+        title_size = 29 if width(title) <= 48 else 21 if width(title) <= 90 else 14
         label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, title_size, INK, True)
+        if visual and illustrate(spec, report, section, content, prefix, box, label, accent):
+            content = []
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51
             highlight = i == 0 and section != SECTION
@@ -233,7 +237,9 @@ def deck(path, spec, report):
             10,
             INK,
         )
-    book.save(path)
+    if path is not None:
+        book.save(path)
+    return book
 
 
 def document(path, spec, report):
@@ -245,6 +251,10 @@ def document(path, spec, report):
         style.font.color.rgb = WordColor.from_string(accent if name == "Heading 1" else INK)
         style.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), FONT)
     doc.styles["Normal"].font.size = WordPt(10.5)
+    doc.styles["Normal"].paragraph_format.space_after = WordPt(5)
+    section = doc.sections[0]
+    section.top_margin = section.bottom_margin = WordPt(52)
+    section.left_margin = section.right_margin = WordPt(62)
     doc.add_heading(spec["title"], 0)
     doc.add_paragraph(spec["question"])
     for _, title, body in derivations(spec, report):
@@ -260,7 +270,12 @@ def document(path, spec, report):
         for k in [*spec["metrics"], *report["criteria"]]
         for n in [report["rows"][k]]
     ]:
-        for cell, value in zip(table.add_row().cells, fields):
+        row = table.add_row()
+        props = row._tr.get_or_add_trPr()
+        props.append(OxmlElement("w:cantSplit"))
+        if len(table.rows) == 1:
+            props.append(OxmlElement("w:tblHeader"))
+        for cell, value in zip(row.cells, fields):
             cell.text = value
     for _, title, body in criteria(report):
         doc.add_paragraph(title + "\n" + body)
@@ -284,9 +299,10 @@ def document(path, spec, report):
         for _, title, body in milestones(spec, report):
             doc.add_paragraph(title + "\n" + body).paragraph_format.keep_together = True
     doc.add_heading("Risks and follow-up", 1)
-    doc.add_paragraph(spec["challenge"])
-    doc.add_paragraph(spec["next"])
-    doc.add_paragraph("Process — " + " → ".join(spec["flow"]))
+    for index, text in enumerate((spec["challenge"], spec["next"], "Process — " + " → ".join(spec["flow"]))):
+        paragraph = doc.add_paragraph(text)
+        paragraph.paragraph_format.keep_together = True
+        paragraph.paragraph_format.keep_with_next = index < 2
     doc.sections[0].footer.paragraphs[0].text = "nexusmith    /    For discussion"
     doc.save(path)
 
@@ -302,8 +318,9 @@ def workbook(path, report):
         sheet.set_paper(9)
         sheet.fit_to_pages(1, 0)
         sheet.repeat_rows(0)
-        for col, width in enumerate((20, 38, 25, 22, 16, 65)):
-            sheet.set_column(col, col, width)
+        unit_width = max(25, max(width(node["unit"]) for node in report["rows"].values()) + 7)
+        for col, column_width in enumerate((20, 38, 25, unit_width, 19, 65)):
+            sheet.set_column(col, col, column_width)
         header = book.add_format({"bg_color": "#" + INK, "bold": True, "font_color": "white", "valign": "vcenter"})
         sheet.set_row(0, 28)
         sheet.write_row(
@@ -317,8 +334,8 @@ def workbook(path, report):
             cells[key] = f"C{i + 1}"
             source = node.get("source", ", ".join(node["basis_refs"]))
             # Leave room for wrapped references, including full-width Japanese text.
-            width = sum(1 if c.isascii() else 2 for c in source)
-            sheet.set_row(i, max(25, 16 * ((width + 49) // 50)))
+            lines = max((width(source) + 49) // 50, (width(node["label"]) + 28) // 29)
+            sheet.set_row(i, max(25, 17 * lines))
             style = {"font_name": FONT, "valign": "vcenter", "bg_color": "#" + (PALE if i % 2 else WHITE)}
             base = book.add_format(style)
             unit = node["unit"]
@@ -334,7 +351,7 @@ def workbook(path, report):
                 }
             )
             sheet.write_string(i, 0, node["ref"], base)
-            sheet.write_string(i, 1, node["label"], base)
+            sheet.write_string(i, 1, node["label"], book.add_format({**style, "text_wrap": True}))
             if node["exact"] is None:
                 sheet.write_string(i, 2, "Unverified", base)
             elif "op" in node:

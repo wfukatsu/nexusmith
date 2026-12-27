@@ -1,0 +1,641 @@
+{
+  "format": "nexusmith/strategy@1",
+  "project": "synthetic-modernization",
+  "owner": "Investment committee",
+  "period": "FY2027-FY2031",
+  "basis": "5-year JPY TCO excluding tax",
+  "tax": "excluding",
+  "facts": {
+    "F-001": {
+      "value": "450000000",
+      "unit": "JPY",
+      "label": "cost threshold",
+      "source": "Business requirements / cost",
+      "revision": 1
+    },
+    "F-002": {
+      "value": "10",
+      "unit": "points",
+      "label": "cost weight",
+      "source": "Meeting memo / cost",
+      "revision": 1
+    },
+    "F-003": {
+      "value": "100000000",
+      "unit": "JPY",
+      "label": "cost scale",
+      "source": "Meeting memo / cost",
+      "revision": 1
+    },
+    "F-004": {
+      "value": "48",
+      "unit": "months",
+      "label": "months threshold",
+      "source": "Business requirements / months",
+      "revision": 1
+    },
+    "F-005": {
+      "value": "1",
+      "unit": "points",
+      "label": "months weight",
+      "source": "Meeting memo / months",
+      "revision": 1
+    },
+    "F-006": {
+      "value": "12",
+      "unit": "months",
+      "label": "months scale",
+      "source": "Meeting memo / months",
+      "revision": 1
+    },
+    "F-007": {
+      "value": "9990",
+      "unit": "basis_points",
+      "label": "availability threshold",
+      "source": "Business requirements / availability",
+      "revision": 1
+    },
+    "F-008": {
+      "value": "1",
+      "unit": "points",
+      "label": "availability weight",
+      "source": "Meeting memo / availability",
+      "revision": 1
+    },
+    "F-009": {
+      "value": "10",
+      "unit": "basis_points",
+      "label": "availability scale",
+      "source": "Meeting memo / availability",
+      "revision": 1
+    },
+    "F-010": {
+      "value": "300000000",
+      "unit": "JPY",
+      "label": "Keep current platform",
+      "source": "Price sheet / retention",
+      "revision": 1
+    },
+    "F-011": {
+      "value": "0",
+      "unit": "months",
+      "label": "No migration",
+      "source": "Business requirements / retention exception",
+      "revision": 1
+    },
+    "F-012": {
+      "value": "9950",
+      "unit": "basis_points",
+      "label": "Existing service",
+      "source": "Contract / current SLA",
+      "revision": 1
+    },
+    "F-013": {
+      "value": "304000000",
+      "unit": "JPY",
+      "label": "Staged base before migration",
+      "source": "Price sheet / staged operation",
+      "revision": 1
+    },
+    "F-014": {
+      "value": "9995",
+      "unit": "basis_points",
+      "label": "Staged service",
+      "source": "Contract / staged SLA",
+      "revision": 1
+    },
+    "F-015": {
+      "value": "430000000",
+      "unit": "JPY",
+      "label": "Replacement all-in",
+      "source": "Price sheet / replacement",
+      "revision": 1
+    },
+    "F-016": {
+      "value": "24",
+      "unit": "months",
+      "label": "Replacement timing",
+      "source": "Contract / delivery",
+      "revision": 1
+    },
+    "F-017": {
+      "value": "9998",
+      "unit": "basis_points",
+      "label": "Replacement service",
+      "source": "Contract / replacement SLA",
+      "revision": 1
+    },
+    "F-018": {
+      "value": "1000000",
+      "unit": "JPY/months",
+      "label": "Parallel operation rate",
+      "source": "Price sheet / monthly overlap",
+      "revision": 1
+    },
+    "F-019": {
+      "value": "140000000",
+      "unit": "JPY",
+      "label": "Annual investment ceiling",
+      "source": "Business requirements / appropriation",
+      "revision": 1
+    },
+    "F-020": {
+      "value": "9",
+      "unit": "people",
+      "label": "Available staff",
+      "source": "Business requirements / staffing",
+      "revision": 1
+    },
+    "AS-021": {
+      "value": "6",
+      "unit": "months",
+      "label": "M01 duration",
+      "source": "Technical findings / delivery assumptions / M01",
+      "revision": 1
+    },
+    "AS-022": {
+      "value": "10000000",
+      "unit": "JPY",
+      "label": "M01 cost",
+      "source": "Technical findings / delivery assumptions / M01",
+      "revision": 1
+    },
+    "AS-023": {
+      "value": "3",
+      "unit": "people",
+      "label": "M01 people",
+      "source": "Technical findings / delivery assumptions / M01",
+      "revision": 1
+    },
+    "AS-024": {
+      "value": "0",
+      "unit": "months",
+      "label": "M01 delay",
+      "source": "Technical findings / delivery assumptions / M01",
+      "revision": 1
+    },
+    "AS-025": {
+      "value": "18",
+      "unit": "months",
+      "label": "M02 duration",
+      "source": "Technical findings / delivery assumptions / M02",
+      "revision": 1
+    },
+    "AS-026": {
+      "value": "16000000",
+      "unit": "JPY",
+      "label": "M02 cost",
+      "source": "Technical findings / delivery assumptions / M02",
+      "revision": 1
+    },
+    "AS-027": {
+      "value": "6",
+      "unit": "people",
+      "label": "M02 people",
+      "source": "Technical findings / delivery assumptions / M02",
+      "revision": 1
+    },
+    "AS-028": {
+      "value": "0",
+      "unit": "months",
+      "label": "M02 delay",
+      "source": "Technical findings / delivery assumptions / M02",
+      "revision": 1
+    },
+    "AS-029": {
+      "value": "4",
+      "unit": "months",
+      "label": "M03 duration",
+      "source": "Technical findings / delivery assumptions / M03",
+      "revision": 1
+    },
+    "AS-030": {
+      "value": "8000000",
+      "unit": "JPY",
+      "label": "M03 cost",
+      "source": "Technical findings / delivery assumptions / M03",
+      "revision": 1
+    },
+    "AS-031": {
+      "value": "4",
+      "unit": "people",
+      "label": "M03 people",
+      "source": "Technical findings / delivery assumptions / M03",
+      "revision": 1
+    },
+    "AS-032": {
+      "value": "0",
+      "unit": "months",
+      "label": "M03 delay",
+      "source": "Technical findings / delivery assumptions / M03",
+      "revision": 1
+    },
+    "AS-033": {
+      "value": "2",
+      "unit": "months",
+      "label": "M04 duration",
+      "source": "Technical findings / delivery assumptions / M04",
+      "revision": 1
+    },
+    "AS-034": {
+      "value": "8000000",
+      "unit": "JPY",
+      "label": "M04 cost",
+      "source": "Technical findings / delivery assumptions / M04",
+      "revision": 1
+    },
+    "AS-035": {
+      "value": "5",
+      "unit": "people",
+      "label": "M04 people",
+      "source": "Technical findings / delivery assumptions / M04",
+      "revision": 1
+    },
+    "AS-036": {
+      "value": "0",
+      "unit": "months",
+      "label": "M04 delay",
+      "source": "Technical findings / delivery assumptions / M04",
+      "revision": 1
+    },
+    "AS-037": {
+      "value": "3",
+      "unit": "months",
+      "label": "M05 duration",
+      "source": "Technical findings / delivery assumptions / M05",
+      "revision": 1
+    },
+    "AS-038": {
+      "value": "12000000",
+      "unit": "JPY",
+      "label": "M05 cost",
+      "source": "Technical findings / delivery assumptions / M05",
+      "revision": 1
+    },
+    "AS-039": {
+      "value": "4",
+      "unit": "people",
+      "label": "M05 people",
+      "source": "Technical findings / delivery assumptions / M05",
+      "revision": 1
+    },
+    "AS-040": {
+      "value": "0",
+      "unit": "months",
+      "label": "M05 delay",
+      "source": "Technical findings / delivery assumptions / M05",
+      "revision": 1
+    },
+    "AS-041": {
+      "value": "3",
+      "unit": "months",
+      "label": "M06 duration",
+      "source": "Technical findings / delivery assumptions / M06",
+      "revision": 1
+    },
+    "AS-042": {
+      "value": "6000000",
+      "unit": "JPY",
+      "label": "M06 cost",
+      "source": "Technical findings / delivery assumptions / M06",
+      "revision": 1
+    },
+    "AS-043": {
+      "value": "2",
+      "unit": "people",
+      "label": "M06 people",
+      "source": "Technical findings / delivery assumptions / M06",
+      "revision": 1
+    },
+    "AS-044": {
+      "value": "0",
+      "unit": "months",
+      "label": "M06 delay",
+      "source": "Technical findings / delivery assumptions / M06",
+      "revision": 1
+    }
+  },
+  "criteria": {
+    "cost": {
+      "owner": "CFO",
+      "reason": "Prioritize affordability over optional additional uptime.",
+      "limit": "F-001",
+      "weight": "F-002",
+      "scale": "F-003"
+    },
+    "months": {
+      "owner": "Program sponsor",
+      "reason": "Retire the legacy platform before support expires.",
+      "limit": "F-004",
+      "weight": "F-005",
+      "scale": "F-006"
+    },
+    "availability": {
+      "owner": "Service owner",
+      "reason": "Meet the contracted service floor.",
+      "limit": "F-007",
+      "weight": "F-008",
+      "scale": "F-009"
+    }
+  },
+  "options": [
+    {
+      "id": "retain",
+      "values": {
+        "cost": "F-010",
+        "months": "F-011",
+        "availability": "F-012"
+      },
+      "period": "FY2027-FY2031",
+      "basis": "5-year JPY TCO excluding tax",
+      "tax": "excluding"
+    },
+    {
+      "id": "stage",
+      "values": {
+        "cost": "F-013",
+        "availability": "F-014"
+      },
+      "period": "FY2027-FY2031",
+      "basis": "5-year JPY TCO excluding tax",
+      "tax": "excluding"
+    },
+    {
+      "id": "replace",
+      "values": {
+        "cost": "F-015",
+        "months": "F-016",
+        "availability": "F-017"
+      },
+      "period": "FY2027-FY2031",
+      "basis": "5-year JPY TCO excluding tax",
+      "tax": "excluding"
+    }
+  ],
+  "architecture": {
+    "method": "nexus-architect",
+    "source": "Technical findings / catalog",
+    "revision": 1,
+    "approved": true,
+    "disclosure": "internal",
+    "unassessed": [
+      "Live traffic",
+      "Vendor control plane"
+    ],
+    "allowed_contexts": [
+      "Order",
+      "Inventory",
+      "Accounting"
+    ],
+    "catalog": {
+      "schema_version": 1,
+      "generated_at": "2026-12-01T00:00:00Z",
+      "contexts": [
+        "Order",
+        "Inventory",
+        "Accounting"
+      ],
+      "events": [
+        {
+          "name": "OrderAccepted",
+          "scope": "published",
+          "publisher": {
+            "aggregate": "Order",
+            "bounded_context": "Order"
+          },
+          "consumers": [
+            {
+              "bounded_context": "Inventory",
+              "relationship": "customer-supplier",
+              "purpose": "Allocate inventory."
+            }
+          ],
+          "payload": [
+            "orderId"
+          ],
+          "delivery": "at-least-once",
+          "idempotency_key": "orderId",
+          "version": 1,
+          "evolution": "additive-only"
+        },
+        {
+          "name": "GoodsAllocated",
+          "scope": "published",
+          "publisher": {
+            "aggregate": "Stock",
+            "bounded_context": "Inventory"
+          },
+          "consumers": [
+            {
+              "bounded_context": "Accounting",
+              "relationship": "customer-supplier",
+              "purpose": "Recognize allocation."
+            }
+          ],
+          "payload": [
+            "orderId"
+          ],
+          "delivery": "at-least-once",
+          "idempotency_key": "orderId",
+          "version": 1,
+          "evolution": "additive-only"
+        }
+      ]
+    },
+    "findings": [
+      {
+        "event": "OrderAccepted",
+        "status": "verified",
+        "risk": "Repeated delivery could allocate stock twice.",
+        "step": "M02",
+        "target": "Validate deduplication by order ID.",
+        "owner": "Order owner"
+      },
+      {
+        "event": "GoodsAllocated",
+        "status": "verified",
+        "risk": "Missing receipts could delay financial close.",
+        "step": "M03",
+        "target": "Reconcile journal totals before business acceptance.",
+        "owner": "Controller"
+      }
+    ]
+  },
+  "migration": {
+    "option": "stage",
+    "dual_run_rate": "F-018",
+    "years": [
+      {
+        "budget": "F-019",
+        "staff": "F-020"
+      },
+      {
+        "budget": "F-019",
+        "staff": "F-020"
+      },
+      {
+        "budget": "F-019",
+        "staff": "F-020"
+      },
+      {
+        "budget": "F-019",
+        "staff": "F-020"
+      },
+      {
+        "budget": "F-019",
+        "staff": "F-020"
+      }
+    ],
+    "layers": {
+      "business": {
+        "current": "Manual order checks",
+        "target": "Business approval on exceptions",
+        "step": "M04"
+      },
+      "data": {
+        "current": "Separate stock journals",
+        "target": "Reconciled event journal",
+        "step": "M03"
+      },
+      "application": {
+        "current": "Coupled order processor",
+        "target": "Idempotent consumer",
+        "step": "M02"
+      },
+      "infrastructure": {
+        "current": "Single cutover environment",
+        "target": "Isolated parallel environments",
+        "step": "M01"
+      }
+    },
+    "steps": [
+      {
+        "id": "M01",
+        "stage": "other",
+        "name": "Prepare landing zone",
+        "owner": "Platform lead",
+        "after": [],
+        "purpose": "Isolate test data",
+        "effect": "Repeatable deployments",
+        "done": "Restore drill passes",
+        "stop": "Isolation fails",
+        "duration": "AS-021",
+        "cost": "AS-022",
+        "people": "AS-023",
+        "delay": "AS-024"
+      },
+      {
+        "id": "M02",
+        "stage": "migration",
+        "name": "Move order processing",
+        "owner": "Order owner",
+        "after": [
+          "M01"
+        ],
+        "purpose": "Separate order processing",
+        "effect": "Independent releases",
+        "done": "Duplicate events suppressed",
+        "stop": "Orders lost or duplicated",
+        "duration": "AS-025",
+        "cost": "AS-026",
+        "people": "AS-027",
+        "delay": "AS-028"
+      },
+      {
+        "id": "M03",
+        "stage": "reconciliation",
+        "name": "Reconcile journals",
+        "owner": "Controller",
+        "after": [
+          "M02"
+        ],
+        "purpose": "Compare source and target",
+        "effect": "Traceable balances",
+        "done": "All variances explained",
+        "stop": "Unresolved posting mismatch",
+        "duration": "AS-029",
+        "cost": "AS-030",
+        "people": "AS-031",
+        "delay": "AS-032"
+      },
+      {
+        "id": "M04",
+        "stage": "acceptance",
+        "name": "Business acceptance",
+        "owner": "Operations lead",
+        "after": [
+          "M03"
+        ],
+        "purpose": "Validate end-to-end workflows",
+        "effect": "Accepted service",
+        "done": "Process owners approve",
+        "stop": "Critical workflow blocked",
+        "duration": "AS-033",
+        "cost": "AS-034",
+        "people": "AS-035",
+        "delay": "AS-036"
+      },
+      {
+        "id": "M05",
+        "stage": "rollback",
+        "name": "Protect rollback window",
+        "owner": "Service owner",
+        "after": [
+          "M04"
+        ],
+        "purpose": "Keep fallback viable",
+        "effect": "Safe recovery",
+        "done": "Recovery drills pass",
+        "stop": "Restore deadline missed",
+        "duration": "AS-037",
+        "cost": "AS-038",
+        "people": "AS-039",
+        "delay": "AS-040"
+      },
+      {
+        "id": "M06",
+        "stage": "retirement",
+        "name": "Retire legacy system",
+        "owner": "Program sponsor",
+        "after": [
+          "M05"
+        ],
+        "purpose": "Remove duplicate operation",
+        "effect": "Avoid overlap charges",
+        "done": "Archives and deletion approved",
+        "stop": "Retention exception remains",
+        "duration": "AS-041",
+        "cost": "AS-042",
+        "people": "AS-043",
+        "delay": "AS-044"
+      }
+    ]
+  },
+  "sensitivity": [
+    {
+      "name": "Allow current uptime",
+      "ref": "F-007",
+      "value": "9950"
+    },
+    {
+      "name": "Earlier deadline",
+      "ref": "F-004",
+      "value": "30"
+    },
+    {
+      "name": "Alternative price correction",
+      "ref": "F-015",
+      "value": "380000000"
+    },
+    {
+      "name": "Small price correction",
+      "ref": "F-015",
+      "value": "429000000"
+    },
+    {
+      "name": "Migration slips 15 months",
+      "ref": "AS-028",
+      "value": "15"
+    }
+  ]
+}

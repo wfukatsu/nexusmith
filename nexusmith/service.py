@@ -14,6 +14,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
+from . import assurance, handover
 from .brief import (
     Problem,
     compute,
@@ -82,6 +83,7 @@ def verify(workspace, state):
         bundle["hashes"],
         legacy="template" not in bundle,
         prior_template=bundle.get("template") == "en-v1",
+        prior_visual=not bundle.get("visuals"),
     )
     if bundle["rev"] != state["content_rev"]:
         problems.append({"code": "STALE_REVISION"})
@@ -149,9 +151,10 @@ def challenge(state, key):
         info["files"] = state["bundle"]
         info["audience"] = state["audience"]
     if key == "handover":
-        require(state.get("review") and not state["review"]["issues"], "REVIEW_REQUIRED")
+        require(assurance.current(state), "REVIEW_REQUIRED")
         info["review"] = state["review"]
         info["submissions"] = state["submissions"]
+        info["inventory"] = handover.inventory(state)
     if key == "question":
         info["startup"] = state.get("startup")
     return digest(info), info
@@ -213,6 +216,7 @@ def start(s, r):
         tasks={},
         submissions={},
         executions={},
+        recipients=[],
         review=None,
         bundle=None,
         package=None,
@@ -347,6 +351,9 @@ def require_readback(issues):
 
 
 def produce(workspace, s, r):
+    from .dissent import require_settled
+
+    require_settled(s)
     report = result(s)
     require_current_selection(report)
     require(
@@ -399,6 +406,7 @@ def produce(workspace, s, r):
     bundle = {
         "directory": directory,
         "template": "en-v2",
+        "visuals": True,
         "rev": rev,
         "hashes": {f: digest(b) for f, b in data.items()},
         "media": media,
@@ -433,7 +441,10 @@ def review(workspace, s, r):
     )
     issues = verify(workspace, s)
     level = "L1"
-    if r["min_independence"] == "L2" and not issues:
+    required = assurance.minimum(s, r["min_independence"])
+    if required in ("L3", "L4"):
+        s["required_independence"] = required
+    if required != "L1" and not issues:
         files = workspace.files(s["bundle"])
         if {k: digest(v) for k, v in files.items()} != s["bundle"]["hashes"]:
             raise Problem("STALE_ARTIFACT", status="conflict")
@@ -456,21 +467,34 @@ def review(workspace, s, r):
                     level = "L2"
             except (OSError, subprocess.SubprocessError):
                 pass
-    if r["min_independence"] != level:
+    proof = None
+    if level == "L2" and required in ("L3", "L4"):
+        proof = assurance.attestation(s, required)
+        if proof:
+            level = required
+            if proof["decision"] != "approve":
+                issues.append({"code": "REVIEW_REJECTED"})
+    if required != level:
         issues.append({"code": "INDEPENDENCE_UNVERIFIED"})
     s["review_count"] += 1
     record = {
         "ref": f"REV-{s['review_count']:03}@1",
         "level": level,
         "issues": issues,
-        "scope": "numeric" if level == "L2" else "self",
+        "scope": "all" if proof else "numeric" if level == "L2" else "self",
+        "required": required,
+        "revision": s["content_rev"],
+        "unverified": [] if proof else ["independence"] if required != level else ["external_review"],
         "run_id": next_op(),
         "target_refs": r["target_refs"],
         "hashes": s["bundle"]["hashes"],
     }
+    if proof:
+        record["attestation"] = proof
     s.update(review=record, package=None)
+    s["confirmations"].pop("handover", None)
     reviewers = {v["role"]: v["run_ref"] for v in s["submissions"].values() if v["role"] in ("Q01", "Q04")}
-    if level == "L2" and not issues and not blockers(s) and len(reviewers) == 2:
+    if level != "L1" and not issues and not blockers(s) and len(reviewers) == 2:
         for item in s.get("objections", []):
             if not item.get("resolved") and item.get("corrections") and item["opened"] < s["content_rev"]:
                 item["resolved"] = {
@@ -483,6 +507,10 @@ def package(workspace, s, r):
     require(s.get("bundle") and s["audience"] == r["audience"], "INVALID_REFERENCE")
     bundle = s["bundle"]
     reasons = verify(workspace, s)
+    visual = s.get("visual_qa")
+    if visual and (visual["status"] != "checked" or visual["rev"] != s["content_rev"]
+                   or visual["hashes"] != bundle["hashes"]):
+        reasons.append({"code": "VISUAL_RECHECK_REQUIRED"})
     if any(not obj.get("resolved") for obj in s.get("objections", [])):
         reasons.append({"code": "REBUTTAL_REQUIRED"})
     if s["mode"] != "Auto":
@@ -490,18 +518,15 @@ def package(workspace, s, r):
     if s["mode"] == "Strict":
         gate(s, "plan", "production", "review")
     review = s.get("review")
-    if not review or review["ref"] not in r["review_refs"] or review["issues"] or review["level"] == "L1":
+    if not review or review["ref"] not in r["review_refs"] or not assurance.current(s):
         reasons.append({"code": "INDEPENDENCE_UNVERIFIED"})
     if set(r["required_files"]) != set(bundle["hashes"]) or set(r["artifact_refs"]) != set(
         bundle["refs"].values()
     ):
         reasons.append({"code": "INCOMPLETE_PACKAGE"})
-    if r["audience"] != "internal" and (
-        s["brief"].get("scope") != "customer"
-        or any(i["scope"] != "customer" for i in s.get("imports", {}).values())
-        or any(v["scope"] != "customer" for v in result(s)["rows"].values())
-    ):
-        reasons.append({"code": "SCOPE_DENIED"})
+    if not any(issue["code"] == "SOURCE_UNVERIFIED" for issue in reasons):
+        inventory = handover.manifest(workspace, s)
+        reasons.extend(inventory["issues"])
     if (
         blockers(s)
         or s["tasks"].keys() - s["submissions"].keys()
@@ -520,13 +545,12 @@ def package(workspace, s, r):
             reasons.append({"code": "STALE_ARTIFACT"})
     s["package"] = {"status": "held" if reasons else "ready", "issues": reasons}
     if not reasons:
-        s["package"]["directory"] = workspace.write_files(files, s["content_rev"])
-        copied = workspace.files(dict(bundle, directory=s["package"]["directory"]))
-        require(
-            {k: digest(v) for k, v in copied.items()} == bundle["hashes"],
-            "READBACK_FAILED",
-            status="failed",
+        attachments = {name: files[name] for name in inventory["attachments"]}
+        s["package"].update(
+            directory=workspace.write_files(attachments, s["content_rev"]),
+            manifest=inventory, hashes=inventory["attachments"],
         )
+        require(handover.valid_package(workspace, s), "READBACK_FAILED", status="failed")
     return s["package"], True
 
 
@@ -578,6 +602,10 @@ def status(workspace, s):
             questions=[], findings=[], criteria={}, verdict="unknown",
         )
         return info, False
+    if s.get("visual_qa"):
+        info["visual_qa"] = {
+            key: s["visual_qa"][key] for key in ("rev", "status", "report", "issue_count")
+        }
     if s["brief"]:
         report = result(s)
         if report.get("ranking"):
@@ -588,18 +616,13 @@ def status(workspace, s):
             findings=report["findings"],
             criteria=report["criteria"],
         )
-    if info.get("package") and (
-        verify(workspace, s)
-        or (
-            info["package"].get("directory")
-            and {
-                k: digest(v)
-                for k, v in workspace.files(
-                    dict(s["bundle"], directory=info["package"]["directory"])
-                ).items()
-            }
-            != s["bundle"]["hashes"]
-        )
+    if s.get("review") and not s["review"]["issues"] and (
+        s.get("required_independence") or s.get("authority")
+    ) and (not assurance.current(s) or verify(workspace, s)):
+        info["review"] = dict(s["review"], issues=[{"code": "INDEPENDENCE_UNVERIFIED"}])
+        info["confirmations"].pop("handover", None)
+    if (info.get("package") or {}).get("status") == "ready" and (
+        verify(workspace, s) or not handover.valid_package(workspace, s)
     ):
         info["package"] = {"status": "held"}
     return info, False
@@ -749,6 +772,10 @@ class Service:
             require(not source_holds(self.workspace, s) and not blockers(s), "RECHECK_REQUIRED")
         if key == "handover":
             require(all(obj.get("resolved") for obj in s.get("objections", [])), "REBUTTAL_REQUIRED")
+            findings = handover.manifest(self.workspace, s)["issues"]
+            if findings:
+                first = findings[0]
+                raise Problem(first["code"], first.get("file", "") + "#" + first.get("path", ""))
             require(not verify(self.workspace, s), "RECHECK_REQUIRED")
         require(
             self.confirm and self.confirm(key, dict(info, response=r["response"])),

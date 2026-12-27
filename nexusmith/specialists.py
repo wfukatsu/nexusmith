@@ -123,6 +123,10 @@ def inputs(state, task_ref, report, files=None):
     }
     if spec.get("roadmap"):
         packet["roadmap"] = spec["roadmap"]
+    if phase in ("synthesis", "challenge") and state.get("dissent"):
+        from .dissent import current
+
+        packet["dissent"] = current(state)
     if state.get("knowledge"):
         from .organization import invalid_knowledge
 

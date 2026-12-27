@@ -167,7 +167,8 @@ def summarize(data):
         "human_minutes": times if enough else None,
         "model_minutes": total("model_minutes"),
         "wait_minutes": total("wait_minutes"),
-        "measured_yen": total("yen"),
+        "measured_yen": None if data["fictional"] else total("yen"),
+        "simulated_yen": total("yen") if data["fictional"] else None,
         "unpriced": sum(c["yen"] is None for c in matched),
         "major_omissions": total("major"),
         "quality_means": [round(total(k) / len(matched), 2) for k in ("quality_before", "quality_after")]

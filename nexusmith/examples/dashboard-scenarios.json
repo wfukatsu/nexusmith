@@ -1,0 +1,15 @@
+{
+  "downside": {
+    "note": "Fictional lower demand in both years",
+    "inputs": {
+      "AS-008": {"value": "55", "basis": "Fictional demand floor, year 1"},
+      "AS-016": {"value": "55", "basis": "Fictional demand floor, year 2"}
+    }
+  },
+  "upside": {
+    "note": "Fictional zero cost of capital",
+    "inputs": {
+      "AS-002": {"value": "0", "basis": "Fictional treasury guidance, no discounting"}
+    }
+  }
+}

@@ -84,9 +84,16 @@ def unique(pairs):
     return dict(pairs)
 
 
+def finite_number(text):
+    value = float(text)
+    require(math.isfinite(value))
+    return value
+
+
 def decode(raw):
     require(len(raw) <= 2_000_000)
-    return json.loads(raw, object_pairs_hook=unique, parse_constant=lambda _: require(False))
+    return json.loads(raw, object_pairs_hook=unique, parse_float=finite_number,
+                      parse_constant=lambda _: require(False))
 
 
 def encoded(value):

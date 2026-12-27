@@ -160,6 +160,30 @@ class Workspace:
                 status="denied",
             )
 
+    def check_review_replay(self, state, snapshot, request):
+        """A cached success is evidence about a particular review, never a fresh grant."""
+        from . import assurance, handover
+        from .service import gate, verify
+
+        review = snapshot.get("review") or {}
+        if review.get("level") in ("L3", "L4") and not review.get("issues"):
+            require(
+                review == state.get("review") and assurance.current(state) and not verify(self, state),
+                "RECHECK_REQUIRED", status="denied",
+            )
+        if (snapshot.get("package") or {}).get("status") == "ready":
+            require(
+                snapshot["package"] == state.get("package") and handover.valid_package(self, state),
+                "PACKAGE_NOT_READY", status="denied",
+            )
+        if request.get("challenge_id") == "handover" and request.get("response") == "approve":
+            require(
+                snapshot["confirmations"].get("handover") == state["confirmations"].get("handover")
+                and not handover.manifest(self, state)["issues"],
+                "RECHECK_REQUIRED", status="denied",
+            )
+            gate(state, "handover")
+
     def prior_resources(self, state):
         """Recover file/version pairs for cases written before receipts tracked prior copies."""
         imports = state.get("imports", {})
@@ -262,8 +286,9 @@ class Workspace:
                         expected == ([operation_id, intent] if self.private_metadata else intent),
                         "OPERATION_CONFLICT", status="conflict",
                     )
-                    if state.get("imports") or state.get("knowledge"):
-                        self.check_replay(state, self.unpack(previous["snapshot"]))
+                    snapshot = self.unpack(previous["snapshot"])
+                    self.check_replay(state, snapshot)
+                    self.check_review_replay(state, snapshot, req)
                     receipt = self.unpack(previous["receipt"])
                     require(actor == access(state, permission), "GRANT_CHANGED", status="denied")
                     return receipt

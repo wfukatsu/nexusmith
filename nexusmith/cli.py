@@ -30,24 +30,40 @@ def parser():
     )
     commands = root.add_subparsers(dest="command", required=True)
     from . import (
+        advice_pack,
+        assurance,
         bridge,
+        dashboard,
         discovery,
         distribution,
         evaluation,
+        film,
         finance,
         knowledge,
+        media_set,
+        model_scene,
         organization,
         outcomes,
         protection,
         prototype,
+        readiness,
         resources,
+        strategy,
         telemetry,
+        ux_trial,
+        visual_qa,
     )
     from .refresh import refresh
 
     for module in (
+        advice_pack,
+        assurance,
+        dashboard,
         discovery,
         knowledge,
+        media_set,
+        film,
+        model_scene,
         protection,
         resources,
         finance,
@@ -57,6 +73,10 @@ def parser():
         outcomes,
         prototype,
         distribution,
+        readiness,
+        strategy,
+        ux_trial,
+        visual_qa,
     ):
         module.configure(commands)
 

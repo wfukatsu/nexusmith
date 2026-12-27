@@ -14,6 +14,7 @@ from .edits import elements
 from .inspection import check_book, inspect, safe_office
 from .render import render
 from .service import Service, request
+from .visuals import refresh_graphics
 from .workspace import Workspace
 
 
@@ -43,10 +44,12 @@ def office_text(name, baseline, current, fresh):
     updates = {k: new[k] for k in new if old[k] != new[k]}
     for k, v in updates.items():
         require(live[k] in (old[k], v), "MERGE_REQUIRED", name + "#" + k, status="conflict")
+    if ppt:
+        current, marks = refresh_graphics(baseline, current, fresh)
+        updates = {k: v for k, v in updates.items() if not k.startswith("visual.")}
+        return elements(name, current, updates)[1] if updates else current, sorted([*updates, *marks])
     if not updates:
         return current, []
-    if ppt:
-        return elements(name, current, updates)[1], sorted(updates)
     doc = Document(BytesIO(current))
     paragraphs = word_map(doc)
     for key, text in updates.items():
@@ -156,7 +159,15 @@ def update(workspace, state, fresh, report):
         not inspect(fresh, state["brief"], report, state["content_rev"], previous["media"]),
         "RECHECK_REQUIRED",
     )
+    extra = {}
+    if previous["media"]:
+        from .media_set import impact
+
+        extra["media_elements"] = impact(
+            saved["spec"], old, previous["rev"], state["brief"], report, state["content_rev"]
+        )
     return {
+        **extra,
         "changes": changes,
         "intent": digest(
             [state["content_rev"], state["brief"], {n: digest(b) for n, b in current.items()}, changes]

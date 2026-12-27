@@ -112,7 +112,7 @@ def operation_permission(state, req):
     action = req["action"]
     if action in ("project.open", "project.status", "project.resume"):
         return "read"
-    if action in ("approval.record", "decision.record", "package.prepare", "artifact.confirm_merge"):
+    if action in ("approval.record", "decision.record", "package.prepare", "artifact.confirm_merge", "handover.plan"):
         return "approve"
     if action == "review.run" or (
         action == "task.run"
@@ -151,6 +151,10 @@ def approved_knowledge(grant):
         ):
             continue
         entries[item["ref"]] = {k: item[k] for k in ("ref", "scope", "procedure", "expires")}
+        # Keep a binding to the review, not the identities or test details in the reusing project.
+        entries[item["ref"]]["review_binding"] = digest(
+            {key: item[key] for key in ("owner", "reviewer", "approver", "test")}
+        )
         if "approval_digest" in item:
             require(
                 isinstance(item["approval_digest"], str)
@@ -181,6 +185,9 @@ def enroll(state, policy):
     authority = validate_authority(policy["authority"])
     state.update(authority=authority, authors=[], actors=[])
     grant = access(state, "edit")
+    if "minimum_review" in grant:
+        require(grant["minimum_review"] in ("L2", "L3", "L4"), "GRANT_DENIED", status="denied")
+        state["required_independence"] = grant["minimum_review"]
     approved = approved_knowledge(grant)
     refs = policy.get("knowledge", [])
     require(isinstance(refs, list) and set(refs) <= approved.keys(), "INACTIVE_KNOWLEDGE", status="denied")

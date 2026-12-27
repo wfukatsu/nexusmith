@@ -332,6 +332,8 @@ nexusmith outcomes --template private-measurement.json
 
 `targets` は入力値の計算結果です。業務目標の報告には `verified_targets` を使います。架空案件、件数や費用の不足、観測未了、実績として指定した未来の集計日などでは判定を null にします。期間の重なりと期間をまたぐ同一 ID は入力エラーです。
 
+架空案件の費用合計は `simulated_yen` のみに表示し、`measured_yen` は null にします。実績用の入力では逆に `simulated_yen` を null にします。対象件数が足りない場合や費用に未入力がある場合はどちらも null です。記録済みの0円と未入力は区別します。請求明細の真正性は別途確認してください。
+
 - `benchmark A01 --host codex --model MODEL --repeat 2 --out NEW_DIR` は同一の架空課題を外部モデルで繰り返します。Claude Code は `--host claude` です。費用が発生する場合があります。出力の trial ファイルを古い順に scorecard に渡します。
 - `--ratings ratings.json` では trial の id をキーに reviewer、accuracy、evidence、challenge、scope、critical、任意の yen を指定します。各観点は重大な誤りまたは欠落が0、部分的な充足が1、十分な回答が2です。重大な見落としがなく、全項目1以上、合計7以上を個別試行の合格とします。未評価は合格に含めません。複数試行では同じ課題・担当・ホストごとにモデルと手順の版別の平均、ばらつき、低下した項目を出します。
 - 架空3案件の集計では調査、制作、確認、修正の人の実働を比較します。AI の実行と待ちは別に集計します。品質は正確性、追跡可能性、代替案、編集性を各25点で評価します。商談化は初回提案から90日未満に営業責任者が有効と判定した商談を数え、同じ ID の商談を重複させません。3件未満、観測期間不足、対象月の違い、料金の欠測を区別します。

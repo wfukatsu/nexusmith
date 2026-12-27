@@ -1,0 +1,191 @@
+{
+  "format": "nexusmith/film-input@1",
+  "title": "Modular Edge Cooling Bay Overview",
+  "audience": "customer",
+  "purpose": "customer_proposal",
+  "as_of": "2026-12-27",
+  "video": {
+    "width": 1280,
+    "height": 720,
+    "fps": 24,
+    "audio": "none",
+    "music": false,
+    "real_people": false
+  },
+  "evidence": {
+    "F-101@1": {
+      "label": "Rack height",
+      "value": "2000",
+      "unit": "mm",
+      "display": "2000 mm",
+      "dimension_group": "length",
+      "scope": "customer",
+      "allowed_purposes": ["customer_proposal", "internal_review"],
+      "source": "Fictional Rack Series-42 datasheet rev 1, p.2"
+    },
+    "F-103@1": {
+      "label": "Cooler width",
+      "value": "400",
+      "unit": "mm",
+      "display": "400 mm",
+      "dimension_group": "length",
+      "scope": "customer",
+      "allowed_purposes": ["customer_proposal", "internal_review"],
+      "source": "Fictional In-Row Cooler IC-400 spec sheet rev 1, table 1"
+    },
+    "F-105@1": {
+      "label": "Cooling capacity",
+      "value": "18",
+      "unit": "kW",
+      "display": "18 kW",
+      "dimension_group": "power",
+      "scope": "customer",
+      "allowed_purposes": ["customer_proposal", "internal_review"],
+      "source": "Fictional In-Row Cooler IC-400 thermal rating rev 1"
+    },
+    "AS-205@1": {
+      "label": "Estimated payback",
+      "value": "14",
+      "unit": "month",
+      "display": "14 months",
+      "dimension_group": "duration",
+      "scope": "customer",
+      "allowed_purposes": ["customer_proposal", "internal_review"],
+      "source": "Fictional warehouse pilot cost model rev 1"
+    }
+  },
+  "assets": {
+    "AST-LAYOUT": {
+      "name": "Synthetic Bay Footprint Diagram Card",
+      "kind": "diagram_card",
+      "contains_real_people": false,
+      "contains_music": false,
+      "file": null,
+      "rights": {
+        "status": "licensed",
+        "license": "MIT",
+        "allowed_audiences": ["internal", "customer"],
+        "allowed_purposes": ["internal_review", "customer_proposal"],
+        "expires_on": "2028-01-01",
+        "attribution": "Generated locally by nexusmith"
+      }
+    },
+    "AST-THERMAL": {
+      "name": "Synthetic Airflow Capacity Diagram Card",
+      "kind": "diagram_card",
+      "contains_real_people": false,
+      "contains_music": false,
+      "file": null,
+      "rights": {
+        "status": "licensed",
+        "license": "MIT",
+        "allowed_audiences": ["internal", "customer"],
+        "allowed_purposes": ["internal_review", "customer_proposal"],
+        "expires_on": "2028-01-01",
+        "attribution": "Generated locally by nexusmith"
+      }
+    },
+    "AST-TIMELINE": {
+      "name": "Synthetic Rollout Payback Card",
+      "kind": "diagram_card",
+      "contains_real_people": false,
+      "contains_music": false,
+      "file": null,
+      "rights": {
+        "status": "licensed",
+        "license": "MIT",
+        "allowed_audiences": ["internal", "customer"],
+        "allowed_purposes": ["internal_review", "customer_proposal"],
+        "expires_on": "2028-01-01",
+        "attribution": "Generated locally by nexusmith"
+      }
+    }
+  },
+  "scenes": [
+    {
+      "id": "SHOT-01",
+      "order": 1,
+      "goal": "Introduce the bay footprint and verified rack height",
+      "audience": "customer",
+      "duration_s": 2.0,
+      "timeline_order": 1,
+      "timeline_label": "Phase 1: Site survey (2027-Q1)",
+      "evidence_refs": ["F-101@1"],
+      "asset_refs": ["AST-LAYOUT"],
+      "displayed_values": [
+        {"ref": "F-101@1", "label": "Rack height", "text": "2000 mm", "unit": "mm"}
+      ],
+      "subtitles": [
+        {
+          "id": "SUB-01-1",
+          "start_s": 0.1,
+          "end_s": 1.9,
+          "text": "Phase 1 verifies the 2000 mm primary rack footprint.",
+          "refs": ["F-101@1"]
+        }
+      ],
+      "visual": {
+        "theme": "navy",
+        "heading": "Bay Footprint & Rack Envelope",
+        "diagram": "layout"
+      }
+    },
+    {
+      "id": "SHOT-02",
+      "order": 2,
+      "goal": "Show in-row cooler width and thermal rating",
+      "audience": "customer",
+      "duration_s": 2.0,
+      "timeline_order": 2,
+      "timeline_label": "Phase 2: Cooling install (2027-Q2)",
+      "evidence_refs": ["F-103@1", "F-105@1"],
+      "asset_refs": ["AST-THERMAL"],
+      "displayed_values": [
+        {"ref": "F-103@1", "label": "Cooler width", "text": "400 mm", "unit": "mm"},
+        {"ref": "F-105@1", "label": "Cooling capacity", "text": "18 kW", "unit": "kW"}
+      ],
+      "subtitles": [
+        {
+          "id": "SUB-02-1",
+          "start_s": 0.1,
+          "end_s": 1.9,
+          "text": "The 400 mm in-row cooler supplies 18 kW of capacity.",
+          "refs": ["F-103@1", "F-105@1"]
+        }
+      ],
+      "visual": {
+        "theme": "teal",
+        "heading": "In-Row Cooling Module",
+        "diagram": "airflow"
+      }
+    },
+    {
+      "id": "SHOT-03",
+      "order": 3,
+      "goal": "Summarize pilot payback target and next confirmation",
+      "audience": "customer",
+      "duration_s": 2.0,
+      "timeline_order": 3,
+      "timeline_label": "Phase 3: Pilot review (2027-Q3)",
+      "evidence_refs": ["AS-205@1"],
+      "asset_refs": ["AST-TIMELINE"],
+      "displayed_values": [
+        {"ref": "AS-205@1", "label": "Estimated payback", "text": "14 months", "unit": "month"}
+      ],
+      "subtitles": [
+        {
+          "id": "SUB-03-1",
+          "start_s": 0.1,
+          "end_s": 1.9,
+          "text": "Estimated payback is 14 months pending site duct check.",
+          "refs": ["AS-205@1"]
+        }
+      ],
+      "visual": {
+        "theme": "slate",
+        "heading": "Pilot Payback & Open Checks",
+        "diagram": "timeline"
+      }
+    }
+  ]
+}

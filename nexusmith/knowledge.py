@@ -160,7 +160,7 @@ def screen(args):
                         expected = {k: row[k] for k in ("ref", "scope", "procedure", "expires")}
                         expected.update(approval_digest=result["approval_digest"])
                         require(
-                            entry == expected and any(
+                            entry and all(entry.get(key) == value for key, value in expected.items()) and any(
                                 item["ref"] == row["ref"]
                                 and item["owner"] == args.owner
                                 and item["reviewer"] == record["reviewer"]
@@ -193,7 +193,8 @@ def impact(args):
             entry = state["knowledge"][args.ref]
             issuer = state["authority"]
             versions.add(digest([
-                issuer["issuer"], issuer["public_key"], entry["procedure"], entry.get("approval_digest")
+                issuer["issuer"], issuer["public_key"], entry["procedure"], entry.get("approval_digest"),
+                entry.get("review_binding"), entry["scope"], entry["expires"],
             ]))
             uses[state["project_uid"]] = {
                 "revision": state["content_rev"],
