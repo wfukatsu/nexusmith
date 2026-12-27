@@ -70,7 +70,7 @@ def explorer(state):
 def prototype(args):
     w = Workspace(args.workspace)
     s = w.read()
-    access(s, "read" if args.check else "export")
+    grant = access(s, "read" if args.check else "export")
     require(s.get("bundle", {}).get("media") and not verify(w, s), "VERIFIED_MEDIA_REQUIRED")
     files = {
         k: v for k, v in w.files(s["bundle"]).items() if k in ("scene.json", "model.obj", "comparison.mp4")
@@ -80,9 +80,9 @@ def prototype(args):
     if args.check:
         for name, data in files.items():
             require(read_local(args.check, name) == data, "STALE_PROTOTYPE", name)
-        check_output(w, s, "read")
+        require(check_output(w, s, "read") == grant, "GRANT_CHANGED", status="denied")
     else:
-        write_output(w, s, args.out, files)
+        write_output(w, s, args.out, files, grant)
     return {"revision": s["content_rev"], "files": list(files), "plaintext": True, "checked": bool(args.check)}
 
 

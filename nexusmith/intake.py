@@ -132,9 +132,11 @@ def table_context(header, values, locator, header_at):
 
 
 def extract(workspace, name, offset, language="eng"):
-    state = workspace.read()
-    from .resources import expired
+    from .organization import access
+    from .resources import unavailable
 
+    state = workspace.read()
+    grant = access(state)
     imports = state.get("imports", {})
     linked = [i for i in imports.values() if i["file"].casefold() == name.casefold()]
     for key, pairs in workspace.prior_resources(state).items():
@@ -143,14 +145,7 @@ def extract(workspace, name, offset, language="eng"):
 
     def allowed():
         require(
-            not any(
-                expired(i)
-                or i["revoked"]
-                or i.get("interrupted")
-                or i.get("unconfirmed")
-                or i.get("pending_targets")
-                for i in linked
-            ),
+            not any(unavailable(i) for i in linked),
             "SOURCE_UNVERIFIED",
             status="denied",
         )
@@ -202,6 +197,7 @@ def extract(workspace, name, offset, language="eng"):
         status="denied",
     )
     allowed()
+    require(access(current) == grant, "GRANT_CHANGED", status="denied")
     return {
         "trust": "untrusted_data",
         "project_uid": state["project_uid"],

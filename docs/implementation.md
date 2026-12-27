@@ -173,6 +173,13 @@ nexusmith retention-audit "$storage" --baseline "$audit/before.json" > "$audit/a
 
 ### 中断と権限変更
 
+登録済みの資料を再確認するときは、照会を始める前に案件で次の操作を行います。コネクタはホスト側で実行します。CLI は外部サービスに直接接続しません。
+
+1. `source-check PROJECT --begin` を実行します。Drive・Box・GitHub・GitLab の登録済み資料を保留し、`result` に照会 ID、開始時刻、対象一覧を返します。メールと Slack は含みません。
+2. 認証されたホストで `targets` の各資料を照会します。対象ごとに案件、サービス、アカウント、原本 ID をそのまま引き継ぎ、下記の形式で観測時刻と結果を加えます。タイムアウトは status 0 とし、200 のときだけ version を指定します。
+3. `{"id":"<照会ID>","observations":[...]}` を案件の inbox に置き、`source-check PROJECT --finish batch.json` で反映します。暗号化案件の受け渡しには `ingest` を使います。全件を一括で照合し、欠落、重複、別案件、開始前の観測、古い照会 ID があれば保留を維持します。
+4. 中断時は `--begin` からやり直します。`events` に変更と影響先、`held` に保留中の外部原本が残ります。失効や変更後は同版の照会に成功しても再開できません。最新の観測より後の取得記録を用意し、失効後は再付与を確認します。
+
 Drive・Box・GitHub・GitLab では、認証済みホストが登録済みの原本に対して版を照会し、結果だけを `receive PROJECT lookup.json --observe` に渡せます。次の項目だけを案件の inbox に保存します。認証情報、応答本文、原本のコピーは不要です。
 
 ```json
@@ -276,6 +283,8 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 - `knowledge-screen FILE --review NEW_DIR/review.json --owner OWNER` は候補と審査票を照合します。別の審査担当者が `reviewer`、固有名詞・数値・識別子・語句の組み合わせの各判定（問題がなければ true）、指摘の配列 `findings` を記入します。指摘なしは空配列にします。出力には指摘の本文や個人名を含めません。全件合格後も `approval_required` です。入力した担当者名の比較は本人確認を代行しません。
 - 審査票の照合時に `--approval-pack NEW_DIR` を追加すると、全項目合格時だけ別の担当者のための `approval.json` を作成します。承認者は `approver` と `decision`（`approve` または `reject`）を記入し、承認する場合は版付きの `ref`、対象グループの `scope`、有効期限の `expires`（Unix 秒）も指定します。元の審査票と同じ引数に `--approval NEW_DIR/approval.json` を追加して再照合します。手順・審査票・作成者の変更や兼任は拒否します。承認票だけでは利用できず、本人確認後に管理者が署名付き権限を発行する必要があります。
 - `knowledge-impact guide@2 PROJECT_A PROJECT_B` は指定した各案件で権限と現在の版を確認し、利用先の案件 UID、版、影響するファイル、保留状態を返します。対象の一覧は管理者が管理し、未指定の保管領域は探索しません。
+- 審査と承認を案件の権限に照合するには `knowledge-screen FILE --review REVIEW --owner OWNER --approval DECISION --project PROJECT` を使います。発行元は署名する知見に、承認票の照合時に得た `approval_digest` を含めます。案件の編集権限、手順、版、利用範囲、期限、作成者・審査者・承認者が一致すると `project_grant_verified` を返します。照合だけで権限の発行や案件への登録は行いません。旧形式で承認票のハッシュがない場合、この照合には合格できません。
+- 案件間で同じ版の手順、発行元、署名鍵、承認票のハッシュに差があれば `knowledge-impact` の `conflicting_versions` が true になります。全利用先を `reassess` に含めます。鍵の切り替えなど正当な変更も担当者が再確認します。
 - `--registry FILE` で管理者の利用先一覧 `{"ref":"guide@2","projects":["PROJECT_UID_A","PROJECT_UID_B"]}` を指定すると、未検査の案件、現在は使っていない案件、未登録の利用先を区別します。一覧にあるだけの案件は開きません。一致した場合も、個別の失効や匿名化の審査結果を別途確認してください。
 - `reassess` は、更新や期限切れ、廃止などで再評価が必要な案件の UID です。`uses` で影響するファイルと判断の参照を確認します。`all_active_and_accounted_for` が true になるのは、利用先が1件以上あり、管理者の一覧と一致し、保留がない場合だけです。担当者の独立性の確認では大文字・小文字や全角・半角などの表記差を正規化します。
 - テンプレートには `media` の配列と、その各媒体をキーにした `elements` と `checks` をまとめて追加できます。値は要素名と確認項目の配列です。例は `"media":["slides"],"elements":{"slides":["milestone"]},"checks":{"slides":["dependency order"]}` です。案件が要求する媒体をすべて登録してください。追加の確認項目は人のチェックリストとして記録し、組み込みの根拠・計算検査は維持します。
@@ -286,6 +295,8 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 - OS 上で本人が案件フォルダを直接読める構成では CLI の権限だけで分離できません。実データの利用前に実行アカウント、保管先とバックアップ、鍵と署名の管理者、ログ閲覧者、削除日を決めます。終了時は権限を取り消し、原本、作業用コピー、書き出した平文、キャッシュ、バックアップを組織の保持規定に従って削除します。自動消去は行いません。
 - `--knowledge guide@2` は署名のある claims.knowledge の審査済み手順だけを使用します。該当する scope と groups、approved 状態、期限、互いに異なる owner・reviewer・approver、匿名化と再識別リスクの確認、テスト記録を検査します。旧形式で reviewer がない権限では再利用を保留します。管理者が審査者を確認し、権限を再発行してください。版の撤回や差し替えを検知した場合は再利用先での制作を保留します。案件単位の検査で、全案件を横断する検索は行いません。
 - `--templates catalog.json --industry retail` は顧客、業界、共通の順でテンプレートを選びます。カタログは id、version、customer、industry、audiences、profile、accent、required を持つオブジェクトの配列です。共通指定は `*`、色は大文字の RGB 6 桁、必須検査は inputs、sources、formulas です。同順位が複数なら `--template ID@VERSION` を指定します。適用対象は PowerPoint、Word、Excel の配色と構成です。台帳に選択理由と版、内容のハッシュが残ります。
+
+履歴、過去版、保存済みの操作結果、資料の抽出、書き出しの検査では、処理中に署名済みの権限情報が変わると結果を返しません。並列実行時にも送信直前と回答の採用時に確認し、別の担当者に切り替わった処理の回答を採用しません。すでに送った情報の回収はできません。再利用する知見から専門家に渡すのは版付き参照と手順だけです。担当者交代や正常な権限更新の場合にも新しい権限でやり直してください。
 
 ## P2　専門家の評価と架空案件の測定（N22・N26）
 
@@ -299,6 +310,10 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 
 #### AI の採点と人の確認
 
+`--attention-group critical --review-pack NEW_DIR` を使うと、重大な見落としの可能性を指摘した回答から確認できます。続けて `verdict`（合否が不一致）、`failed`（不合格）、`scores`（得点差のみ）を指定します。この順に1回答を一つの組に割り振ります。`pending_by_reason` は人が未採点の重点確認件数、`disagreements_by_field` は項目別の不一致件数で、後者は1回答が複数の項目に含まれます。`regression_comparisons` が0の場合、改善や悪化は判定できません。
+
+`--bill-template NEW_FILE` で請求の根拠がない試行だけを所有者用の記入票に書き出せます。根拠がある分だけ記入し、未記入行を除いて既存の明細と合わせてから `--bills` で渡します。0円は実際に無料と確認できた場合に限ります。
+
 `scorecard REPORT --ai-ratings FIRST --ai-ratings SECOND --ratings HUMAN --attention-only --review-pack NEW_DIR` は、現行版のうち人が未採点で、AI の採点が割れた回答か、1件でも不合格判定のある回答を抽出します。重大な見落とし、合否の不一致、不合格、点差のある項目数の順に優先します。採点画面では AI の点数、理由、採点者名、モデル名を伏せます。対象がない場合は `NO_ATTENTION_TRIALS` を返します。
 
 `--ai-ratings` の JSON は試行 ID ごとに1件の採点票または配列を持ちます。各票に `kind` を `ai` と明記し、`reviewer`、`answer_digest`、4項目の点数、`critical` を指定します。異なる担当者が他の採点を見ずに判定してください。同じ評価者の重複と試行のハッシュ不一致は拒否します。名前の照合だけで独立性は保証できません。AI の結果は `ai_review` に分離し、人の合格役数や採点件数には含めません。人の採点には `--ratings` を使い、出所を明記する場合は `kind` を `human` とします。
@@ -310,7 +325,12 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 ```sh
 nexusmith scorecard reports/*/results.json reports/implementation-20261225/trials.json
 nexusmith outcomes tests/fixtures/outcomes.json
+nexusmith outcomes --template private-measurement.json
 ```
+
+測定票には、同じ成果物を対象にした比較条件と品質・商談の定義を先に記入します。案件ごとに匿名 ID と比較可否、人の工程別実働分、モデル実行分、待ち時間、費用、重大な見落とし件数、品質点を入力します。前年と当年の各期間は開始日を含み、終了日を含みません。初回提案、商談の各 ID は両期間を通して一意にし、同じ商談の再記録は同じ ID と内容にします。該当なしの配列は空にします。未記入票には実測値を入れていません。
+
+`targets` は入力値の計算結果です。業務目標の報告には `verified_targets` を使います。架空案件、件数や費用の不足、観測未了、実績として指定した未来の集計日などでは判定を null にします。期間の重なりと期間をまたぐ同一 ID は入力エラーです。
 
 - `benchmark A01 --host codex --model MODEL --repeat 2 --out NEW_DIR` は同一の架空課題を外部モデルで繰り返します。Claude Code は `--host claude` です。費用が発生する場合があります。出力の trial ファイルを古い順に scorecard に渡します。
 - `--ratings ratings.json` では trial の id をキーに reviewer、accuracy、evidence、challenge、scope、critical、任意の yen を指定します。各観点は重大な誤りまたは欠落が0、部分的な充足が1、十分な回答が2です。重大な見落としがなく、全項目1以上、合計7以上を個別試行の合格とします。未評価は合格に含めません。複数試行では同じ課題・担当・ホストごとにモデルと手順の版別の平均、ばらつき、低下した項目を出します。
@@ -318,6 +338,16 @@ nexusmith outcomes tests/fixtures/outcomes.json
 - `duplicate_records` は期間内の入力で除いた重複件数です。同一 ID で提案先の対応、商談日、有効判定が異なるときは集計を止めます。`conversion_change_points` は比較可能な2期間の商談化率の差をパーセントポイントで示し、比較できない場合は null とします。
 
 ## P2　試作品と配布候補（N23〜N25）
+
+リポジトリのルートで Python 3.11 と 3.14 の新規環境ごとに、同じソースから wheel と配布候補を作り、以下の検査を行えます。Trivy の DB は事前に更新し、両環境で同じものを使います。出力は非公開領域に保管します。
+
+```sh
+umask 077
+python -m nexusmith candidate . --check "$candidate"
+python -m checks.release_scan "$candidate" "$wheel" "$cache" > "$report"
+```
+
+検査項目は ZIP と wheel の実装・同梱データ・MIT 表示、PNG の読み書き、SBOM と導入済み依存物、Trivy の検査範囲です。両環境で候補 ZIP の SHA-256 と DB の版・更新日時を照合し、すべての指摘と `affected_pillow` を確認します。検査の完了は配布許可を意味しません。実行環境の互換性、権利確認、指摘解消の証跡を別途確認します。
 
 `python -m checks.pillow_watch` は [GitHub の勧告](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) と [PyPI](https://pypi.org/project/pillow/) の公開情報を確認します。既定ブランチへの導入後は GitHub Actions から毎日と手動で実行できます。対象範囲、修正版、勧告の撤回、最新リリースの変化や取得エラーを検出するとジョブが失敗します。正常終了は監視対象に変更がないことを示します。配布の解除には両環境での依存物更新、回帰試験、候補 ZIP と SBOM の再作成、再検査が必要です。
 

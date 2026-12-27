@@ -57,6 +57,11 @@ def configure(commands):
         help="Prepare a blind packet of ungraded answers with conflicting or failing AI assessments",
     )
     p.add_argument("--bills", type=Path, help="Private invoice entries by trial ID, independent of grades")
+    p.add_argument("--bill-template", type=Path, help="Write a private blank form for missing invoices")
+    p.add_argument(
+        "--attention-group", choices=("critical", "verdict", "failed", "scores"),
+        help="Limit the blind packet to one non-overlapping group of pending AI flags",
+    )
     p.add_argument(
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
     )
@@ -258,9 +263,18 @@ def compare_ai(rows, trial):
     }
 
 
+def attention_group(review):
+    if review["critical"]:
+        return "critical"
+    if review["split_verdict"]:
+        return "verdict"
+    return "failed" if review["failed"] else "scores"
+
+
 def scorecard(args):
     pending_only = getattr(args, "pending_only", False)
-    attention = getattr(args, "attention_only", False)
+    group_filter = getattr(args, "attention_group", None)
+    attention = getattr(args, "attention_only", False) or group_filter
     require(not (pending_only or attention) or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
     machine = ai_reviews(getattr(args, "ai_ratings", None))
     require(not attention or machine, "AI_RATINGS_REQUIRED")
@@ -380,14 +394,19 @@ def scorecard(args):
         not comparisons[k]["critical"], not comparisons[k]["split_verdict"],
         not comparisons[k]["failed"], -len(comparisons[k]["differences"]), k,
     ))
+    by_reason = {
+        reason: [k for k in ranked if attention_group(comparisons[k]) == reason]
+        for reason in ("critical", "verdict", "failed", "scores")
+    }
+    selected = by_reason[group_filter] if group_filter else ranked
     if getattr(args, "review_pack", None):
         from .review_forms import score_page
 
         if attention:
-            require(blinded, "NO_ATTENTION_TRIALS")
+            require(selected, "NO_ATTENTION_TRIALS")
         require(blinded, "NO_PENDING_TRIALS" if pending_only else "NO_CURRENT_TRIALS")
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
-        ordered = {k: blinded[k] for k in ranked} if attention else dict(sorted(blinded.items()))
+        ordered = {k: blinded[k] for k in selected} if attention else dict(sorted(blinded.items()))
         save(args.review_pack, "answers.json", {"case": CASE, "rubric": list(RUBRIC), "answers": ordered})
         save(
             args.review_pack,
@@ -400,6 +419,11 @@ def scorecard(args):
             },
         )
         score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, guides, fingerprints)
+    if getattr(args, "bill_template", None):
+        missing = sorted(seen - bills.keys())
+        require(missing, "NO_MISSING_INVOICES")
+        save(args.bill_template.parent, args.bill_template.name,
+             {key: {"source": None, "yen": None} for key in missing})
     current_sessions = 0
     for target in roles.values():
         current = [
@@ -471,10 +495,19 @@ def scorecard(args):
             "disagreements": sum(bool(r["differences"]) for r in comparisons.values()),
             "split_verdicts": sum(r["split_verdict"] for r in comparisons.values()),
             "critical": sum(r["critical"] for r in comparisons.values()),
+            "pending_by_reason": {k: len(v) for k, v in by_reason.items()},
+            "disagreements_by_field": {
+                k: sum(k in review["differences"] for review in comparisons.values())
+                for k in (*RUBRIC, "critical")
+            },
             "priority": ranked,
             "assessments": comparisons,
         },
         "billed": len(bills),
+        "missing_invoices": len(seen) - len(bills),
+        "regression_comparisons": sum(
+            entry["rated"] == entry["sessions"] for entry in summaries
+        ) - len(trends),
         "invoice_total_yen": sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
         "failed": [k for k, v in roles.items() if v["quality"] == "failed"],
         "untested": [k for k, v in roles.items() if not v["sessions"]],

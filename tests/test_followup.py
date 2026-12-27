@@ -2,6 +2,7 @@
 
 import os
 import unittest
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -81,6 +82,75 @@ class Followup(unittest.TestCase):
     def submit(self, receipt, *args):
         (self.w.inbox / "receipt.json").write_bytes(encoded(receipt))
         return command("receive", self.case, "receipt.json", *args)["result"]
+
+    def finish_check(self, plan, observations):
+        (self.w.inbox / "metadata.json").write_bytes(encoded({
+            "id": plan["id"], "observations": observations,
+        }))
+        return command("source-check", self.case, "--finish", "metadata.json")["result"]
+
+    def test_source_check_holds_until_a_complete_fresh_batch_after_restart(self):
+        self.start()
+        for provider in ("drive", "box", "github", "gitlab", "slack", "mail"):
+            self.submit(self.receipt(provider, b"Approved text", provider + ".txt"))
+        first = command("source-check", self.case, "--begin")["result"]
+        self.assertEqual({r["provider"] for r in first["targets"]}, {"drive", "box", "github", "gitlab"})
+        self.assertNotIn("Approved text", str(first))
+        with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
+            command("extract", self.case, "box.txt")
+        plan = command("source-check", self.case, "--begin")["result"]
+        rows = [dict(row, observed_at=datetime.now(UTC).isoformat(), status=200, version="1")
+                for row in plan["targets"]]
+        for batch, records, code in (
+            (first, rows, "INCOMPLETE_SOURCE_CHECK"),
+            (plan, rows[:-1], "INCOMPLETE_SOURCE_CHECK"),
+            (plan, [rows[0]] * 4, "SCOPE_DENIED"),
+            (plan, [*rows[:-1], dict(rows[-1], project_uid="different")], "SCOPE_DENIED"),
+            (plan, [*rows[:-1], dict(rows[-1], token="secret")], "INVALID_OBSERVATION"),
+            (plan, [*rows[:-1], dict(rows[-1], observed_at="2020-01-01T00:00:00Z")], "STALE_NOTICE"),
+        ):
+            with self.assertRaisesRegex(Problem, code):
+                self.finish_check(batch, records)
+            self.assertEqual(len(source_holds(self.w, self.w.read())), 4)
+        self.assertEqual(self.finish_check(plan, rows), {"checked": 4, "events": [], "held": []})
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_SOURCE_CHECK"):
+            self.finish_check(plan, rows)
+        self.assertEqual(len(self.w.read()["imports"]), 6)
+
+    def test_new_version_must_postdate_last_successful_check(self):
+        self.start()
+        receipt = self.receipt("box", b"An approved quote")
+        self.submit(receipt)
+        plan = command("source-check", self.case, "--begin")["result"]
+        seen = datetime.now(UTC).isoformat()
+        self.finish_check(plan, [dict(plan["targets"][0], observed_at=seen, status=200, version="1")])
+        self.assertTrue(self.submit(receipt)["reused"])
+        with self.assertRaisesRegex(Problem, "STALE_SOURCE"):
+            self.submit(dict(receipt, version="2", retrieved_at=seen))
+        self.assertEqual(len(self.w.read()["imports"]), 1)
+
+    def test_poll_success_never_lifts_a_prior_denial_or_version_hold(self):
+        self.start()
+        for provider in ("drive", "box", "github"):
+            self.submit(self.receipt(provider, b"Restricted", provider + ".txt"))
+        plan = command("source-check", self.case, "--begin")["result"]
+        changed, denied, unavailable = plan["targets"]
+        now = datetime.now(UTC).isoformat()
+        result = self.finish_check(plan, [
+            dict(changed, observed_at=now, status=200, version="2"),
+            dict(denied, observed_at=now, status=403),
+            dict(unavailable, observed_at=now, status=0),
+        ])
+        self.assertEqual([r["event"] for r in result["events"]], ["changed", "revoked", "unavailable"])
+        self.assertTrue(all("REC-001" in r["affected"] for r in result["events"]))
+        follow = command("source-check", self.case, "--begin")["result"]
+        held = self.finish_check(follow, [
+            dict(row, observed_at=datetime.now(UTC).isoformat(), status=200, version="1")
+            for row in follow["targets"]
+        ])
+        self.assertEqual(held["held"], result["held"])
+        self.assertEqual(len(held["held"]), 3)
+        self.assertEqual(command("build", self.case)["status"], "needs_input")
 
     def test_interrupted_host_downloads_need_new_observation(self):
         self.start()
@@ -649,6 +719,7 @@ class Followup(unittest.TestCase):
             command(*args)
 
     def test_key_withdrawal_blocks_reads_in_the_same_host(self):
+        from shutil import copytree
         from subprocess import CompletedProcess, TimeoutExpired
 
         reference = "op://API Key/nexusmith-test/credential"
@@ -660,10 +731,23 @@ class Followup(unittest.TestCase):
             ) as fetch,
         ):
             self.start("--sealed")
+            source = self.root / "original.txt"
+            source.write_text("private fictional source")
+            command("ingest", self.case, source)
             self.assertIsNotNone(self.w.read()["bundle"])
+            backup = copytree(self.case, self.root / "backup")
+            destination = self.root / "plaintext"
             fetch.side_effect = TimeoutExpired("op", 25)
-            with self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED"):
-                self.w.read()
+            for case in (self.case, backup):
+                for action in ("history", "resume", "verify", "build", "package", "export"):
+                    flags = ("--out", destination) if action == "export" else ()
+                    with self.subTest(action=action, backup=case == backup), (
+                        self.assertRaisesRegex(Problem, "VAULT_KEY_REQUIRED")
+                    ):
+                        command(action, case, *flags)
+                    self.assertFalse(destination.exists())
+            fetch.side_effect = None
+            self.assertEqual(command("verify", backup)["status"], "ok")
 
     def test_live_policy_only_narrows_permission(self):
         policy = self.root / "policy.json"

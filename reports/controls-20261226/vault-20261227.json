@@ -1,0 +1,45 @@
+{
+  "fictional": true,
+  "production_vault_permissions_changed": false,
+  "existing_keys_copied": false,
+  "reference_only": {
+    "real_vault_withdrawal": true,
+    "launches_blocked_by_op_run": 12,
+    "known_reference_still_usable": true,
+    "checked_copies_after_restore": 2
+  },
+  "key_material": {
+    "real_vault_withdrawal": true,
+    "variant": "isolated_copy_with_only_vault_allowlist_changed",
+    "provider": "1Password CLI",
+    "cache_enabled": false,
+    "same_authenticated_user": true,
+    "permissions_during_denial": [
+      "allow_managing"
+    ],
+    "readable_before": true,
+    "readable_during": false,
+    "readable_after_restoration": true,
+    "operations_per_copy": [
+      "history",
+      "resume",
+      "verify",
+      "build",
+      "package",
+      "export",
+      "extract"
+    ],
+    "denied_for_case_and_backup": 14,
+    "error": "VAULT_KEY_REQUIRED",
+    "persistent_reader_denied": true,
+    "unchanged_during_denial": true,
+    "plaintext_exported": false,
+    "verified_copies_after_restoration": 2
+  },
+  "cleanup": {
+    "temporary_key_readable": false,
+    "temporary_vault_listed": false,
+    "original_vaults_present": true,
+    "physical_erasure_verified": false
+  }
+}

@@ -89,7 +89,13 @@ def access(state, permission="read"):
             status="denied",
         )
         if permission in ("approve", "verify"):
-            require(grant["subject"] not in state.get("authors", []), "SELF_REVIEW_DENIED", status="denied")
+            from .knowledge import independent
+
+            require(
+                all(independent(grant["subject"], author) for author in state.get("authors", [])),
+                "SELF_REVIEW_DENIED",
+                status="denied",
+            )
         decision = "allowed"
         return grant
     finally:
@@ -145,6 +151,13 @@ def approved_knowledge(grant):
         ):
             continue
         entries[item["ref"]] = {k: item[k] for k in ("ref", "scope", "procedure", "expires")}
+        if "approval_digest" in item:
+            require(
+                isinstance(item["approval_digest"], str)
+                and re.fullmatch(r"v1:sha256:[0-9a-f]{64}", item["approval_digest"]),
+                "INVALID_KNOWLEDGE",
+            )
+            entries[item["ref"]]["approval_digest"] = item["approval_digest"]
     return entries
 
 

@@ -17,6 +17,7 @@ from .brief import (
     translate_failures,
 )
 from .changes import result, source_holds
+from .organization import access
 from .service import (
     Service,
     blockers,
@@ -138,6 +139,10 @@ class Coordinator:
         self.started = 0
         self.checked = False
         self.base = None
+        self.grant_digest = None
+
+    def check_grant(self, state):
+        require(digest(access(state)) == self.grant_digest, "GRANT_CHANGED", status="denied")
 
     def current(self):
         s = self.ws.read()
@@ -176,6 +181,7 @@ class Coordinator:
             self.checked = False
             self.cancelled.clear()
             start = self.ws.read()
+            self.grant_digest = digest(access(start))
             error = None
             try:
                 self._advance(start)
@@ -190,6 +196,7 @@ class Coordinator:
                 return failure(Problem("STALE_REVISION", status="conflict"))
             notes = {n["role"]: n for _, n in sorted(s["submissions"].items())}
             progress, _ = status(self.ws, s)
+            self.check_grant(s)
             issues = failure(error)["issues"] if error else []
             next_step = "package.prepare"
             if error:
@@ -344,6 +351,7 @@ class Coordinator:
             authorize(self.ws, s, phase)
             if phase == "verification":
                 require(s["bundle"] == base["bundle"], "STALE_ARTIFACT", key, "conflict")
+            self.check_grant(s)
 
         def begin(s, req):
             check(s)
