@@ -9,7 +9,7 @@ from .changes import result
 from .organization import access
 from .protection import check_output, write_output
 from .prototype import explorer, timestamp
-from .render import deck, ledger
+from .render import deck, has_formula_links, ledger
 from .scene import scene
 from .service import require_verified_draft
 from .visuals import graphics
@@ -86,8 +86,8 @@ def configure(commands):
     cmd.set_defaults(handler=run)
 
 
-def elements(spec, report, revision):
-    snapshot = ledger(spec, report, revision, media=True)
+def elements(spec, report, revision, *, formula_links=True):
+    snapshot = ledger(spec, report, revision, media=True, formula_links=formula_links)
     entries = snapshot["entries"]
     rows = report["rows"]
     links = {}
@@ -153,8 +153,8 @@ def elements(spec, report, revision):
     return links
 
 
-def impact(old_spec, old, old_rev, spec, current, rev):
-    before = elements(old_spec, old, old_rev)
+def impact(old_spec, old, old_rev, spec, current, rev, *, old_formula_links=True):
+    before = elements(old_spec, old, old_rev, formula_links=old_formula_links)
     after = elements(spec, current, rev)
     decisions = {}
     for key in sorted(before.keys() | after.keys()):
@@ -177,7 +177,9 @@ def review_files(workspace, state):
     require({n: digest(b) for n, b in files.items()} == state["bundle"]["hashes"], "STALE_ARTIFACT")
     files.update(explorer(state))
     files["dashboard.html"] = dashboard.build(state, audience="internal")["index.html"]
-    links = elements(state["brief"], result(state), state["content_rev"])
+    links = elements(
+        state["brief"], result(state), state["content_rev"], formula_links=has_formula_links(state["bundle"])
+    )
     files["elements.json"] = encoded(links)
     files["media-index.json"] = encoded({
         "format": "nexusmith/media-review@1", "scope": "internal-review",

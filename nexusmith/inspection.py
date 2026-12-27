@@ -202,7 +202,8 @@ def check_inputs(name, content, spec, report):
     return issues
 
 
-def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, prior_visual=False):
+def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, prior_visual=False,
+                 formula_links=True):
     if name.endswith((".xlsx", ".docx", ".pptx")):
         safe_office(data)
     if name == "estimate.xlsx":
@@ -311,13 +312,15 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, 
         )
     elif name == "ledger.json":
         require(
-            decode(data) == ledger(spec, report, rev, media, include_inputs=not prior_template),
+            decode(data) == ledger(
+                spec, report, rev, media, include_inputs=not prior_template, formula_links=formula_links
+            ),
             "LEDGER_MISMATCH",
         )
     elif name in ("qa.md", "analysis.md"):
         if issues := check_inputs(name, data, spec, report):
             return issues
-        require(data == narrative(spec, report)[name], "UNBOUND_CLAIM")
+        require(data == narrative(spec, report, formula_links=formula_links)[name], "UNBOUND_CLAIM")
     elif name in VIDEO:
         from .scene import model, scene
 
@@ -347,6 +350,7 @@ def inspect_archived(name, data, spec, report, rev, media):
                 "analysis.md#calculation-inputs" in entry.get("used_in", [])
                 for entry in saved["entries"].values()
             ),
+            formula_links=False,
         )
         for key in report["criteria"]:
             row = saved["entries"][key]
@@ -390,7 +394,7 @@ def inspect_archived(name, data, spec, report, rev, media):
 
 
 def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False, prior_template=False,
-            prior_visual=False):
+            prior_visual=False, formula_links=True):
     issues = []
     if report.get("ranking", {}).get("status", "current") != "current":
         return [{"code": "RANKING_REVIEW_REQUIRED", "path": "comparison"}]
@@ -405,7 +409,8 @@ def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False,
                 else:
                     issues.extend(
                         inspect_file(name, files[name], spec, report, rev, media,
-                                     prior_template=prior_template, prior_visual=prior_visual)
+                                     prior_template=prior_template, prior_visual=prior_visual,
+                                     formula_links=formula_links)
                         or []
                     )
                     if hashes is not None:

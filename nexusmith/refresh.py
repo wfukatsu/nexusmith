@@ -12,7 +12,7 @@ from .brief import compute, digest, formula, require, require_current_selection
 from .changes import result, source_holds
 from .edits import elements
 from .inspection import check_book, inspect, safe_office
-from .render import render
+from .render import has_formula_links, render
 from .service import Service, request
 from .visuals import refresh_graphics
 from .workspace import Workspace
@@ -164,7 +164,8 @@ def update(workspace, state, fresh, report):
         from .media_set import impact
 
         extra["media_elements"] = impact(
-            saved["spec"], old, previous["rev"], state["brief"], report, state["content_rev"]
+            saved["spec"], old, previous["rev"], state["brief"], report, state["content_rev"],
+            old_formula_links=has_formula_links(previous),
         )
     return {
         **extra,
