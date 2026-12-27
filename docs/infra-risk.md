@@ -67,7 +67,7 @@
 
 - `MISSING_FX_RATE` / `INCOMPLETE_FX_METADATA`: 必要通貨の為替レート欠落・未確認、または取得日・出典の不足（設備更新費用の通貨も含む）
 - `DOUBLE_COUNTING_DETECTED`: 同一配置案・同一年での `coverage_key` 重複、または同一 `asset_id` に対する `capex` と `depreciation`/`lease` の重複計上
-- `EQUIPMENT_REFRESH_DEFERRED` / `UNBOOKED_REFRESH_COST`: 耐用年数（`lifecycle_years`）上 5年以内に更新が必要な設備を 6年目以降へ後ろ倒しまたは未計画とした場合、または計画年の `cost_items` に必要更新費が計上されていない場合（未計上更新費と更新調整後5年 TCO を算出して記録）
+- `EQUIPMENT_REFRESH_DEFERRED` / `UNBOOKED_REFRESH_COST` は、耐用年数から求めた更新年より遅れる場合、計画がない場合、または費用に不足がある場合に該当します。5年以内に更新が必要な設備では、延期前の更新年から予定年まで（最長5年目）の同じ設備の資本支出を照合し、未計上分だけを調整後の TCO に加えます。購入時の費用と運用費は差し引きません。
 - `MIXED_PRICE_BASIS`: 同一比較内で `fictional` 単価と `actual` 単価が混在している場合
 - `UNVERIFIED_UNIT_PRICE`: 単価が `null`（未確認）の費目がある場合
 - `MATERIAL_NON_COMPARABLE_ITEM`: `material: true` の比較不能項目が存在する場合
@@ -78,6 +78,8 @@
 ### 出力される編集可能な表
 
 `Option Comparison`、`Annual Costs`、`Category Breakdown`、`Department Allocation`、`FinOps Controls`、`Sensitivity Checks`、`Reconciliation` の7表を出力します。
+
+為替の出典不足や二重計上などで比較の根拠が崩れた場合、感度分析でも最安案を `HELD`、最安額と順位変動を `Unverified` と表示します。比較できる条件下で実際に順位が逆転した場合は、採用判断を保留しても逆転した事実を表示します。
 
 ---
 
@@ -94,7 +96,7 @@
 | `devsecops_checks` | 開発から運用までの4段階（`development`、`build_ci`、`release_cd`、`operations`）と5領域（`access_control`、`dependency_verification`、`signing`、`monitoring`、`recovery_rollback`）の確認項目、`requirement_type`（`non_waivable` / `waivable`）、必須証跡、合否、責任者、期限、対象ゲート |
 | `exceptions` | 期限付き例外（`check_id`、`risk_id`、`approver`、`expires_on`、`compensating_control`、`retest_condition`、`evidence_ref`、`status`） |
 | `migration_gates` | 移行判定ゲート（工程、目標日、前提とする構成図の版、影響する資産・境界、必須確認項目、必須リスク） |
-| `executive_statements` / `technical_tasks` | 任意の経営向け残余リスク説明と技術担当の作業一覧。指定時はリスク台帳および相互間で厳密に照合する。省略時は評価結果から整合した一覧を導出する |
+| `executive_statements` / `technical_tasks` | 任意の経営向け残余リスク説明と技術担当の作業一覧。追跡対象のリスクごとに経営説明を1件、作業を1件以上指定する。全行の責任者、期限、対象ゲートを台帳と照合し、説明の重複や不一致があれば該当ゲートの移行を保留する。両方を省略すると評価結果から一覧を導出する |
 
 ### 免除不可要件と期限付き例外の規則
 

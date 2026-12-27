@@ -1104,25 +1104,45 @@ def _check_film_spec_drift(storyboard: dict, raw_spec: dict) -> tuple[list[dict]
     return drift_issues, drift_holds
 
 
-def inspect_film_directory(directory: Path, raw_spec: dict | None = None, *, initial_readback=False) -> dict:
+def inspect_film_directory(
+    directory: Path, raw_spec: dict | None = None, *, initial_readback=False, input_digest=None, input_dir=None,
+) -> dict:
     """Independently play back and verify an assembled film directory."""
-    storyboard = decode(read_local(directory, "storyboard.json"))
-    timeline = decode(read_local(directory, "timeline.json"))
-    vtt_bytes = read_local(directory, "subtitles.vtt")
-    cues = parse_vtt_bytes(vtt_bytes)
+    try:
+        primary = "storyboard.json"
+        storyboard = decode(read_local(directory, primary))
+        require(isinstance(storyboard, dict) and storyboard.get("format") == "nexusmith/storyboard@1", "INVALID_SCENE")
+        primary = "timeline.json"
+        timeline = decode(read_local(directory, primary))
+        require(isinstance(timeline, dict) and timeline.get("format") == "nexusmith/timeline@1", "INVALID_TIMELINE")
+        primary = "subtitles.vtt"
+        cues = parse_vtt_bytes(read_local(directory, primary))
+    except (OSError, ValueError, Problem):
+        return {
+            "status": "needs_input", "delivery": "held", "playback": {"checked": False, "decoded_shots": 0},
+            "issues": [{"code": "INVALID_MEDIA_FILE", "file": primary}], "review_items": [], "holds": [],
+            "affected_intervals": [], "excluded": {"evidence": [], "assets": []},
+        }
 
     issues: list[dict] = []
-    if not initial_readback:
-        from .media_set import media_file_issues
-
-        issues.extend(media_file_issues(directory, "film"))
     review_items: list[dict] = []
     holds = list(storyboard.get("holds", []))
 
+    expected = storyboard
     if raw_spec is not None:
         drift_issues, drift_holds = _check_film_spec_drift(storyboard, raw_spec)
         issues.extend(drift_issues)
         holds.extend(drift_holds)
+        if not initial_readback and not drift_issues and not drift_holds and (
+            input_dir is not None or not any(a.get("file") for a in raw_spec["assets"].values())
+        ):
+            expected = compile_storyboard(raw_spec, input_dir)
+            if digest(expected) != digest(storyboard):
+                issues.append({"code": "STORYBOARD_CHANGED", "file": "storyboard.json"})
+    if not initial_readback:
+        from .media_set import media_file_issues
+
+        issues.extend(media_file_issues(directory, "film", expected, build_evidence_map, input_digest=input_digest))
 
     w = storyboard["video"]["width"]
     h = storyboard["video"]["height"]
@@ -1326,9 +1346,15 @@ def inspect_film_directory(directory: Path, raw_spec: dict | None = None, *, ini
                         )
 
         # Check shot bounding boxes for screen clipping and text overlap
-        shot_meta_path = shots_dir / f"{sid}.json"
-        if shot_meta_path.is_file():
-            shot_meta = decode(read_local(shots_dir, f"{sid}.json"))
+        if not isinstance(sid, str) or not ID_RE.fullmatch(sid):
+            issues.append({"code": "INVALID_SCENE", "file": "storyboard.json"})
+            continue
+        if not sc["held"]:
+            try:
+                shot_meta = decode(read_local(shots_dir, f"{sid}.json"))
+            except (OSError, Problem, ValueError):
+                issues.append({"code": "INVALID_SHOT_DATA", "shot_id": sid})
+                continue
             text_boxes = []
             for elem in shot_meta.get("elements", []):
                 x0, y0, x1, y1 = elem["bbox"]
@@ -1745,6 +1771,13 @@ def produce_film(
     _write_new_bytes(out_dir, "evidence-map.json", ev_map_bytes)
     file_digests["evidence-map.json"] = digest(ev_map_bytes)
 
+    from .media_set import media_file_issues
+
+    index_issues = media_file_issues(out_dir, "film", storyboard, build_evidence_map, input_digest=input_digest)
+    if index_issues:
+        inspection["issues"].extend(index_issues)
+        inspection.update(status="needs_input", delivery="held")
+
     return {
         "status": inspection["status"],
         "title": storyboard["title"],
@@ -1766,6 +1799,6 @@ def produce_film(
 def run_cli(args):
     if args.check:
         require(args.replace_shot is None and args.from_dir is None, "INVALID_REQUEST")
-        raw_spec = decode(read_local(args.input.parent, args.input.name))
-        return inspect_film_directory(args.check, raw_spec=raw_spec)
+        raw = read_local(args.input.parent, args.input.name)
+        return inspect_film_directory(args.check, decode(raw), input_digest=digest(raw), input_dir=args.input.parent)
     return produce_film(args.input, args.out, replace_shot=args.replace_shot, from_dir=args.from_dir)

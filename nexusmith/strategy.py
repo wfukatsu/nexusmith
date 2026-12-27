@@ -17,6 +17,24 @@ AXES = {
 }
 
 
+def score_option(observed, rules):
+    """Use the same mandatory tests and exact preference points in both views."""
+    tests, points = {}, Fraction()
+    incomplete = False
+    for axis, rule in rules.items():
+        number, limit = observed[axis], rule["limit"]
+        sign = -1 if rule["direction"] == "min" else 1
+        if number is None or limit is None:
+            tests[axis] = "unknown"
+        else:
+            tests[axis] = "pass" if sign * (number - limit) >= 0 else "fail"
+        if None in (number, rule["weight"], rule["scale"]):
+            incomplete = True
+        else:
+            points += sign * Fraction(number * rule["weight"], rule["scale"])
+    return tests, None if incomplete else points
+
+
 def evaluate(data):
     require(data["format"] == "nexusmith/strategy@1", "UNSUPPORTED_STRATEGY_VERSION")
     words(data, ("project", "period", "basis", "owner"), 36)
@@ -99,19 +117,7 @@ def evaluate(data):
             if observed["cost"] is not None:
                 observed["cost"] += plan["investment"]
             observed["months"] = plan["retirement"]
-        tests, points = {}, Fraction()
-        incomplete = False
-        for axis, rule in rules.items():
-            number, limit = observed[axis], rule["limit"]
-            sign = -1 if rule["direction"] == "min" else 1
-            if number is None or limit is None:
-                tests[axis] = "unknown"
-            else:
-                tests[axis] = "pass" if sign * (number - limit) >= 0 else "fail"
-            if None in (number, rule["weight"], rule["scale"]):
-                incomplete = True
-            else:
-                points += sign * Fraction(number * rule["weight"], rule["scale"])
+        tests, points = score_option(observed, rules)
         state = "eligible"
         if any(option[name] != data[name] for name in ("period", "basis", "tax")):
             state = "incomparable"
@@ -119,7 +125,7 @@ def evaluate(data):
             state = "failed"
         elif (
             "unknown" in tests.values()
-            or incomplete
+            or points is None
             or key == staged
             and (
                 plan["warnings"]
@@ -253,54 +259,168 @@ def impact(before, after, previous, current):
     }
 
 
+def comparison_binding(spec, comparison):
+    """A compiled selection can only be revised by rerunning the source comparison."""
+    return digest(
+        [comparison, spec["nodes"], spec["metrics"], spec["pass"], spec.get("roadmap")]
+    )
+
+
+def comparison_evidence(spec, rows):
+    """Resolve the comparison against this ledger, never a second copy of its numbers."""
+    bundle = spec["strategy_comparison"]
+    code = "STALE_STRATEGY_COMPARISON"
+    require(
+        isinstance(bundle, dict) and bundle.keys() == {"binding", "comparison"}, code
+    )
+    group = bundle["comparison"]
+    require(
+        isinstance(group, dict)
+        and group.keys() == {"period", "basis", "tax", "rules", "options"}
+        and bundle["binding"] == comparison_binding(spec, group)
+        and "comparison" not in spec
+        and phrase(group["period"], 36)
+        and phrase(group["basis"], 36)
+        and group["tax"] in ("including", "excluding")
+        and isinstance(group["rules"], dict)
+        and group["rules"].keys() == AXES.keys()
+        and isinstance(group["options"], list)
+        and 3 <= len(group["options"]) <= 12,
+        code,
+    )
+
+    def resolve(key, unit):
+        require(isinstance(key, str) and key in rows, code)
+        row = rows[key]
+        require(row["unit"] == unit and row["exact"] is not None, code)
+        if unit == "JPY":
+            require(row["tax"] == group["tax"], code)
+        return row["ref"]
+
+    rules = {}
+    numeric_rules = {}
+    for axis, (unit, direction) in AXES.items():
+        rule = group["rules"][axis]
+        require(
+            isinstance(rule, dict) and rule.keys() == {"limit", "weight", "scale"}, code
+        )
+        rules[axis] = {
+            "direction": direction,
+            "limit": resolve(rule["limit"], unit),
+            "weight": resolve(rule["weight"], "points"),
+            "scale": resolve(rule["scale"], unit),
+        }
+        numeric_rules[axis] = {
+            name: Fraction(rows[ref]["exact"]) for name, ref in rule.items()
+        }
+        numeric_rules[axis]["direction"] = direction
+        require(
+            numeric_rules[axis]["scale"] > 0 and numeric_rules[axis]["weight"] >= 0,
+            code,
+        )
+    options = {}
+    leaders = []
+    for item in group["options"]:
+        require(
+            isinstance(item, dict) and item.keys() == {"id", "refs", "state", "points"},
+            code,
+        )
+        key = item["id"]
+        require(
+            isinstance(key, str)
+            and re.fullmatch(r"[a-z][a-z0-9_-]{0,19}", key)
+            and key not in options
+            and isinstance(item["refs"], dict)
+            and item["refs"].keys() == AXES.keys(),
+            code,
+        )
+        refs = item["refs"]
+        resolved = {k: resolve(refs[k], unit) for k, (unit, _) in AXES.items()}
+        observed = {axis: Fraction(rows[ref]["exact"]) for axis, ref in refs.items()}
+        tests, points = score_option(observed, numeric_rules)
+        eligible = all(test == "pass" for test in tests.values())
+        require(item["state"] == ("eligible" if eligible else "failed"), code)
+        require(item["points"] == (str(points) if eligible else None), code)
+        if eligible:
+            leaders.append((points, key))
+        options[key] = {
+            "refs": resolved,
+            "state": item["state"],
+            "points": item["points"],
+        }
+    require("retain" in options, code)
+    leaders.sort(reverse=True)
+    require(leaders and (len(leaders) == 1 or leaders[0][0] > leaders[1][0]), code)
+    winner = options[leaders[0][1]]
+    require(
+        [winner["refs"][k] for k in AXES] == [rows[k]["ref"] for k in spec["metrics"]],
+        code,
+    )
+    return {
+        "period": group["period"],
+        "basis": group["basis"],
+        "tax": group["tax"],
+        "method": "Enforce limits first. Maximize the sum of weight times value divided by scale. "
+        "Negate terms for minimized axes. Independently check the computed points.",
+        "rules": rules,
+        "options": options,
+    }
+
+
 def native(data, report):
-    """Compile the selected case to the existing ledger. Never represent a tie as an approval."""
+    """Compile all decision inputs. Use the selected option for the headline metrics."""
     selected = report["result"]["selected"]
     require(selected, "SELECTION_REQUIRED")
-    option = next(o for o in data["options"] if o["id"] == selected)
-    nodes, metrics, roadmap = {}, dict(option["values"]), []
+    current = evaluate(data)
+    require(all(report[k] == v for k, v in current.items()), "STRATEGY_MISMATCH")
+    options = {o["id"]: dict(o["values"]) for o in data["options"]}
+    staged = data["migration"]["option"]
+    nodes, roadmap = {}, []
     for key, item in data["facts"].items():
         nodes[key] = {k: item[k] for k in ("value", "unit", "label")}
         nodes[key]["source"] = f"{item['source']} ({key}@{item['revision']})"
         if item["unit"].startswith("JPY"):
             nodes[key]["tax"] = data["tax"]
     plan = report["migration"]
-    if selected == data["migration"]["option"]:
-        for i, (label, value) in enumerate(
-            (("Dual operation", plan["overlap"]), ("Retirement", plan["retirement"]))
-        ):
-            nodes[f"AS-9000{i}"] = {
-                "label": label,
-                "value": str(value),
-                "unit": "months",
-                "source": "strategy.xlsx / Plan, inclusive months",
-            }
-        metrics["months"] = "AS-90001"
-        nodes["CALC-001"] = {
-            "label": "Dual operating cost",
-            "unit": "JPY",
-            "op": "multiply",
-            "inputs": [data["migration"]["dual_run_rate"], "AS-90000"],
+    metrics = options[staged]
+    for i, (label, value) in enumerate(
+        (("Dual operation", plan["overlap"]), ("Retirement", plan["retirement"]))
+    ):
+        nodes[f"AS-9000{i}"] = {
+            "label": label,
+            "value": str(value),
+            "unit": "months",
+            "source": "strategy.xlsx / Plan, inclusive months",
         }
-        for step in plan["steps"]:
-            roadmap.append(
-                {
-                    "id": step["id"],
-                    "name": step["name"],
-                    "after": step["after"],
-                    "basis": step["duration"],
-                    "period": f"M{step['start']} - M{step['end']}",
-                }
-            )
-        for i, ref in enumerate(["CALC-001", *(s["cost"] for s in plan["steps"])], 2):
-            key = f"CALC-{i:03}"
-            nodes[key] = {
-                "label": "Running investment",
-                "unit": "JPY",
-                "op": "add",
-                "inputs": [metrics["cost"], ref],
+    metrics["months"] = "AS-90001"
+    nodes["CALC-001"] = {
+        "label": "Dual operating cost",
+        "unit": "JPY",
+        "op": "multiply",
+        "inputs": [data["migration"]["dual_run_rate"], "AS-90000"],
+    }
+    for step in plan["steps"]:
+        roadmap.append(
+            {
+                "id": step["id"],
+                "name": step["name"],
+                "after": step["after"],
+                "basis": step["duration"],
+                "period": f"M{step['start']} - M{step['end']}",
             }
-            metrics["cost"] = key
+        )
+    for i, ref in enumerate(["CALC-001", *(s["cost"] for s in plan["steps"])], 2):
+        key = f"CALC-{i:03}"
+        nodes[key] = {
+            "label": "Running investment",
+            "unit": "JPY",
+            "op": "add",
+            "inputs": [metrics["cost"], ref],
+        }
+        metrics["cost"] = key
+    metrics = options[selected]
+    if selected != staged:
+        roadmap = []
     for i, (axis, (_, direction)) in enumerate(AXES.items(), 1):
         nodes[f"CR-{i:03}"] = {
             "label": axis.capitalize(),
@@ -308,7 +428,27 @@ def native(data, report):
             "op": "le" if direction == "min" else "ge",
             "inputs": [metrics[axis], data["criteria"][axis]["limit"]],
         }
-    used = set(metrics.values())
+    rules = {
+        axis: {field: rule[field] for field in ("limit", "weight", "scale")}
+        for axis, rule in data["criteria"].items()
+    }
+    comparison = {
+        "period": data["period"],
+        "basis": data["basis"],
+        "tax": data["tax"],
+        "rules": rules,
+        "options": [
+            {
+                "id": row["id"],
+                "refs": options[row["id"]],
+                "state": row["state"],
+                "points": row["points"],
+            }
+            for row in report["options"]
+        ],
+    }
+    used = {key for refs in options.values() for key in refs.values()}
+    used.update(key for rule in rules.values() for key in rule.values())
     for item in nodes.values():
         used.update(item.get("inputs", []))
     used.update(step["basis"] for step in roadmap)
@@ -330,6 +470,10 @@ def native(data, report):
     )
     if roadmap:
         brief["roadmap"] = roadmap
+    brief["strategy_comparison"] = {
+        "comparison": comparison,
+        "binding": comparison_binding(brief, comparison),
+    }
     require(compute(brief)["verdict"] == "pass", "STRATEGY_MISMATCH")
     return brief
 

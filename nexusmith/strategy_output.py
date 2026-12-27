@@ -12,6 +12,46 @@ from .brief import encoded
 from .strategy import AXES, native
 from .strategy_graph import CHAIN, LAYERS
 
+MISSING = "not confirmed"
+WARNINGS = {
+    "CONTEXT_CYCLE": "Contexts depend on each other in a cycle",
+    "MISSING_CONTEXT": "Approved contexts are absent from the catalog",
+    "FINDING_PENDING": "The finding is not yet verified",
+    "FINDING_MISSING": "The finding's event is absent from the catalog",
+    "FINDING_WITHDRAWN": "The finding was withdrawn",
+    "BUDGET_EXCEEDED": "Planned investment exceeds the annual budget",
+    "STAFF_EXCEEDED": "Peak staffing exceeds the available staff",
+    "HORIZON_EXCEEDED": "The plan runs past month 60",
+}
+
+
+def shown(value):
+    """Label a missing input. Never substitute a number."""
+    return MISSING if value is None else str(value)
+
+
+def notice(warning):
+    code = warning["code"]
+    where = []
+    if "step" in warning:
+        where.append(f"step {warning['step']}")
+    if "event" in warning:
+        where.append(f"event {warning['event']}")
+    if "year" in warning:
+        where.append(f"year {warning['year']}")
+    if "contexts" in warning:
+        where.append("contexts " + " → ".join(warning["contexts"]))
+    text = WARNINGS.get(code, "Review required")
+    place = " (" + ", ".join(where) + ")" if where else ""
+    return f"- Review [{code}] {text}{place}."
+
+
+def term_cost(row):
+    cost = row["values"]["cost"]
+    if cost is None:
+        return f"The total cost for {row['id']} is not confirmed."
+    return f"{row['id']} costs JPY {cost} over the term."
+
 
 def diagram(items, edges, name):
     file = ET.Element("mxfile", host="app.diagrams.net")
@@ -463,8 +503,9 @@ def files(data, report):
     for key, rule in report["rules"].items():
         c = data["criteria"][key]
         rationale.append(
-            f"- {key} ({rule['direction']}), limit {rule['limit']} [{c['limit']}], "
-            f"weight {rule['weight']} [{c['weight']}], scale {rule['scale']} [{c['scale']}]. "
+            f"- {key} ({rule['direction']}), limit {shown(rule['limit'])} [{c['limit']}], "
+            f"weight {shown(rule['weight'])} [{c['weight']}], "
+            f"scale {shown(rule['scale'])} [{c['scale']}]. "
             f"{c['owner']} / {c['reason']}"
         )
     rationale.extend(
@@ -472,9 +513,7 @@ def files(data, report):
     )
     for row in report["options"]:
         values = ", ".join(
-            f"{k} {v if v is not None else 'unknown'} ({row['tests'][k]})"
-            for k in AXES
-            for v in [row["values"][k]]
+            f"{k} {shown(row['values'][k])} ({row['tests'][k]})" for k in AXES
         )
         score = "" if row["points"] is None else f" / {row['points']} points"
         rationale.append(f"- {row['id']} / {row['state']}{score}. {values}.")
@@ -498,7 +537,7 @@ def files(data, report):
             f"{item['owner']}. Hypothesis: {item['risk']} Proposed response: {item['target']}"
         )
     for warning in a["warnings"] + plan["warnings"]:
-        risks.append(f"- Review {warning}")
+        risks.append(notice(warning))
     rationale.extend(
         [
             "",
@@ -524,7 +563,7 @@ def files(data, report):
         "## Which option should we take forward?",
         f"{lead}. Compare every mandatory limit before applying weights.",
         *[
-            f"- {row['id']} costs JPY {row['values']['cost']} over the term. "
+            f"- {term_cost(row)} "
             f"Review state is {row['state']}. Check "
             + (
                 ", ".join(k for k in AXES if row["tests"][k] != "pass")
@@ -535,8 +574,10 @@ def files(data, report):
         ],
         "",
         "## How does delay affect the cost?",
-        (f"The plan includes {plan['overlap']} months of dual operation at JPY {plan['rate']} per month. "
-        f"Retirement in month {plan['retirement']} means JPY {plan['double_cost']} in overlap costs."),
+        (
+            f"The plan includes {plan['overlap']} months of dual operation at JPY {plan['rate']} per month. "
+            f"Retirement in month {plan['retirement']} means JPY {plan['double_cost']} in overlap costs."
+        ),
         *sensitivity,
         "",
         "## What technical evidence needs confirmation?",

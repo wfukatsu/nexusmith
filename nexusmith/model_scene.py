@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .brief import compute, decode, digest, encoded, numeric, phrase, require
+from .brief import Problem, compute, decode, digest, encoded, numeric, phrase, require
 from .media_fonts import font_for
 from .scene import model as legacy_model
 from .scene import scene as legacy_scene
@@ -1566,13 +1566,27 @@ def inspect_scene_directory(
     reexported: Path | None = None,
     *,
     as_of: str | None = None,
+    input_digest: str | None = None,
 ) -> dict:
     """Read back scene.json and emitted/re-exported 3D models from disk and inspect them."""
     from .media_set import media_file_issues
 
-    scene_data = decode(read_local(directory, "scene.json"))
-    require(scene_data.get("format") == "nexusmith/model-scene@1", "INVALID_SCENE")
-    issues = media_file_issues(directory, "model_scene")
+    if raw_spec is not None and not _is_legacy_brief(raw_spec) and (
+        "scene_json" not in (raw_spec.get("delivery") or {}).get("editable_formats", ["scene_json"])
+    ):
+        # A compact package may deliberately omit the editable scene.
+        scene_data, _ = build_scene_model(raw_spec, as_of=as_of)
+    else:
+        try:
+            scene_data = decode(read_local(directory, "scene.json"))
+            require(isinstance(scene_data, dict) and scene_data.get("format") == "nexusmith/model-scene@1", "INVALID_SCENE")
+        except (OSError, ValueError, Problem):
+            return {
+                "status": "needs_input", "delivery": "held", "checked_files": [], "parts_expected": None,
+                "issues": [{"code": "INVALID_SCENE", "file": "scene.json"}],
+                "accuracy_guaranteed": False, "requires_human_visual_review": True,
+            }
+    issues = []
     expected_for_check = scene_data
 
     if raw_spec is not None:
@@ -1583,6 +1597,12 @@ def inspect_scene_directory(
             if digest(expected_for_check) != digest(scene_data):
                 issues.append({"file": "scene.json", "code": "SCENE_INPUT_CHANGED"})
 
+    legacy = _is_legacy_brief(raw_spec) if raw_spec is not None else (
+        scene_data["mode"] == "metric_comparison" and "MAT-LEGACY-001" in scene_data["assets"]
+    )
+    issues.extend(media_file_issues(
+        directory, "model_scene", expected_for_check, build_evidence_map, input_digest=input_digest, legacy=legacy,
+    ))
     if expected_for_check.get("accuracy_guaranteed") is not False or scene_data.get("accuracy_guaranteed") is not False:
         issues.append({"file": "scene.json", "code": "MISSING_DISCLAIMER", "path": "accuracy_guaranteed"})
 
@@ -1597,12 +1617,15 @@ def inspect_scene_directory(
             require(False, "UNSUPPORTED_FORMAT", reexported.name)
         checked_files.append(reexported.name)
     else:
-        if (directory / "model.obj").exists():
-            issues.extend(inspect_obj_bytes(read_local(directory, "model.obj"), expected_for_check, "model.obj"))
-            checked_files.append("model.obj")
-        if (directory / "model.gltf").exists():
-            issues.extend(inspect_gltf_bytes(read_local(directory, "model.gltf"), expected_for_check, "model.gltf"))
-            checked_files.append("model.gltf")
+        for name, inspect in (("model.obj", inspect_obj_bytes), ("model.gltf", inspect_gltf_bytes)):
+            if (directory / name).exists():
+                try:
+                    raw = read_local(directory, name)
+                except (OSError, Problem):
+                    issues.append({"code": "UNSAFE_FILE", "file": name})
+                    continue
+                issues.extend(inspect(raw, expected_for_check, name))
+                checked_files.append(name)
 
     return {
         "status": "needs_input" if issues else "ok",
@@ -1721,6 +1744,8 @@ def render_rebuild_md(scene_data: dict, input_name: str, input_digest: str, file
 
 def generate_scene_package(input_path: Path, out_dir: Path, *, as_of: str | None = None) -> dict:
     """Compile input specification into a complete, verified 3D scene package in a new directory."""
+    from .media_set import media_file_issues
+
     raw_bytes = read_local(input_path.parent, input_path.name)
     input_digest = digest(raw_bytes)
     raw_spec = decode(raw_bytes)
@@ -1787,8 +1812,11 @@ def generate_scene_package(input_path: Path, out_dir: Path, *, as_of: str | None
     for name, data in sorted(files.items()):
         _write_new_bytes(out_dir, name, data)
 
+    readback_issues.extend(media_file_issues(
+        out_dir, "model_scene", scene_data, build_evidence_map, input_digest=input_digest, legacy=legacy_data is not None,
+    ))
     return {
-        "status": inspection_doc["status"],
+        "status": "needs_input" if readback_issues else "ok",
         "mode": scene_data["mode"],
         "title": scene_data["title"],
         "revision": scene_data["revision"],
@@ -1803,6 +1831,6 @@ def generate_scene_package(input_path: Path, out_dir: Path, *, as_of: str | None
 
 def run_cli(args):
     if args.check:
-        raw_spec = decode(read_local(args.input.parent, args.input.name))
-        return inspect_scene_directory(args.check, raw_spec=raw_spec, reexported=args.reexported)
+        raw = read_local(args.input.parent, args.input.name)
+        return inspect_scene_directory(args.check, raw_spec=decode(raw), reexported=args.reexported, input_digest=digest(raw))
     return generate_scene_package(args.input, args.out)

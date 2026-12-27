@@ -143,6 +143,13 @@ class ManagedReview(unittest.TestCase):
                         {"model": "model-b", "run_id": "author-run"}, {"endpoint": "elsewhere"}):
             with self.subTest(invalid=invalid):
                 self.assertIsNone(issue(**invalid))
+        for run_id in ("author-run ", " author-run", "unknown", "DEFAULT", "None", "auto", "latest"):
+            with self.subTest(verifier_run_id=run_id):
+                self.assertIsNone(issue(model="model-b", run_id=run_id))
+            with self.subTest(creator_run_id=run_id), patch.dict(actor, run_id=run_id), patch.dict(
+                s["executions"]["creator"], run_id=run_id
+            ):
+                self.assertIsNone(issue(model="model-b"))
         self.assertIsNotNone(issue(host="claude"))
         self.assertIsNotNone(issue(model="model-b"))
         r = {"target_refs": list(s["bundle"]["refs"].values()), "checks": ["all"], "min_independence": "L3"}

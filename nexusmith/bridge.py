@@ -13,7 +13,7 @@ from .brief import digest, encoded, require
 from .changes import result
 from .inspection import safe_office
 from .protection import check_output, write_output
-from .render import SECTION, pages, recommendation_basis
+from .render import SECTION, pages, recommendation_basis, strategy_basis
 from .service import verify
 from .workspace import Workspace
 
@@ -89,6 +89,8 @@ def transfer(state):
             if key == "REC-001":
                 basis = recommendation_basis(spec, report)
                 source = report.get("comparison_sources", {}).get("selection")
+            elif key.startswith("strategy."):
+                basis = strategy_basis(report, k)
             elif key == "challenge":
                 source = report.get("comparison_sources", {}).get("challenge")
             entry.append(row.get("ref") or f"Revision {state['content_rev']}")

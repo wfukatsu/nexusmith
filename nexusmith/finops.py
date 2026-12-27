@@ -980,6 +980,24 @@ def _evaluate_option(opt, ctx, *, egress_tb, util_rate, fx_multiplier=Decimal(1)
             repl_base = asset["replacement_cost"] * fx_rate
 
         if expected_yr <= 5:
+            # A delayed replacement can retain payments from its original
+            # schedule. Never credit the initial purchase or operating costs.
+            last_year = min(planned_yr or 5, 5)
+            payments = [
+                row["yearly"][year]
+                for row in item_rows
+                if row["asset_id"] == asset["asset_id"] and row["accounting_basis"] == "capex"
+                for year in range(min(expected_yr, last_year), last_year + 1)
+                if year > asset["initial_purchase_year"]
+            ]
+            shortfall = (
+                max(Decimal(0), repl_base - sum(payments, Decimal(0)))
+                if repl_base is not None and None not in payments else None
+            )
+            if shortfall is None:
+                unbooked_refresh_known = False
+            else:
+                unbooked_refresh_cost += shortfall
             if planned_yr is None or planned_yr > 5:
                 refresh_issues.append(
                     {
@@ -987,44 +1005,29 @@ def _evaluate_option(opt, ctx, *, egress_tb, util_rate, fx_multiplier=Decimal(1)
                         "asset_id": asset["asset_id"],
                         "expected_refresh_year": expected_yr,
                         "planned_refresh_year": planned_yr,
-                        "unbooked_refresh_cost": _exact_str(repl_base),
+                        "unbooked_refresh_cost": _exact_str(shortfall),
                         "reason": (
                             f"{opt['id']}/{asset['asset_id']}: expected Y{expected_yr} refresh deferred "
                             f"outside 5-year horizon (planned: {planned_yr or 'none'})"
                         ),
                     }
                 )
-                if repl_base is not None:
-                    unbooked_refresh_cost += repl_base
-            elif planned_yr > expected_yr:
-                refresh_issues.append(
-                    {
-                        "code": "EQUIPMENT_REFRESH_DEFERRED",
-                        "asset_id": asset["asset_id"],
-                        "expected_refresh_year": expected_yr,
-                        "planned_refresh_year": planned_yr,
-                        "unbooked_refresh_cost": "0",
-                        "reason": (
-                            f"{opt['id']}/{asset['asset_id']}: refresh delayed from Y{expected_yr} to Y{planned_yr} "
-                            f"beyond {asset['lifecycle_years']}-year lifecycle"
-                        ),
-                    }
-                )
             else:
-                # Verify that planned refresh is actually booked in cost_items for that year.
-                booked = Decimal(0)
-                booked_known = True
-                for row in item_rows:
-                    if row["asset_id"] == asset["asset_id"]:
-                        val = row["yearly"][planned_yr]
-                        if val is None:
-                            booked_known = False
-                        else:
-                            booked += val
-                if not asset["included_in_cost_items"] or (
-                    booked_known and repl_base is not None and booked < repl_base
-                ):
-                    shortfall = (repl_base - booked) if (booked_known and repl_base is not None) else None
+                if planned_yr > expected_yr:
+                    refresh_issues.append(
+                        {
+                            "code": "EQUIPMENT_REFRESH_DEFERRED",
+                            "asset_id": asset["asset_id"],
+                            "expected_refresh_year": expected_yr,
+                            "planned_refresh_year": planned_yr,
+                            "unbooked_refresh_cost": "0",
+                            "reason": (
+                                f"{opt['id']}/{asset['asset_id']}: refresh delayed from Y{expected_yr} to Y{planned_yr} "
+                                f"beyond {asset['lifecycle_years']}-year lifecycle"
+                            ),
+                        }
+                    )
+                if not asset["included_in_cost_items"] or shortfall is None or shortfall > 0:
                     refresh_issues.append(
                         {
                             "code": "UNBOOKED_REFRESH_COST",
@@ -1037,10 +1040,6 @@ def _evaluate_option(opt, ctx, *, egress_tb, util_rate, fx_multiplier=Decimal(1)
                             ),
                         }
                     )
-                    if shortfall is not None and shortfall > 0:
-                        unbooked_refresh_cost += shortfall
-                    elif shortfall is None:
-                        unbooked_refresh_known = False
 
     if missing_fx:
         complete_cost = False
@@ -1300,6 +1299,8 @@ def analyze(data):
             findings.append(entry)
             blocking_reasons.append(entry)
 
+    integrity_blocked = bool(blocking_reasons)
+
     ordered, lowest_ids, is_tie = _rank_options(evaluated)
     if is_tie:
         msg = f"UNCERTAIN_LOWEST_COST: exact 5-year TCO tie between {', '.join(lowest_ids)}"
@@ -1311,7 +1312,11 @@ def analyze(data):
         blocking_reasons.append(msg)
 
     # Sensitivity analysis (egress, utilization, optional FX stress)
-    baseline_winner = lowest_ids[0] if (len(lowest_ids) == 1 and not blocking_reasons) else (lowest_ids[0] if len(lowest_ids) == 1 else None)
+    baseline_winner = (
+        lowest_ids[0]
+        if (not integrity_blocked and len(lowest_ids) == 1 and len(ordered) == len(evaluated))
+        else None
+    )
     sensitivity_results = []
     for sc in ctx["sensitivity_scenarios"]:
         sc_evals = [
@@ -1325,11 +1330,20 @@ def analyze(data):
             for opt in ctx["options"]
         ]
         sc_ordered, sc_lowest, sc_tie = _rank_options(sc_evals)
-        sc_winner = sc_lowest[0] if len(sc_lowest) == 1 and len(sc_ordered) == len(sc_evals) else None
+        sc_integrity_blocked = integrity_blocked or any(
+            ev["missing_fx"]
+            or ev["incomplete_fx"]
+            or ev["unverified_items"]
+            or ev["double_counts"]
+            or ev["refresh_issues"]
+            or ev["material_non_comparable"]
+            for ev in sc_evals
+        )
+        sc_comparable = not sc_integrity_blocked and len(sc_ordered) == len(sc_evals)
+        sc_winner = sc_lowest[0] if (sc_comparable and len(sc_lowest) == 1) else None
         rank_changed = (
-            baseline_winner is not None
-            and sc_winner is not None
-            and sc_winner != baseline_winner
+            sc_winner != baseline_winner
+            if baseline_winner is not None and sc_winner is not None else None
         )
         if rank_changed:
             msg = (
@@ -1351,12 +1365,12 @@ def analyze(data):
                 "option_tcos": {
                     ev["id"]: _exact_str(ev["five_year_tco"]) for ev in sc_evals
                 },
-                "lowest_options": sc_lowest if len(sc_ordered) == len(sc_evals) else [],
-                "tie": sc_tie,
+                "lowest_options": sc_lowest if sc_comparable else [],
+                "tie": sc_tie if sc_comparable else False,
                 "rank_changed": rank_changed,
                 "lowest_5yr_tco": (
                     _exact_str(sc_ordered[0]["five_year_tco"])
-                    if sc_ordered and len(sc_ordered) == len(sc_evals)
+                    if (sc_comparable and sc_ordered)
                     else None
                 ),
             }
@@ -1525,7 +1539,7 @@ def analyze(data):
             "1",
             recommended_option or "HELD",
             _table_number(ordered[0]["five_year_tco"], places) if (status == "ok" and ordered) else "Unverified",
-            "No",
+            "No" if baseline_winner is not None else "Unverified",
         ]
     ]
     for sc in sensitivity_results:
@@ -1541,7 +1555,7 @@ def analyze(data):
                 sc["parameters"]["fx_multiplier"],
                 winner_label,
                 _table_number(Decimal(sc["lowest_5yr_tco"]), places) if sc["lowest_5yr_tco"] is not None else "Unverified",
-                "Yes" if sc["rank_changed"] else "No",
+                ("Yes" if sc["rank_changed"] else "No") if sc["rank_changed"] is not None else "Unverified",
             ]
         )
 

@@ -3,12 +3,13 @@
 import shutil
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
-from nexusmith.brief import ROOT, Problem, compute, decode
+from nexusmith.brief import ROOT, Problem, compute, decode, digest
 from nexusmith.changes import result
-from nexusmith.media_set import impact
+from nexusmith.media_set import elements, impact
 from nexusmith.service import Service, request
 from nexusmith.workspace import Workspace
 from tests.test_operations import command
@@ -45,6 +46,28 @@ def answer_key():
 
 
 class MediaRevision(unittest.TestCase):
+    def test_flow_nodes_and_adjacent_edges_share_versioned_ledger_pointers(self):
+        spec = decode((ROOT / "examples/bakery.json").read_bytes())
+        baseline = compute(spec)
+        links = elements(spec, baseline, 1)
+        refs = [f"ledger.json#/flow/nodes/{i}@{digest(label)}" for i, label in enumerate(spec["flow"])]
+        self.assertEqual(links["flow.drawio#e1"]["refs"], refs[:2])
+        self.assertEqual(links["flow.drawio#e2"]["refs"], refs[1:])
+        self.assertEqual(
+            {key for key, row in links.items() if refs[1] in row["refs"]},
+            {"flow.drawio#n1", "flow.drawio#e1", "flow.drawio#e2"},
+        )
+        revised = deepcopy(spec)
+        revised["flow"][0] = "Accept reservations"
+        changes = impact(spec, baseline, 1, revised, compute(revised), 2)
+        self.assertEqual(changes["flow.drawio#n0"]["action"], "update")
+        edge = changes["flow.drawio#e1"]
+        self.assertEqual(edge["action"], "review")
+        self.assertEqual(edge["before"], refs[:2])
+        self.assertEqual(edge["after"], [f"ledger.json#/flow/nodes/0@{digest(revised['flow'][0])}", refs[1]])
+        self.assertEqual(changes["flow.drawio#n1"]["action"], "keep")
+        self.assertEqual(changes["flow.drawio#e2"]["action"], "keep")
+
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg is required for real media")
     def test_update_media(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -67,6 +90,11 @@ class MediaRevision(unittest.TestCase):
             self.assertEqual(sum(row["action"] == "keep" for row in rows.values()), 50)
             self.assertEqual(len(rows), 140)
             self.assertEqual(rows["flow.drawio#e1"]["action"], "keep")
+            for key, entry in rows.items():
+                if key.startswith("flow.drawio#"):
+                    self.assertEqual(entry["action"], "keep")
+                    self.assertTrue(entry["before"])
+                    self.assertEqual(entry["before"], entry["after"])
             self.assertEqual(command("refresh", case, "--apply", delta["intent"])["status"], "ok")
             # A withdrawn right or interruption must not publish a partial review set.
             with patch("nexusmith.service.source_holds", return_value=["SRC-001@1"]), self.assertRaises(Problem):

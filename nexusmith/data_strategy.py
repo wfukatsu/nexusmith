@@ -496,6 +496,9 @@ def _analyze(data):
                   for s in summaries for x in s["sources"]]},
         {"name": "Constraints", "headers": ["Option", "Version", "Constraint"],
          "rows": [[s["option"], s["version"], c] for s in summaries for c in s["constraints"]]},
+        {"name": "Integration", "headers": ["Selected", "Policy", "Component", "Operator"],
+         "rows": [[plan["selected"], plan["policy"], blank(plan["component"]), blank(plan["operator"])]]
+         if plan["selected"] else []},
         {"name": "Flows", "headers": ["From", "To", "Data and mode", "From responsible", "To responsible"],
          "rows": [[e["from"], e["to"], e["label"],
                    *(next(n["responsible"] for n in diagram["nodes"] if n["id"] == e[k]) for k in ("from", "to"))]

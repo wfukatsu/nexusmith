@@ -1,5 +1,6 @@
 """Cross-media provenance for generated Office files and native scenario media."""
 
+import re
 from pathlib import Path
 
 from . import dashboard
@@ -15,36 +16,64 @@ from .visuals import graphics
 from .workspace import Workspace, read_local
 
 
-def media_file_issues(directory, module):
-    """Validate a completed export, including sidecars and otherwise invisible extra files."""
+def media_file_issues(directory, module, model, rebuild, *, input_digest=None, legacy=False):
+    """Rebuild the complete index without using any path supplied by the index."""
     try:
         index = decode(read_local(directory, "evidence-map.json"))
-        files = index["files"]
-        required = {"inspection.json", "REBUILD.md"} | (
-            {"storyboard.json", "timeline.json", "subtitles.vtt", "subtitles.srt", "subtitles.json"}
-            if module == "film" else {"scene.json", "rights.json"}
-        )
+        source = index["input_digest"]
         require(
-            index["format"] == "nexusmith/evidence-map@1" and index["module"] == module
-            and isinstance(files, dict) and required <= files.keys(),
+            re.fullmatch(r"v1:sha256:[0-9a-f]{64}", source)
+            and (input_digest is None or source == input_digest),
             "INVALID_MEDIA_INDEX",
         )
         names = {path.name for path in directory.iterdir()}
+        expected = {"inspection.json", "REBUILD.md"}
         if module == "film":
+            from .film import ID_RE
+
+            expected.update({"storyboard.json", "timeline.json", "subtitles.vtt", "subtitles.srt", "subtitles.json"})
+            if not model["holds"]:
+                expected.update({"concat.txt", "final.mp4"})
+            seen = set()
+            for shot in model["scenes"]:
+                sid = shot["id"]
+                require(ID_RE.fullmatch(sid) and sid not in seen, "INVALID_MEDIA_INDEX")
+                seen.add(sid)
+                if not shot["held"]:
+                    expected.update(f"shots/{sid}.{ext}" for ext in ("mp4", "json", "png"))
             shots = directory / "shots"
-            require(shots.is_dir() and not shots.is_symlink(), "INVALID_MEDIA_INDEX")
+            require(not shots.is_symlink() and shots.is_dir(), "INVALID_MEDIA_INDEX")
             names.remove("shots")
             names.update("shots/" + path.name for path in shots.iterdir())
+        else:
+            require(module == "model_scene", "INVALID_MEDIA_INDEX")
+            expected.add("rights.json")
+            formats = {
+                "scene_json": ("scene.json",), "obj": ("model.obj", "model.mtl"),
+                "gltf": ("model.gltf",), "preview_png": ("preview.png",), "viewer_html": ("viewer.html",),
+            }
+            for kind in ("editable_formats", "viewing_formats"):
+                for fmt in model["delivery"][kind]:
+                    expected.update(formats[fmt])
+            if legacy:
+                expected.update({"legacy-model.obj", "legacy-scene.json"})
+        if names != expected | {"evidence-map.json"}:
+            return [{"code": "MEDIA_INVENTORY_CHANGED", "file": "evidence-map.json"}]
+        files = index["files"]
+        require(isinstance(files, dict) and expected == files.keys(), "INVALID_MEDIA_INDEX")
         issues = []
-        if names != files.keys() | {"evidence-map.json"}:
-            issues.append({"code": "MEDIA_INVENTORY_CHANGED", "file": "evidence-map.json"})
-        for name, entry in files.items():
-            require(name in names, "MISSING_MEDIA_FILE")
+        contents = {}
+        for name in sorted(expected):
             path = directory / name
-            if digest(read_local(path.parent, path.name)) != entry["digest"]:
+            raw = read_local(path.parent, path.name, limit=256_000_000 if name.endswith(".mp4") else 32_000_000)
+            actual = digest(raw)
+            if actual != files[name]["digest"]:
                 issues.append({"code": "MEDIA_FILE_CHANGED", "file": name})
+            contents[name] = actual if module == "film" else raw
+        if not issues and encoded(rebuild(model, source, contents)) != encoded(index):
+            issues.append({"code": "INVALID_MEDIA_INDEX", "file": "evidence-map.json"})
         return issues
-    except (OSError, TypeError, KeyError, ValueError, Problem):
+    except (OSError, TypeError, KeyError, ValueError, AttributeError, Problem):
         return [{"code": "INVALID_MEDIA_INDEX", "file": "evidence-map.json"}]
 
 
@@ -58,7 +87,8 @@ def configure(commands):
 
 
 def elements(spec, report, revision):
-    entries = ledger(spec, report, revision, media=True)["entries"]
+    snapshot = ledger(spec, report, revision, media=True)
+    entries = snapshot["entries"]
     rows = report["rows"]
     links = {}
 
@@ -92,10 +122,14 @@ def elements(spec, report, revision):
         basis = [item["ref"].split("@")[0] for item in metadata["basis"]]
         bind("proposal.pptx#" + name, basis,
              [shape.text, metadata, shape.left, shape.top, shape.width, shape.height])
-    for i, node in enumerate(spec["flow"]):
-        bind(f"flow.drawio#n{i}", [], node)
+    # A flow label lives in the ledger's flow array, outside the numeric graph.
+    # Version that exact value so an unrelated quote revision leaves the diagram alone.
+    flow_refs = []
+    for i, node in enumerate(snapshot["flow"]["nodes"]):
+        flow_refs.append(f"ledger.json#/flow/nodes/{i}@{digest(node)}")
+        links[f"flow.drawio#n{i}"] = {"refs": [flow_refs[i]], "content": digest(node)}
         if i:
-            bind(f"flow.drawio#e{i}", [], [i - 1, i])
+            links[f"flow.drawio#e{i}"] = {"refs": flow_refs[i - 1:i + 1], "content": digest([i - 1, i])}
     for key, row in rows.items():
         bind(f"index.html#{key}", [key], row)
     preview = {"project_uid": "preview", "sources": {}, "brief": spec, "content_rev": revision,

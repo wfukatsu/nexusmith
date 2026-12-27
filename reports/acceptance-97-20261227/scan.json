@@ -1,0 +1,59 @@
+{
+  "distribution": "held",
+  "candidates": [
+    {
+      "runtime": "3.11",
+      "python": "3.11.15",
+      "sha256": "ab72f1201e994080011d9645ae3a1e95a4333cc3c440894ad42c680696bbd2b0",
+      "wheel_sha256": "0930f2c20f1b65c6b52d250e7417f592deda6894063eeb1142867cdba163041c",
+      "sbom_sha256": "c850ebbbb01773901e646d63ee42acc9529c859b5b1eca4ecf77536c954ddc9c",
+      "created": "2026-12-27T22:15:06.906297+09:00",
+      "tool": "Trivy 0.72.0",
+      "database": {
+        "version": 2,
+        "updated_at": "2026-12-27T07:16:26.132921686Z"
+      },
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "FixedVersion": null,
+          "Severity": "MEDIUM"
+        }
+      ],
+      "affected_pillow": true,
+      "mit_notice_verified": true,
+      "png_round_trip": true,
+      "distribution": "held",
+      "package_count": 18
+    },
+    {
+      "runtime": "3.14",
+      "python": "3.14.7",
+      "sha256": "ab72f1201e994080011d9645ae3a1e95a4333cc3c440894ad42c680696bbd2b0",
+      "wheel_sha256": "146502ebd5a68de1f7d92d07452b9f9b61d8f63ca634f94eeb06754138279fba",
+      "sbom_sha256": "12f62f7b04e32d55e96f7e5d5471e9d0e4b2c769cddcf0d64e3e5fa57ce801df",
+      "created": "2026-12-27T22:15:59.86717+09:00",
+      "tool": "Trivy 0.72.0",
+      "database": {
+        "version": 2,
+        "updated_at": "2026-12-27T07:16:26.132921686Z"
+      },
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "FixedVersion": null,
+          "Severity": "MEDIUM"
+        }
+      ],
+      "affected_pillow": true,
+      "mit_notice_verified": true,
+      "png_round_trip": true,
+      "distribution": "held",
+      "package_count": 18
+    }
+  ]
+}

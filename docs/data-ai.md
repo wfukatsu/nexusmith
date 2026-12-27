@@ -86,7 +86,7 @@ result["summary"]   # 英語の結論1文
 | `decision` | 選んだ案 `selected` と、Scalar 製品の採否 `scalar`（`adopt` / `reject` / `hold`）です。 |
 | `options`, `evaluations` | 案ごとの判定と、案×要件の適合結果です。資料、制約、提案担当、評価担当を含みます。 |
 | `holds`, `unconfirmed` | 保留理由と未確認の欄です。 |
-| `integration` | 選んだ案の統合方針、統合部品、運用責任者、制約です。 |
+| `integration` | 選んだ案の統合方針、統合部品、運用責任者、制約です。Markdown と Excel の `Integration` 表には採用案、方針、部品、運用責任者が入ります。採用保留時はデータ行を空にし、各案の制約は `Constraints` 表で確認できます。 |
 | `diagram` | データの流れと責任分界の図です。`source` は Mermaid の `flowchart` で、そのまま編集できます。同じ内容を `nodes`、`edges`、`boundaries` でも返します。 |
 | `migration` | 選んだ案の段階的な移行手順です。 |
 | `poc` | PoC の合格条件 `pass` と中止条件 `stop` です。 |

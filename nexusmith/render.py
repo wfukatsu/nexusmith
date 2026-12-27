@@ -26,7 +26,7 @@ from .calculation_inputs import (
     markdown_cell,
     required_inputs,
 )
-from .visuals import illustrate, width
+from .visuals import illustrate, selected_strategy, width
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
 FONT = "Yu Gothic"
@@ -76,6 +76,43 @@ def comparison_caption(spec):
     if group.get("selection_rule") and group.get("sources"):
         return group["period"] + " · " + group["sources"]["selection"]
     return group["period"]
+
+
+STRATEGY_TITLE = "Highest score among eligible options wins"
+
+
+def strategy_basis(report, option):
+    group = report["strategy_comparison"]
+    refs = list(group["options"][option]["refs"].values())
+    refs.extend(rule[field] for rule in group["rules"].values() for field in ("limit", "weight", "scale"))
+    return list(dict.fromkeys(refs))
+
+
+def strategy_rows(spec, report):
+    group = report["strategy_comparison"]
+    rows = {row["ref"]: row for row in report["rows"].values()}
+    for name, option in group["options"].items():
+        refs = option["refs"]
+        values = {k: int(rows[ref]["exact"]) for k, ref in refs.items()}
+        failures = []
+        for axis, rule in group["rules"].items():
+            limit = int(rows[rule["limit"]]["exact"])
+            passed = values[axis] <= limit if rule["direction"] == "min" else values[axis] >= limit
+            if not passed:
+                failures.append(axis)
+        if failures:
+            result = "failed on " + ", ".join(failures)
+        else:
+            score = Fraction(option["points"])
+            points = f"{float(score):,.2f}" if 100 % score.denominator == 0 and abs(score) < 10**12 else str(score)
+            result = f"eligible   ·   {points} points"
+            if selected_strategy(spec, report, "strategy." + name):
+                result += "   ·   selected"
+        body = (
+            f"{values['cost']:,} JPY   ·   {values['months']} months   ·   "
+            f"{values['availability'] / 100:.2f}% availability"
+        )
+        yield "strategy." + name, f"{name}   ·   {result}", body
 
 
 def derivations(spec, report):
@@ -135,6 +172,10 @@ def pages(spec, report):
     )
     if report.get("comparison"):
         yield "Option comparison", comparison_caption(spec), list(option_rows(report))
+    if "strategy_comparison" in report:
+        options = list(strategy_rows(spec, report))
+        for i in range(0, len(options), 3):
+            yield "Strategy comparison", STRATEGY_TITLE, options[i : i + 3]
     tests = list(criteria(report))
     for i in range(0, len(tests), 3):
         yield "Decision criteria", "Does the proposal meet the requirements?", tests[i : i + 3]
@@ -201,6 +242,8 @@ def deck(path, spec, report, *, visual=True):
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51
             highlight = i == 0 and section != SECTION
+            if section == "Strategy comparison":
+                highlight = selected_strategy(spec, report, key)
             if report.get("comparison") and section in ("Key estimates", "Option comparison"):
                 selected = spec["comparison"]["selected"]
                 highlight = report["verdict"] == "pass" and key.removeprefix("option.") == selected
@@ -283,6 +326,10 @@ def document(path, spec, report):
         doc.add_heading("Option comparison — " + comparison_caption(spec), 1)
         for _, title, body in option_rows(report):
             doc.add_paragraph(title + "\n" + body)
+    if "strategy_comparison" in report:
+        doc.add_heading(STRATEGY_TITLE, 1)
+        for _, title, body in strategy_rows(spec, report):
+            doc.add_paragraph(title + "\n" + body).paragraph_format.keep_together = True
     doc.add_heading(SECTION, 1).paragraph_format.page_break_before = True
     inputs = doc.add_table(rows=0, cols=4)
     inputs.style = "Light Shading Accent 1"
@@ -419,6 +466,11 @@ def narrative(spec, report):
         tests += "\n".join(
             f"- {markdown_cell(t)}  \n  {markdown_cell(b)}" for _, t, b in option_rows(report)
         )
+    if "strategy_comparison" in report:
+        tests += f'\n\n<a id="strategy"></a>\n\n### {STRATEGY_TITLE}\n\n'
+        tests += "\n".join(
+            f"- {markdown_cell(t)}  \n  {markdown_cell(b)}" for _, t, b in strategy_rows(spec, report)
+        )
     table = ["| " + " | ".join(HEADINGS) + " |", "|---|---|---|---|"]
     for fields in input_rows(spec, report):
         table.append("| " + " | ".join(map(markdown_cell, fields)) + " |")
@@ -442,12 +494,19 @@ def recommendation_basis(spec, report):
     keys = list(report["criteria"])
     if report.get("comparison_sources") or spec.get("comparison", {}).get("selection_rule"):
         keys.extend(item["ref"] for item in report["comparison"])
-    return [report["rows"][key]["ref"] for key in keys]
+    refs = [report["rows"][key]["ref"] for key in keys]
+    for option in report.get("strategy_comparison", {}).get("options", {}):
+        refs.extend(strategy_basis(report, option))
+    return list(dict.fromkeys(refs))
 
 
 def ledger(spec, report, revision, media=False, *, include_inputs=True):
     entries = {}
     required = required_inputs(spec, report) if include_inputs else {}
+    strategy_uses = {}
+    for name in report.get("strategy_comparison", {}).get("options", {}):
+        for ref in strategy_basis(report, name):
+            strategy_uses.setdefault(ref, []).append("proposal.pptx#strategy." + name)
     for i, (key, row) in enumerate(report["rows"].items(), 2):
         uses = [f"estimate.xlsx#Cost!C{i}"]
         if key in spec["metrics"] or key in report["criteria"]:
@@ -461,6 +520,9 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
             ]
         if key in report["criteria"]:
             uses += ["qa.md#what-supports-this-decision", "analysis.md#assessment-and-recommendation"]
+        if row["ref"] in strategy_uses:
+            uses.extend(strategy_uses[row["ref"]])
+            uses.extend(["proposal.docx#strategy", "analysis.md#strategy", "qa.md#strategy"])
         if key in required:
             uses += [
                 f"proposal.pptx#input.{key}",

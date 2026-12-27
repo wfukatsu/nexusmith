@@ -58,6 +58,8 @@ nexusmith dashboard "$work/case" --check "$work/screen" --scenarios nexusmith/ex
 
 画面は案件を書き換えません。反映するときは理由を入力して「Prepare change request」を押し、表示された JSON を保存して通常の変更承認に渡します。
 
+変更依頼を用意した後に数値や理由を直したり、シナリオを切り替えたり、リセットしたりすると、画面上の依頼内容とダウンロードリンクは消えます。新しい条件で依頼を作り直してください。保存済みのファイルは変更されません。
+
 ```sh
 nexusmith dashboard "$work/case" --propose dashboard-request.json   # change.preview を作る
 nexusmith confirm "$work/case" CHG-001                              # 本人が端末で確認
@@ -121,6 +123,8 @@ nexusmith ux-trial nexusmith/examples/ux-trial.json --out "$work/prototype"
 | `manifest.json` | 各ファイルの SHA-256 |
 
 `screens.json` をテキストエディタで直し、試作品の「Load screens.json」で読み込むと、その定義で動かせます。読み込みはブラウザ内で行い、ファイルを送信しません。ラベルのない項目、未定義の役割、終わりに到達しない画面遷移は読み込み時に拒否し、元の定義を保ちます。
+
+元の架空業務と組織が一致し、調査所見と利用者テストの実施状況を維持した定義だけを読み込めます。調査結果を直す場合は元の調査資料を更新して再生成します。定義の読込後は前のセッション記録を表示しません。取消の確認中に役割を変更すると、「Keep working」や Esc で戻る時点で変更後の役割を確認します。
 
 ### 4 つの経路
 

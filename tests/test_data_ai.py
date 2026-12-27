@@ -53,6 +53,7 @@ class DataStrategyTests(Engine):
         self.assertEqual(result["decision"], {"selected": None, "kind": None, "scalar": "hold",
                                               "rule": "eligible_then_lowest_cost_then_preferred_score"})
         self.assertEqual((result["migration"], result["poc"], result["integration"]["component"]), ([], None, None))
+        self.assertEqual(table(result, "Integration"), [])
         self.assertNotIn("HUB", result["diagram"]["source"])
         return result
 
@@ -90,6 +91,11 @@ class DataStrategyTests(Engine):
     def test_policy_diagram_migration_and_poc_conditions(self):
         result = self.run_engine()
         self.assertEqual(result["integration"]["component"], "Transaction layer")
+        self.assertEqual(
+            table(result, "Integration"),
+            [{"Selected": "scalar", "Policy": "Route order and stock writes through one transaction layer",
+              "Component": "Transaction layer", "Operator": "Platform team"}],
+        )
         diagram = result["diagram"]
         self.assertEqual(diagram["format"], "mermaid")
         self.assertTrue(diagram["source"].startswith("flowchart LR\n"))

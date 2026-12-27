@@ -21,6 +21,7 @@ from .calculation_inputs import (
 )
 from .render import (
     FILES,
+    STRATEGY_TITLE,
     VIDEO,
     comparison_caption,
     criteria,
@@ -30,6 +31,7 @@ from .render import (
     narrative,
     option_rows,
     pages,
+    strategy_rows,
 )
 from .render import deck as reference_deck
 from .visuals import check_graphics
@@ -264,6 +266,12 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, 
             expected[index:index] = [
                 "Option comparison — " + comparison_caption(spec),
                 *(t + "\n" + b for _, t, b in option_rows(report)),
+            ]
+        if "strategy_comparison" in report:
+            index = expected.index(SECTION)
+            expected[index:index] = [
+                STRATEGY_TITLE,
+                *(t + "\n" + b for _, t, b in strategy_rows(spec, report)),
             ]
         expected[2:2] = [t + "\n" + b for _, t, b in derivations(spec, report)]
         if spec.get("roadmap"):

@@ -18,6 +18,8 @@ nexusmith refresh bakery
 
 `media_elements` には図形、段落、セル、図の辺、画面部品、モデル、ショット、字幕の位置ごとに、変更前後の根拠の ID と版が並びます。`update` は表示内容や参照情報が変わる箇所、`keep` は維持する箇所、`review` は対応が失われた場合など人による再確認が必要な箇所です。実際のファイルの変更は `changes` で確認します。同じ大きさのモデルでも、表示値と版が変わると追跡対象です。
 
+工程図の各ノードは根拠台帳の `ledger.json#/flow/nodes/0` などを参照し、工程名のハッシュを版として `@` の後ろに付けます。矢印には始点と終点の参照を記録します。工程名だけを変えると、そのノードは更新、隣接する矢印は再確認となります。金額や利益率だけの訂正では工程図の参照は変わりません。
+
 ```sh
 nexusmith refresh bakery --apply INTENT
 nexusmith media-set bakery --out after

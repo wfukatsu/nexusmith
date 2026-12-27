@@ -34,9 +34,13 @@ def runtime(item):
     require(
         isinstance(item, dict)
         and item.get("host") in ("codex", "claude")
-        and all(phrase(item.get(key), 200) for key in ("run_id", "model"))
-        and re.fullmatch(r"[a-zA-Z0-9._:/-]+", item["model"])
-        and item["model"].lower() not in ("auto", "default", "unknown", "latest", "none"),
+        and all(
+            phrase(item.get(key), 200)
+            and item[key] == item[key].strip()
+            and item[key].casefold() not in ("auto", "default", "unknown", "latest", "none")
+            for key in ("run_id", "model")
+        )
+        and re.fullmatch(r"[a-zA-Z0-9._:/-]+", item["model"]),
         "INDEPENDENCE_UNVERIFIED",
     )
     return item["host"], item["model"].casefold()

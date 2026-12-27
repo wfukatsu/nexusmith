@@ -384,6 +384,39 @@ class Dashboard(unittest.TestCase):
         self.assertEqual(self.w.read()["brief"], current["brief"])
 
     @unittest.skipUnless(NODE, "Node.js runs the page logic")
+    def test_prepared_request_is_discarded_when_the_trial_or_reason_changes(self):
+        # Run the page's own handlers without a browser or any network access.
+        runner = r"""
+const fs=require("fs"),assert=require("assert/strict");
+const html=fs.readFileSync(0,"utf8"),nodes={},radios=[];
+class Element {
+ setAttribute(k,v){this[k]=v;if(k==="id")nodes[v]=this;if(k==="type"&&v==="radio")radios.push(this)}
+ removeAttribute(k){delete this[k]}
+ append(){}
+ replaceChildren(){}
+}
+const get=id=>nodes[id]??=new Element();
+const document={createElement:()=>new Element(),getElementById:get};
+get("data").textContent=/<script type="application\/json" id="data">(.*?)<\/script>/s.exec(html)[1];
+let count=0;
+const URL={createObjectURL(){count++;return "blob:request"},revokeObjectURL(){count--}};
+new Function("document","URL",/<script>(.*?)<\/script>/s.exec(html)[1])(document,URL);
+function edit(id,value){const el=get(id);el.value=value;el.oninput()}
+for(const change of [()=>edit("input-AS-001","110"),()=>edit("reason","New reason"),
+                     ()=>get("reset").onclick(),()=>radios.find(r=>r.value==="downside").onchange()]){
+ edit("input-AS-001","130");edit("reason","Revised research");get("prepare").onclick();
+ assert.equal(count,1);assert.equal(get("download").hidden,false);
+ assert.equal(JSON.parse(get("request").value).changes[0].value,"130");
+ change();
+ assert.equal(count,0);assert.equal(get("download").href,undefined);assert.equal(get("download").hidden,true);
+ assert.equal(get("request").value,"");assert.equal(get("request-state").textContent,"");
+}
+"""
+        page = build(self.w.read(), self.definition)["index.html"]
+        done = subprocess.run([NODE, "-e", runner], input=page, capture_output=True, timeout=60, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr.decode())
+
+    @unittest.skipUnless(NODE, "Node.js runs the page logic")
     def test_page_logic_agrees_with_the_ledger_calculation(self):
         state = self.w.read()
         page = build(state, self.definition)["index.html"]

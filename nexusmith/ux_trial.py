@@ -600,14 +600,32 @@ blockquote{margin:6px 0;padding-left:12px;border-left:4px solid #45978c}.kind{fo
 const Core=(()=>{
 const NAME=/^[a-z][a-z0-9-]{0,30}$/;
 const text=(v,limit)=>typeof v==="string"&&v.trim().length>0&&v.length<=limit;
+// Research rows are flat records. Reordering JSON keys does not change a finding.
+function sameFindings(rows,expected){
+ return Array.isArray(rows)&&rows.length===expected.length&&rows.every((row,i)=>
+  row&&typeof row==="object"&&Object.keys(row).length===Object.keys(expected[i]).length&&
+  Object.entries(expected[i]).every(([key,value])=>row[key]===value));
+}
 // A hand-edited definition is data only. Reject anything the screens cannot show safely.
-function check(def){
+function check(def,original){
  if(!def||typeof def!=="object"||!Array.isArray(def.roles)||!Array.isArray(def.screens)||!def.done)return"The file is not a screen definition.";
+ if(!def.subject||def.subject.fictional!==true||Object.keys(def.subject).length!==4||
+    ["id","organization","name","fictional"].some(k=>def.subject[k]!==original.subject[k]))
+  return"Use the same fictional workflow and organization as this prototype.";
+ if(def.schema!==original.schema||def.prototype_user_testing!=="not_conducted"||
+    JSON.stringify(def.notices)!==JSON.stringify(original.notices))
+  return"Keep the original schema and research notices.";
+ const foreign=item=>item&&"subject" in Object(item)&&item.subject!==original.subject.id;
+ if(def.roles.some(foreign)||foreign(def.done))return"Material belongs to another workflow.";
  if(!def.roles.length||!def.roles.every(r=>r&&NAME.test(r.id)&&text(r.label,40)))return"Every role needs an id and a label.";
  if(!def.screens.length||def.screens.length>12)return"Use between 1 and 12 screens.";
  const ids=new Set(),roles=new Set(def.roles.map(r=>r.id));
  for(const s of def.screens){
   if(!s||!NAME.test(s.id)||ids.has(s.id)||s.id==="done")return"Every screen needs a unique id.";
+  if(foreign(s))return"Material belongs to another workflow.";
+  const originalScreen=original.screens.find(item=>item.id===s.id);
+  if(!sameFindings(s.rationale??[],originalScreen?.rationale??[]))
+   return"Change research findings in the study and rebuild the prototype.";
   ids.add(s.id);
   if(!text(s.title,80))return"Screen "+s.id+" needs a title.";
   if(!Array.isArray(s.roles)||!s.roles.length||!s.roles.every(r=>roles.has(r)))return"Screen "+s.id+" names an unknown role.";
@@ -615,6 +633,7 @@ function check(def){
   const seen=new Set();
   for(const f of s.fields){
    if(!f||!NAME.test(f.id)||seen.has(f.id))return"Screen "+s.id+" has a field without a unique id.";
+   if(foreign(f))return"Material belongs to another workflow.";
    seen.add(f.id);
    if(!text(f.label,60))return"Field "+s.id+"."+f.id+" needs a label.";
    if(!["text","number","select","checkbox"].includes(f.type))return"Field "+s.id+"."+f.id+" has an unknown type.";
@@ -668,9 +687,9 @@ const fieldId=(screen,field)=>"field-"+screen+"-"+field;
 function reduce(def,s,ev,now){
  const screen=screenOf(def,s.screen);
  switch(ev.type){
- case"input":return{...s,values:{...s.values,[s.screen]:{...s.values[s.screen],[ev.field]:ev.value}}};
+ case"input":return s.mode==="active"?{...s,values:{...s.values,[s.screen]:{...s.values[s.screen],[ev.field]:ev.value}}}:s;
  case"role":{
-  if(!def.roles.some(r=>r.id===ev.role)||ev.role===s.role)return s;
+  if(s.mode==="done"||!def.roles.some(r=>r.id===ev.role)||ev.role===s.role)return s;
   s=note({...s,role:ev.role},now,"role",{});
   return s.mode==="active"||s.mode==="denied"?{...enter(def,s,now),focus:"role"}:s;
  }
@@ -694,6 +713,7 @@ function reduce(def,s,ev,now){
   return{...s,held:s.mode,mode:"confirm",focus:"action-keep",announce:""};
  case"keep":
   if(s.mode!=="confirm")return s;
+  if(screen.roles.includes(s.role)!==(s.held==="active"))return enter(def,s,now);
   return{...s,mode:s.held,focus:"heading"};
  case"confirm":
   if(s.mode!=="confirm")return s;
@@ -758,10 +778,15 @@ return{check,start,reduce,view,summary,record,validate};
 })();
 /*core:end*/
 if(typeof document!=="undefined"){
-let def=JSON.parse(document.getElementById("data").textContent),state=Core.start(def,Date.now()),link=null;
+const original=JSON.parse(document.getElementById("data").textContent);
+let def=original,state=Core.start(def,Date.now()),link=null;
 const el=id=>document.getElementById(id);
 function add(parent,tag,text,attrs){const n=document.createElement(tag);if(text!=null)n.textContent=text;for(const k in attrs||{})if(attrs[k]!=null)n.setAttribute(k,attrs[k]);parent.append(n);return n}
-function send(event){state=Core.reduce(def,state,event,Date.now());if(event.type!=="input")render()}
+function clearRecord(){
+ if(link)URL.revokeObjectURL(link);
+ link=null;el("download").hidden=true;el("download").removeAttribute("href");el("record").value="";
+}
+function send(event){clearRecord();state=Core.reduce(def,state,event,Date.now());if(event.type!=="input")render()}
 function setup(){
  el("edition").textContent="NEXUSMITH / WORKFLOW PROTOTYPE / "+(def.subject?.name??"Edited definition")+" / "+(def.subject?.organization??"");
  el("notices").replaceChildren();for(const text of def.notices??["This prototype has not been tested with users."])add(el("notices"),"li",text);
@@ -769,7 +794,7 @@ function setup(){
 }
 function render(){
  const v=Core.view(def,state),app=el("app");app.replaceChildren();app.setAttribute("data-screen",v.screen);app.setAttribute("data-mode",v.mode);
- el("role").value=v.role;
+ el("role").value=v.role;el("role").disabled=v.mode==="done";
  add(app,"p",v.progress,{class:"hint"});
  add(app,"h1",v.heading,{id:"heading",tabindex:"-1"});
  if(v.body)add(app,"p",v.body);
@@ -843,9 +868,9 @@ el("load").onchange=()=>{
  const reader=new FileReader();
  reader.onload=()=>{
   let next;try{next=JSON.parse(reader.result)}catch{el("edit-state").textContent="The file is not valid JSON.";return}
-  const problem=Core.check(next);
+  const problem=Core.check(next,original);
   if(problem){el("edit-state").textContent=problem+" The current definition is unchanged.";return}
-  delete next.definition;def=next;state=Core.start(def,Date.now());setup();render();
+  clearRecord();delete next.definition;def=next;state=Core.start(def,Date.now());setup();render();
   el("edit-state").textContent="Loaded the edited definition. Records now say it was edited locally.";
  };
  reader.readAsText(file);

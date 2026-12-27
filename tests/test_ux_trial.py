@@ -18,7 +18,7 @@ const fs=require("fs"),html=fs.readFileSync(process.argv[2],"utf8");
 const def=JSON.parse(/<script type="application\/json" id="data">(.*?)<\/script>/s.exec(html)[1]);
 const Core=new Function(/\/\*core:start\*\/(.*?)\/\*core:end\*\//s.exec(html)[1]+";return Core")();
 const input=JSON.parse(fs.readFileSync(0,"utf8"));
-if(input.check)console.log(JSON.stringify(input.check.map(d=>Core.check(d===null?def:d))));
+if(input.check)console.log(JSON.stringify(input.check.map(d=>Core.check(d===null?def:d,def))));
 else{
  let now=1000,s=Core.start(def,now);const views=[Core.view(def,s)];
  for(const ev of input.events){now+=500;s=Core.reduce(def,s,ev,now);views.push(Core.view(def,s))}
@@ -449,11 +449,59 @@ class UxTrial(unittest.TestCase):
         self.assertEqual(record["events"][1]["fields"], ["tool", "days"])
 
     @unittest.skipUnless(NODE, "Node.js runs the page logic")
+    def test_cancel_dialog_rechecks_the_acting_role_before_returning(self):
+        page = build(self.raw)[0]["index.html"]
+        events = [
+            {"type": "input", "field": "tool", "value": "Drill"},
+            {"type": "input", "field": "days", "value": "5"}, {"type": "next"},
+            {"type": "input", "field": "briefed", "value": True}, {"type": "next"},
+            {"type": "cancel"}, {"type": "role", "role": "member"}, {"type": "keep"},
+            {"type": "input", "field": "condition", "value": "Ready"}, {"type": "next"},
+            {"type": "cancel"}, {"type": "role", "role": "steward"}, {"type": "keep"},
+            {"type": "next"}, {"type": "input", "field": "condition", "value": "Ready"},
+            {"type": "next"}, {"type": "role", "role": "member"},
+        ]
+        result = self.run_page(page, {"events": events})
+        views = result["views"]
+        self.assertEqual((views[5]["screen"], views[5]["mode"]), ("approve", "active"))
+        for i in (8, 9, 10):
+            self.assertEqual((views[i]["mode"], views[i]["fields"]), ("denied", []))
+        self.assertEqual(views[13]["mode"], "active")
+        self.assertEqual(views[14]["focus"], "field-approve-condition")
+        self.assertEqual((views[-1]["mode"], views[-1]["role"]), ("done", "steward"))
+        self.assertEqual(result["record"]["summary"]["permission_denied"], 1)
+        self.assertEqual(result["record"]["summary"]["completed"], 1)
+
+    @unittest.skipUnless(NODE, "Node.js runs the page logic")
+    def test_edited_definition_cannot_swap_customer_findings_or_testing_status(self):
+        files, _ = build(self.raw)
+        changes = [
+            lambda d: d.pop("subject"),
+            lambda d: d["subject"].update(id="different-flow"),
+            lambda d: d["subject"].update(organization="Another fictional organization"),
+            lambda d: d["subject"].update(fictional=False),
+            lambda d: d["screens"][0]["fields"][0].update(subject="foreign"),
+            lambda d: d["screens"][0]["rationale"][0].update(statement="Substituted finding"),
+            lambda d: d.update(prototype_user_testing="conducted"),
+            lambda d: d.update(notices=[]),
+        ]
+        edits = []
+        for change in changes:
+            source = decode(files["screens.json"])
+            change(source)
+            edits.append(source)
+        messages = self.run_page(files["index.html"], {"check": edits})
+        self.assertEqual(len(messages), len(changes))
+        self.assertTrue(all(messages), messages)
+
+    @unittest.skipUnless(NODE, "Node.js runs the page logic")
     def test_edited_definition_is_checked_before_use(self):
         files, _ = build(self.raw)
         good = decode(files["screens.json"])
         retitled = json.loads(json.dumps(good))
         retitled["screens"][0]["title"] = "Borrow a tool"
+        finding = retitled["screens"][0]["rationale"][0]
+        retitled["screens"][0]["rationale"][0] = dict(reversed(finding.items()))
         retitled["screens"][0]["fields"].append({"id": "phone", "label": "Phone", "type": "text", "required": False})
         unlabelled = json.loads(json.dumps(good))
         del unlabelled["screens"][0]["fields"][0]["label"]

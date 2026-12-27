@@ -18,7 +18,17 @@ from openpyxl import load_workbook
 
 from nexusmith.brief import ROOT, Problem, compute, digest, encoded
 from nexusmith.cli import main
-from nexusmith.strategy import assess, check, evaluate, generate, impact, load, native
+from nexusmith.specialists import inputs
+from nexusmith.strategy import (
+    assess,
+    check,
+    comparison_binding,
+    evaluate,
+    generate,
+    impact,
+    load,
+    native,
+)
 from nexusmith.workspace import Workspace
 
 # Frozen before running the amendment. No expected amount or impact is derived from the implementation.
@@ -57,6 +67,74 @@ class StrategyTests(unittest.TestCase):
         response = generate(args)
         self.assertEqual(check(args)["result"], response["result"])
         return output, response
+
+    def test_specialists_receive_alternatives_and_versioned_scores_for_either_winner(
+        self,
+    ):
+        for selected, expected in (("stage", BASE), ("replace", REVISED)):
+            if selected == "replace":
+                self.data["facts"]["F-015"].update(value="380000000", revision=2)
+                self.data["facts"]["AS-028"].update(value="15", revision=2)
+            assessment = assess(self.data)
+            spec = native(self.data, assessment)
+            report = compute(spec, {"F-015": 7, "F-003": 3})
+            state = {
+                "brief": spec,
+                "audience": "internal",
+                "content_rev": 1,
+                "goal": "Compare",
+                "outputs": [],
+                "tasks": {"task": {"role": "B04"}},
+            }
+            packet = inputs(state, "task", report)
+            comparison = packet["strategy_comparison"]
+            rows = {r["ref"]: r for r in packet["evidence"]}
+            self.assertEqual(set(comparison["options"]), set(expected))
+            self.assertEqual(comparison["rules"]["cost"]["scale"], "F-003@3")
+            self.assertEqual(
+                comparison["options"]["replace"]["refs"]["cost"], "F-015@7"
+            )
+            for key, option in comparison["options"].items():
+                refs = option["refs"]
+                self.assertEqual(set(refs), {"cost", "months", "availability"})
+                cost, months, status = expected[key]
+                self.assertEqual(int(rows[refs["cost"]]["exact"]), cost)
+                self.assertEqual(int(rows[refs["months"]]["exact"]), months)
+                self.assertEqual(option["state"], status)
+                values = [
+                    Fraction(rows[refs[k]]["exact"])
+                    for k in ("cost", "months", "availability")
+                ]
+                points = -values[0] / 10_000_000 - values[1] / 12 + values[2] / 10
+                self.assertEqual(
+                    option["points"], str(points) if status == "eligible" else None
+                )
+            self.assertNotIn("recommendation", packet)
+
+    def test_stale_or_misleading_strategy_projection_is_rejected(self):
+        report = assess(self.data)
+        spec = native(self.data, report)
+        for key, value in (("F-015", None), ("F-002", "9"), ("F-016", "2")):
+            changed = deepcopy(spec)
+            changed["nodes"][key]["value"] = value
+            with self.assertRaisesRegex(Problem, "STALE_STRATEGY_COMPARISON"):
+                compute(changed)
+        for change in ("points", "refs", "weight"):
+            changed = deepcopy(spec)
+            bundle = changed["strategy_comparison"]
+            group = bundle["comparison"]
+            if change == "points":
+                group["options"][1]["points"] = "9999"
+            elif change == "refs":
+                group["options"][2]["refs"]["cost"] = "F-404"
+            else:
+                group["rules"]["months"]["weight"] = "F-004"
+            bundle["binding"] = comparison_binding(changed, group)
+            with self.assertRaisesRegex(Problem, "STALE_STRATEGY_COMPARISON"):
+                compute(changed)
+        self.data["facts"]["F-015"]["value"] = "370000000"
+        with self.assertRaisesRegex(Problem, "STRATEGY_MISMATCH"):
+            native(self.data, report)
 
     def test_frozen_answers_before_and_after_external_price_amendment_and_delay(self):
         base, _ = self.scenario()
@@ -248,6 +326,86 @@ class StrategyTests(unittest.TestCase):
         a["findings"].pop()
         with self.assertRaisesRegex(Problem, "EXPLICIT_WITHDRAWAL_REQUIRED"):
             impact(old, self.data, evaluate(old), evaluate(self.data))
+
+    def test_documents_label_missing_inputs_and_explain_warnings_without_ranking_changes(
+        self,
+    ):
+        events = self.data["architecture"]["catalog"]["events"]
+        events[1]["consumers"][0]["bounded_context"] = "Order"
+        self.data["architecture"]["allowed_contexts"].append("Billing")
+        self.data["architecture"]["findings"][0]["status"] = "pending"
+        self.data["architecture"]["findings"][1]["status"] = "withdrawn"
+        for key, value in (
+            ("F-010", None),
+            ("F-015", None),
+            ("F-007", None),
+            ("F-005", None),
+            ("F-019", "1"),
+            ("F-020", "1"),
+            ("AS-028", "30"),
+        ):
+            self.data["facts"][key]["value"] = value
+        expected = evaluate(self.data)
+        folder, response = self.scenario()
+        self.assertEqual(response["result"], expected["result"])
+        self.assertEqual(response["result"]["status"], "unknown")
+        report = load(folder / "assessment.json")
+        self.assertEqual(report["options"], expected["options"])
+        self.assertIsNone(report["options"][2]["values"]["cost"])
+        self.assertIsNone(report["rules"]["availability"]["limit"])
+        notes = {
+            name: (folder / name).read_text()
+            for name in ("decision.md", "faq.md", "risk.md", "sales.md")
+        }
+        for name, text in notes.items():
+            self.assertNotIn("None", text, name)
+            self.assertNotIn("{", text, name)
+        decision, faq = notes["decision.md"], notes["faq.md"]
+        self.assertIn("limit not confirmed [F-007]", decision)
+        self.assertIn("weight not confirmed [F-005]", decision)
+        self.assertIn("cost not confirmed (unknown)", decision)
+        self.assertIn("- The total cost for retain is not confirmed.", faq)
+        self.assertIn("- The total cost for replace is not confirmed.", faq)
+        self.assertNotIn("JPY not confirmed", faq)
+        warnings = report["architecture"]["warnings"] + report["migration"]["warnings"]
+        self.assertEqual(
+            {w["code"] for w in warnings},
+            {
+                "CONTEXT_CYCLE",
+                "MISSING_CONTEXT",
+                "FINDING_PENDING",
+                "FINDING_WITHDRAWN",
+                "BUDGET_EXCEEDED",
+                "STAFF_EXCEEDED",
+                "HORIZON_EXCEEDED",
+            },
+        )
+        for name in ("decision.md", "faq.md", "risk.md", "sales.md"):
+            lines = [x for x in notes[name].splitlines() if x.startswith("- Review [")]
+            self.assertEqual(len(lines), len(warnings), name)
+            for warning, line in zip(warnings, lines):
+                self.assertIn(f"[{warning['code']}]", line)
+                for key in ("step", "event", "year"):
+                    if key in warning:
+                        self.assertIn(f"{key} {warning[key]}", line)
+                for context in warning.get("contexts", []):
+                    self.assertIn(context, line)
+        risk = notes["risk.md"]
+        self.assertIn(
+            "- Review [FINDING_PENDING] The finding is not yet verified "
+            "(step M02, event OrderAccepted).",
+            risk,
+        )
+        self.assertIn("contexts Billing).", risk)
+        self.assertIn("[BUDGET_EXCEEDED] Planned investment exceeds", risk)
+        self.assertIn("[HORIZON_EXCEEDED] The plan runs past month 60.", risk)
+        self.data["architecture"]["findings"][1]["status"] = "verified"
+        events.pop()
+        self.assertIn(
+            "- Review [FINDING_MISSING] The finding's event is absent from the catalog "
+            "(step M03, event GoodsAllocated).",
+            self.scenario("missing")[0].joinpath("risk.md").read_text(),
+        )
 
     def test_overruns_and_dependency_cycle(self):
         for key, value in (("F-019", "1"), ("F-020", "1"), ("AS-028", "30")):

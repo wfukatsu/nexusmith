@@ -673,6 +673,12 @@ const data=JSON.parse(document.getElementById("data").textContent);
 const el=id=>document.getElementById(id);
 function add(parent,tag,text,attrs){const n=document.createElement(tag);if(text!=null)n.textContent=text;for(const k in attrs||{})n.setAttribute(k,attrs[k]);parent.append(n);return n}
 let scenario="base",edits={},link=null;
+function clearRequest(){
+ if(link)URL.revokeObjectURL(link);
+ link=null;el("download").hidden=true;el("download").removeAttribute("href");
+ el("request").value="";el("request-state").textContent="";
+}
+el("reason").oninput=clearRequest;
 el("edition").textContent="NEXUSMITH / DECISION DASHBOARD / REVISION "+data.revision+" / "+data.audience.toUpperCase()+" VIEW";
 el("question").textContent=data.question;
 for(const name of Object.keys(data.scenarios)){
@@ -681,12 +687,13 @@ for(const name of Object.keys(data.scenarios)){
  radio.checked=name===scenario;radio.onchange=()=>{scenario=name;edits={};inputs()};
 }
 function inputs(){
+ clearRequest();
  const body=el("inputs");body.replaceChildren();
  for(const f of Core.view(data,scenario,edits).fields){
   const row=add(body,"tr",null,{id:"row-"+f.key});
   add(add(row,"th",null,{scope:"row"}),"label",f.label,{for:f.id});
   const field=add(add(row,"td",null),"input",null,{type:"text",inputmode:"decimal",id:f.id,autocomplete:"off","aria-describedby":"limits state-"+f.key});
-  field.value=f.text;field.oninput=()=>{edits[f.key]=field.value;refresh()};
+  field.value=f.text;field.oninput=()=>{clearRequest();edits[f.key]=field.value;refresh()};
   add(row,"td",f.unit+(f.tax?" ("+f.tax+" tax)":""));
   add(row,"td",f.ledger);
   add(row,"td",f.ref+(f.cell?" / "+f.cell:"")+" / "+f.source+(f.basis?" / Scenario basis: "+f.basis:""));
@@ -719,7 +726,7 @@ el("steps").onchange=refresh;
 el("reset").onclick=()=>{edits={};inputs();el("verdict").focus?.()};
 el("prepare").onclick=()=>{
  const out=Core.request(data,refresh(),el("reason").value);
- if(link)URL.revokeObjectURL(link);link=null;
+ clearRequest();
  el("request-state").textContent=out.error??"Change request prepared for revision "+data.revision+". Nothing has been applied.";
  el("request").value=out.error?"":JSON.stringify(out.request,null,2);
  el("download").hidden=!!out.error;

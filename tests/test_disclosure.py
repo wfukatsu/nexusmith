@@ -137,3 +137,111 @@ class MediaDisclosure(unittest.TestCase):
                     extra.unlink()
                     (folder / "evidence-map.json").unlink()
                     self.assertIn("INVALID_MEDIA_INDEX", [i["code"] for i in inspect(folder, spec)["issues"]])
+
+    def test_media_index_cannot_authorize_its_own_attachments_or_references(self):
+        with TemporaryDirectory() as tmp:
+            for label, source, generate, inspect, sidecar in (
+                ("scene", "model-scene-bay.json", model_scene.generate_scene_package,
+                 model_scene.inspect_scene_directory, "rights.json"),
+                ("film", "film-bay.json", film.produce_film, film.inspect_film_directory, "subtitles.srt"),
+            ):
+                folder = Path(tmp) / label
+                original = FIXTURES / source
+                spec = decode(original.read_bytes())
+                self.assertEqual(generate(original, folder)["status"], "ok")
+                path = folder / "evidence-map.json"
+                clean = decode(path.read_bytes())
+
+                def check(index, code, path=path, inspect=inspect, folder=folder, spec=spec):
+                    path.write_bytes(encoded(index))
+                    report = inspect(folder, spec)
+                    self.assertEqual(report["delivery"], "held")
+                    self.assertIn(code, {item["code"] for item in report["issues"]})
+
+                with self.subTest(module=label):
+                    for target in ("missing.txt", "../outside", "/invalid", None):
+                        bad = deepcopy(clean)
+                        bad["elements"][0]["files"] = [target]
+                        check(bad, "INVALID_MEDIA_INDEX")
+                    bad = deepcopy(clean)
+                    bad["by_ref"].clear()
+                    check(bad, "INVALID_MEDIA_INDEX")
+                    bad = deepcopy(clean)
+                    bad["files"][sidecar]["refs"] = ["F-UNKNOWN@1"]
+                    check(bad, "INVALID_MEDIA_INDEX")
+                    extra = folder / "unexpected.txt"
+                    extra.write_bytes(b"unapproved")
+                    bad = deepcopy(clean)
+                    bad["files"][extra.name] = {
+                        "digest": digest(extra.read_bytes()), "elements": [], "refs": [],
+                    }
+                    check(bad, "MEDIA_INVENTORY_CHANGED")
+                    extra.unlink()
+                    bound = folder / sidecar
+                    outside = Path(tmp) / sidecar
+                    bound.rename(outside)
+                    bad = deepcopy(clean)
+                    del bad["files"][sidecar]
+                    check(bad, "MEDIA_INVENTORY_CHANGED")
+                    bound.symlink_to(outside)
+                    check(clean, "INVALID_MEDIA_INDEX")
+                    bound.unlink()
+                    outside.rename(bound)
+                    primary = folder / ("storyboard.json" if label == "film" else "scene.json")
+                    moved = Path(tmp) / primary.name
+                    primary.rename(moved)
+                    self.assertEqual(inspect(folder, spec)["delivery"], "held")
+                    primary.symlink_to(moved)
+                    self.assertEqual(inspect(folder, spec)["delivery"], "held")
+                    primary.unlink()
+                    moved.rename(primary)
+                    if label == "film":
+                        shots = folder / "shots"
+                        elsewhere = Path(tmp) / "original-shots"
+                        shots.rename(elsewhere)
+                        shots.symlink_to(elsewhere, target_is_directory=True)
+                        check(clean, "INVALID_MEDIA_INDEX")
+                        shots.unlink()
+                        elsewhere.rename(shots)
+                    self.assertEqual(inspect(folder, spec)["status"], "ok")
+
+    def test_generators_also_validate_the_finished_index(self):
+        for module, source, generate in (
+            (model_scene, "model-scene-bay.json", model_scene.generate_scene_package),
+            (film, "film-bay.json", film.produce_film),
+        ):
+            original = module._write_new_bytes
+
+            def write(folder, name, data, original=original):
+                if name == "evidence-map.json":
+                    changed = decode(data)
+                    changed["elements"][0]["evidence_refs"] = ["F-UNKNOWN@1"]
+                    data = encoded(changed)
+                original(folder, name, data)
+
+            with self.subTest(source=source), TemporaryDirectory() as tmp, patch.object(module, "_write_new_bytes", write):
+                result = generate(FIXTURES / source, Path(tmp) / "out")
+                self.assertEqual(result["status"], "needs_input")
+                self.assertEqual(result["delivery"], "held")
+                self.assertIn("INVALID_MEDIA_INDEX", {i["code"] for i in result["issues"]})
+
+    def test_optional_scene_formats_legacy_outputs_and_held_film(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "input.json"
+            spec = decode((FIXTURES / "model-scene-bay.json").read_bytes())
+            spec["delivery"] = {"editable_formats": ["obj"], "viewing_formats": []}
+            source.write_bytes(encoded(spec))
+            self.assertEqual(model_scene.generate_scene_package(source, root / "compact")["status"], "ok")
+            self.assertEqual(model_scene.inspect_scene_directory(root / "compact", spec)["status"], "ok")
+            legacy = FIXTURES / "bakery.json"
+            model_scene.generate_scene_package(legacy, root / "legacy")
+            self.assertEqual(model_scene.inspect_scene_directory(root / "legacy", decode(legacy.read_bytes()))["status"], "ok")
+            self.spec["assets"]["AST-THERMAL"]["rights"]["status"] = "revoked"
+            source.write_bytes(encoded(self.spec))
+            self.assertEqual(film.produce_film(source, root / "held")["delivery"], "held")
+            check = film.inspect_film_directory(root / "held", self.spec)
+            self.assertEqual(check["delivery"], "held")
+            self.assertTrue(check["holds"])
+            self.assertNotIn("INVALID_MEDIA_INDEX", {i["code"] for i in check["issues"]})
+            self.assertNotIn("MEDIA_INVENTORY_CHANGED", {i["code"] for i in check["issues"]})
