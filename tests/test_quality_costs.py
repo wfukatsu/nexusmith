@@ -39,6 +39,45 @@ class BenchmarkCosts(unittest.TestCase):
             "challenge": 2,
         }
 
+    def test_price_scenario_is_disjoint_from_billing_and_scoring(self):
+        prices = self.root / "estimate.json"
+        data = {"basis": "Private rate assumptions", "estimated_yen": {"new": "0.000000000007"}}
+        prices.write_bytes(encoded(data))
+        args = ("scorecard", self.report, "--bills", self.first)
+        original = command(*args)
+        self.assertNotIn("api_estimate", original)
+        partial = command(*args, "--estimates", prices)
+        self.assertEqual(partial["api_estimate"], {"estimated": 1, "missing": 1, "estimated_total_yen": None})
+        self.assertIsNone(partial["invoice_total_yen"])
+        self.assertEqual(partial["billing"]["current"]["api_estimate"]["estimated_total_yen"], "0.000000000007")
+        self.assertIsNone(partial["billing"]["historical"]["api_estimate"]["estimated_total_yen"])
+        data["estimated_yen"]["old"] = "999999999999.999999999999"
+        prices.write_bytes(encoded(data))
+        full = command(*args, "--estimates", prices)
+        self.assertEqual(full["api_estimate"]["estimated_total_yen"], "1000000000000.000000000006")
+        self.assertNotIn(data["basis"], str(full))
+        for field in ("billed", "missing_invoices", "invoice_total_yen", "passed", "rated", "regressions"):
+            self.assertEqual(full[field], original[field])
+        self.assertTrue(all(g["api_estimate"]["missing"] == 0 for g in full["comparisons"]))
+        paid = command(*args, "--estimates", prices, "--bills", self.second)
+        self.assertEqual(paid["invoice_total_yen"], 10)
+        self.assertEqual(paid["api_estimate"], full["api_estimate"])
+
+    def test_bad_estimates_and_invoices_cannot_substitute_for_each_other(self):
+        prices = self.root / "estimate.json"
+        for amount in (-1, 0, True, 1.25, None, "-2", "nan", "1.2e2", "1.0000000000001", "1,000", " 1"):
+            prices.write_bytes(encoded({"basis": "Assumption", "estimated_yen": {"new": amount}}))
+            with self.subTest(amount=amount), self.assertRaisesRegex(Problem, "INVALID_ESTIMATE"):
+                command("scorecard", self.report, "--estimates", prices)
+        with self.assertRaisesRegex(Problem, "INVALID_ESTIMATE"):
+            command("scorecard", self.report, "--estimates", self.first)
+        prices.write_bytes(encoded({"basis": "Test rate", "estimated_yen": {"other": "0"}}))
+        with self.assertRaisesRegex(Problem, "UNKNOWN_ATTEMPT"):
+            command("scorecard", self.report, "--estimates", prices, "--review-pack", self.root / "pack")
+        self.assertFalse((self.root / "pack").exists())
+        with self.assertRaisesRegex(Problem, "INVALID_BILL"):
+            command("scorecard", self.report, "--bills", prices)
+
     def test_historical_pack_uses_verified_previous_guide_and_separate_scores(self):
         path = self.root / "previous.json"
         pack = self.root / "review"

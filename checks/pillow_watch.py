@@ -1,16 +1,20 @@
 """Detect public changes that require another review of the Pillow release hold."""
 
 import json
+import os
 import sys
 from urllib.request import Request, urlopen
 
 ADVISORY = "GHSA-rr9w-vmjp-9cg9"
+ADVISORY_URL = f"https://api.github.com/advisories/{ADVISORY}"
 REVIEWED_RANGE = "<= 13.0.0"
 REVIEWED_RELEASE = "13.0.0"
 
 
 def fetch(url):
     request = Request(url, headers={"Accept": "application/json", "User-Agent": "nexusmith-release-watch"})
+    if url == ADVISORY_URL and (token := os.environ.get("PILLOW_WATCH_TOKEN")):
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urlopen(request, timeout=30) as response:
         return json.load(response)
 
@@ -48,7 +52,7 @@ def inspect(advisory, project):
 
 def main():
     result = inspect(
-        fetch(f"https://api.github.com/advisories/{ADVISORY}"),
+        fetch(ADVISORY_URL),
         fetch("https://pypi.org/pypi/pillow/json"),
     )
     print(json.dumps(result, indent=2))

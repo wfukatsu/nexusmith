@@ -95,6 +95,30 @@ class Comparison(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "STALE_REVIEW"):
             summarize(self.raw, self.packet, review_file=path)
 
+    def test_complete_estimates_leave_unbilled_observations_incomplete(self):
+        form = read(self.form)
+        form["reviewer"] = "fixture-reviewer"
+        for row in form["observations"].values():
+            row.update(human_seconds=60, rework_seconds=0, major_omissions=0)
+        self.form.write_bytes(encoded(form))
+        prices = self.raw / "prices.json"
+        data = {"basis": "Private assumed rates", "estimated_yen": {k: "0.004" for k in self.keys.values()}}
+        prices.write_bytes(encoded(data))
+        result = summarize(self.raw, self.packet, estimates_file=prices)
+        groups = result["comparison"]
+        self.assertEqual(groups["lead_only"]["api_estimate"]["estimated_total_yen"], "0.004")
+        self.assertEqual(groups["specialists"]["api_estimate"]["estimated_total_yen"], "0.012")
+        self.assertNotIn(data["basis"], str(result))
+        for row in groups.values():
+            self.assertEqual(row["coverage"], "incomplete")
+            self.assertEqual(row["missing_invoices"], row["attempts"])
+            self.assertIsNone(row["invoice_total_yen"])
+        del data["estimated_yen"][self.keys["finance"]]
+        prices.write_bytes(encoded(data))
+        partial = summarize(self.raw, self.packet, estimates_file=prices)["comparison"]
+        self.assertIsNone(partial["specialists"]["api_estimate"]["estimated_total_yen"])
+        self.assertEqual(partial["lead_only"], groups["lead_only"])
+
     def test_partial_billing_does_not_undercount_the_team(self):
         form = read(self.form)
         form["reviewer"] = "fixture-reviewer"

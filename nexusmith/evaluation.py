@@ -1,7 +1,9 @@
 """Repeatable evaluations on a synthetic case. Session completion is separate from human scoring."""
 
+import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal, localcontext
 from pathlib import Path
 from statistics import mean, pstdev
 from threading import Event
@@ -59,6 +61,7 @@ def configure(commands):
         help="Prepare a blind packet of ungraded answers with conflicting or failing AI assessments",
     )
     p.add_argument("--bills", type=Path, action="append", help="Repeat for private invoices by attempt ID")
+    p.add_argument("--estimates", type=Path, help="Show a separate API cost scenario without crediting invoices")
     p.add_argument("--bill-template", type=Path, help="Write a private blank form for missing invoices")
     p.add_argument(
         "--attention-group", choices=(*REASONS, "remainder"),
@@ -293,6 +296,40 @@ def reports(paths, attempts, guides):
             attempts[row["id"]] = row
 
 
+def read_estimates(path, attempts):
+    """Load one private pricing scenario. Never treat its values as proof of payment."""
+    if path is None:
+        return None
+    data = decode(path.read_bytes())
+    require(
+        isinstance(data, dict) and set(data) == {"basis", "estimated_yen"}
+        and phrase(data["basis"], 1000) and isinstance(data["estimated_yen"], dict),
+        "INVALID_ESTIMATE",
+    )
+    amounts = data["estimated_yen"]
+    require(amounts.keys() <= attempts, "UNKNOWN_ATTEMPT")
+    require(
+        all(isinstance(v, str) and re.fullmatch(r"(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,12})?", v)
+            for v in amounts.values()),
+        "INVALID_ESTIMATE",
+    )
+    return {key: Decimal(value) for key, value in amounts.items()}
+
+
+def estimate_summary(keys, estimates):
+    if estimates is None:
+        return {}
+    missing = len(keys - estimates.keys())
+    with localcontext() as ctx:
+        ctx.prec = 24 + len(str(len(keys)))
+        total = sum(estimates[k] for k in keys) if keys and not missing else None
+    return {"api_estimate": {
+        "estimated": len(keys) - missing,
+        "missing": missing,
+        "estimated_total_yen": format(total, "f") if total is not None else None,
+    }}
+
+
 def costs(keys, bills):
     missing = keys - bills.keys()
     return {
@@ -484,6 +521,7 @@ def scorecard(args):
         require(all(completed[key].get(k) == v for k, v in attempts[key].items()), "ATTEMPT_CONFLICT")
     all_attempts = attempts | completed
     require(set(bills) <= all_attempts.keys(), "UNKNOWN_TRIAL")
+    estimates = read_estimates(getattr(args, "estimates", None), all_attempts.keys())
     active = {
         key for key, row in all_attempts.items()
         if row["guide"] == guides[row["role"]]["id"] and row["case"] == digest(CASE)
@@ -561,6 +599,7 @@ def scorecard(args):
             yen=costs(group_attempts[group], bills)["invoice_total_yen"],
             attempts=len(group_attempts[group]),
             missing_invoices=len(group_attempts[group] - bills.keys()),
+            **estimate_summary(group_attempts[group], estimates),
             means={k: mean(r["scores"][k] for r in rated) for k in RUBRIC} if rated else {},
             deviation=pstdev(scores) if len(scores) > 1 else None,
         )
@@ -615,9 +654,13 @@ def scorecard(args):
             "assessments": comparisons,
         },
         **costs(all_attempts.keys(), bills),
+        **estimate_summary(all_attempts.keys(), estimates),
         "billing": {
-            "current": costs(active, bills),
-            "historical": costs(all_attempts.keys() - active, bills),
+            "current": {**costs(active, bills), **estimate_summary(active, estimates)},
+            "historical": {
+                **costs(all_attempts.keys() - active, bills),
+                **estimate_summary(all_attempts.keys() - active, estimates),
+            },
             "without_answer": sorted(attempts.keys() - seen),
             "without_launch_record": sorted(seen - attempts.keys()),
             "missing": sorted(all_attempts.keys() - bills.keys()),
