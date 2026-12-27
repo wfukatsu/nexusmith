@@ -40,7 +40,7 @@ from .contracts import Action
 from .edits import edit, edit_scope, require_active_artifact
 from .exchange import generate
 from .inspection import inspect
-from .render import FILES, VIDEO, render
+from .render import FILES, VIDEO, has_formula_links, render
 
 EXIT = {
     "ok": 0,
@@ -94,6 +94,7 @@ def verify(workspace, state):
         legacy="template" not in bundle,
         prior_template=bundle.get("template") == "en-v1",
         prior_visual=not bundle.get("visuals"),
+        formula_links=has_formula_links(bundle),
     )
     if bundle["rev"] != state["content_rev"]:
         problems.append({"code": "STALE_REVISION"})
@@ -415,7 +416,7 @@ def produce(workspace, s, r):
     directory = workspace.write_files(data, rev)
     bundle = {
         "directory": directory,
-        "template": "en-v2",
+        "template": "en-v3" if s["brief"].get("profile") == "technical" else "en-v2",
         "visuals": True,
         "rev": rev,
         "hashes": {f: digest(b) for f, b in data.items()},

@@ -170,11 +170,13 @@ def extract_source(receipt, data):
 
 
 def impact(state, bindings):
-    from .render import ledger
+    from .render import has_formula_links, ledger
 
     report = result(state)
+    bundle = state.get("bundle")
     entries = ledger(
-        state["brief"], report, state["content_rev"], (state.get("bundle") or {}).get("media", False)
+        state["brief"], report, state["content_rev"], (bundle or {}).get("media", False),
+        formula_links=not bundle or has_formula_links(bundle),
     )["entries"]
     affected = set(bindings)
     for key, row in entries.items():

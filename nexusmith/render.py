@@ -141,6 +141,11 @@ def strategy_rows(spec, report):
         yield "strategy." + name, f"{name}   ·   {result}", body
 
 
+def has_formula_links(bundle):
+    """Pinned drafts predating en-v3 do not contain per-formula anchors."""
+    return bundle.get("template") not in (None, "en-v1", "en-v2")
+
+
 def derivations(spec, report):
     if spec.get("profile") == "technical":
         for key, node in report["rows"].items():
@@ -479,12 +484,14 @@ def diagram(spec):
     return ET.tostring(file, encoding="utf-8", xml_declaration=True)
 
 
-def narrative(spec, report):
+def narrative(spec, report, *, formula_links=True):
     tests = "\n".join(f"- {t}  \n  {b}" for _, t, b in criteria(report))
     if spec.get("profile") == "technical":
-        tests += "\n\n### Calculation trace\n\n" + "\n".join(
-            f"- {markdown_cell(t)} — {markdown_cell(b)}" for _, t, b in derivations(spec, report)
-        )
+        details = []
+        for name, title, body in derivations(spec, report):
+            anchor = f'<a id="{name}"></a>' if formula_links else ""
+            details.append(f"- {anchor}{markdown_cell(title)} — {markdown_cell(body)}")
+        tests += "\n\n### Calculation trace\n\n" + "\n".join(details)
     if report.get("comparison"):
         if report.get("comparison_sources"):
             tests += '\n\n<a id="comparison"></a>'
@@ -526,7 +533,7 @@ def recommendation_basis(spec, report):
     return list(dict.fromkeys(refs))
 
 
-def ledger(spec, report, revision, media=False, *, include_inputs=True):
+def ledger(spec, report, revision, media=False, *, include_inputs=True, formula_links=True):
     entries = {}
     required = required_inputs(spec, report) if include_inputs else {}
     strategy_uses = {}
@@ -564,6 +571,15 @@ def ledger(spec, report, revision, media=False, *, include_inputs=True):
                     ["proposal.pptx#milestone." + step["id"], "proposal.docx#roadmap/" + step["id"]]
                 )
         entries[key] = dict(row, used_in=uses)
+    if formula_links:
+        for name, _, _ in derivations(spec, report):
+            entry = entries[name.removeprefix("formula.")]
+            entry["used_in"].extend([
+                f"proposal.pptx#{name}",
+                f"proposal.docx#formula/{entry['ref']}",
+                f"analysis.md#{name}",
+                f"qa.md#{name}",
+            ])
     sources = report.get("comparison_sources", {})
     entries["OPN-001"] = {
         "type": "opinion",
