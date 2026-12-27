@@ -108,7 +108,7 @@ def prepare(root):
         "challenge": f"meeting.md line-7 {meeting} / terms.txt lines-3-5 {terms}",
     }
     spec["challenge"] = (
-        "Training is included. Reassess if terms change, costs exceed the cap or another plan costs less."
+        "Training included. Review if terms change, costs exceed budget, or another plan costs less or ties."
     )
     save(root, "proposal-input.json", spec)
     case = root / "project"

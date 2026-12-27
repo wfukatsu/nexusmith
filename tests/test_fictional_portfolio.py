@@ -34,6 +34,11 @@ class Portfolio(unittest.TestCase):
         self.assertEqual(result["cases"]["modernization"]["stage_months"], [36, 51])
         self.assertEqual(result["cases"]["modernization"]["holds"], ["counsel-review"])
         self.assertEqual(read(self.root / "bakery/ledger.json")["verdict"], "fail")
+        for filename in ("analysis.md", "qa.md"):
+            bakery = (self.root / "bakery" / filename).read_text()
+            self.assertIn("net new orders, waste and labor", bakery)
+            self.assertIn("Reassess if downside payback meets the target.", bakery)
+            self.assertIn("another plan costs less or ties", (self.root / "renewal" / filename).read_text())
         self.assertIsNone(read(self.root / "performance/summary.json")["summary"]["measured_yen"])
         html = (self.root / "index.html").read_text()
         links = re.findall(r'href="([^"]+)"', html)

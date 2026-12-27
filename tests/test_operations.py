@@ -252,7 +252,7 @@ class Operations(unittest.TestCase):
         self.assertIn("meeting.md line-7", entries["OPN-001"]["source"])
         for name in ("analysis.md", "qa.md"):
             self.assertIn(b'<a id="comparison"></a>', files[name])
-            self.assertIn(b"another plan costs less", files[name])
+            self.assertIn(b"another plan costs less or ties", files[name])
         _, links = transfer(state)
         decision = next(row for row in links["bindings"] if row["key"] == "REC-001")
         self.assertEqual(decision["basis"], recommendation["basis_refs"])

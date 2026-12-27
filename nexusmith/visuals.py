@@ -9,7 +9,7 @@ from itertools import pairwise
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE
 
-from .brief import display, require
+from .brief import RATIO_UNITS, display, require
 from .calculation_inputs import TAX
 
 INK, PALE, WHITE, MINT = "102B40", "EDF5F4", "FFFFFF", "6DE0C8"
@@ -31,13 +31,24 @@ def selected_strategy(spec, report, key):
     )
 
 
-def difference(report):
-    """Only call a bid a runner-up if its eligibility and ordering are established."""
-    rows = report["rows"]
+def _ranked_pair(report):
+    """Do not single out one of several tied offers as the runner-up."""
     ranking = report.get("ranking", {})
     tiers = ranking.get("order", [])
-    if len(tiers) >= 2 and tiers[1][0] in ranking["eligible"]:
-        left, right = tiers[1][0], tiers[0][0]
+    if len(tiers) >= 2 and len(tiers[0]) == len(tiers[1]) == 1:
+        pair = tiers[1][0], tiers[0][0]
+        if all(key in ranking["eligible"] for key in pair):
+            return pair
+    return None
+
+
+def difference(report):
+    """Return a signed difference and its operands in subtraction order."""
+    rows = report["rows"]
+    if report.get("ranking", {}).get("status", "current") != "current":
+        return None
+    if pair := _ranked_pair(report):
+        left, right = pair
     else:
         tests = report["criteria"]
         selected = next((key for key, status in tests.items() if status == "fail"), next(iter(tests)))
@@ -46,10 +57,34 @@ def difference(report):
     if (a["unit"], a["tax"]) != (b["unit"], b["tax"]) or None in (a["exact"], b["exact"]):
         return None
     value = amount(a) - amount(b)
-    # A rounded zero would communicate false equality.
-    if value and display(value, a["unit"]) == display(Fraction(0), a["unit"]):
+    # Rounding can hide either the gap itself or the distinction between the two figures.
+    if value and (display(abs(value), a["unit"]).startswith(("0.00 ", "0.00%"))
+                  or display(amount(a), a["unit"]) == display(amount(b), b["unit"])):
         return None
     return (left, right), display(value, a["unit"]), f"{a['label']} − {b['label']}", TAX[a["tax"]]
+
+
+def _difference_labels(report, keys, value):
+    """Show the selected offer first while keeping the subtraction bindings intact."""
+    a, b = (report["rows"][key] for key in keys)
+    gap = value.removeprefix("-")
+    if a["unit"] in RATIO_UNITS:
+        points = gap.removesuffix("%")
+        gap = f"{points} percentage point" + ("" if points == "1.00" else "s")
+    if keys == _ranked_pair(report):
+        a, b = b, a
+        headline = f"{a['label']} costs {gap} less"
+        if width(headline) > 44:
+            headline = f"{gap} less"
+    elif amount(a) == amount(b):
+        headline = "No difference"
+    else:
+        direction = "over" if amount(a) > amount(b) else "under"
+        headline = f"{gap} {direction} target"
+    lines = [f"{row['label']}   {row['display']}" for row in (a, b)]
+    if max(map(width, lines)) > 46:
+        return headline, f"{a['label']} vs. {b['label']}"
+    return headline, "\n".join(lines)
 
 
 def chart(rows, metrics):
@@ -123,11 +158,12 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
         label(alternative[0], alternative[2], 2.82, 5.38, 9.45, 1.03, 16 if width(alternative[2]) < 114 else 12)
         delta = difference(report)
         if delta:
-            keys, value, caption, tax = delta
-            mark("difference", "difference", keys, 8.19, 2.28, 4.36, .82, accent, text=value,
-                 size=24 if width(value) <= 18 else 16)
+            keys, value, _, tax = delta
+            headline, caption = _difference_labels(report, keys, value)
+            mark("difference", "difference", keys, 8.19, 2.28, 4.36, .82, accent, text=headline,
+                 size=24 if width(headline) <= 18 else 18 if width(headline) <= 28 else 15)
             mark("operands", "difference", keys, 8.19, 3.17, 4.36, 1.03, INK, text=caption,
-                 size=14 if width(caption) < 65 else 11)
+                 size=14 if max(map(width, caption.splitlines())) <= 36 else 11)
             if tax:
                 mark("tax", "difference", keys, 8.19, 4.30, 4.36, .43, accent, text=tax)
         else:
