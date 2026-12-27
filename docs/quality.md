@@ -63,6 +63,16 @@ nexusmith scorecard "$campaign_dir" --ai-ratings "$ai_grades" --ratings "$human_
 
 ## 手順やモデルの変更後に比較する
 
+旧版の回答を採点する場合は、当時の環境で保存した `nexusmith roles --guides` の JSON を用意します。次の例は、同じ架空課題を実行した旧版と現行版の結果を読み込み、旧版で人の採点が残っている回答だけを別の確認票にまとめます。
+
+```sh
+nexusmith scorecard "$old_report" "$current_report" \
+  --historical-guides "$previous_guides" --pending-only \
+  --review-pack "$private_dir/previous"
+```
+
+旧版の役割、版、指示文のハッシュが一致しなければ作成を停止します。複数の旧版がある場合、役割ごとに一つの旧版を指定できるよう入力を分けます。現行版用の `--attention-group` と `--attention-only` は併用できません。過去に回答本文を保存していない旧形式の集計は採点の対象外です。各確認票から保存した採点結果をそれぞれ `--ratings` で指定して再集計します。旧版の採点で現行の未採点件数は減りません。
+
 旧版から新版の順に報告を指定します。回答の比較には同じ役・ホスト・課題の、人による採点がそろった試行群を使います。現行版の人による合否には、両ホストの回答と現行版の全回答の採点が必要です。旧版の合格や AI の採点で不足分は補いません。比較可能な試行群がなければ改善・悪化を判定できません。
 
 採点の進め方は[実装ガイド](implementation.md)を参照してください。架空資料で明細の重複・矛盾・未照合と手順の版を検査するには、`python -m unittest tests.test_quality_costs` を実行します。この試験では実モデルの呼び出しと既存の採点変更を行いません。

@@ -35,3 +35,5 @@ jobs:
           sh scripts/nexusmith setup
           sh scripts/nexusmith resume "$RUNNER_TEMP/example"
           sh scripts/nexusmith verify "$RUNNER_TEMP/example"
+      - name: Check permissions and audit events through the installed plugin
+        run: python -m tests.installed_access "$RUNNER_TEMP/plugin"

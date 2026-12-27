@@ -165,7 +165,9 @@ class Followup(unittest.TestCase):
                 self.assertTrue(source_holds(self.w, self.w.read()))
                 with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
                     self.submit(receipt)
-                receipt["retrieved_at"] = "2026-01-02T00:00:00+00:00"
+                with self.assertRaisesRegex(Problem, "FRESH_RECEIPT_REQUIRED"):
+                    self.submit(dict(receipt, retrieved_at="2026-01-02T00:00:00+00:00"))
+                receipt["retrieved_at"] = datetime.now(UTC).isoformat()
                 self.assertEqual(self.submit(receipt)["ref"], first["ref"])
                 self.assertTrue(self.submit(receipt)["reused"])
                 self.assertFalse(source_holds(self.w, self.w.read()))
@@ -493,7 +495,7 @@ class Followup(unittest.TestCase):
         self.assertIn("REC-001", response["affected"])
         self.assertEqual(command("build", self.case)["status"], "needs_input")
         self.submit(changed, "--interrupted")
-        changed["retrieved_at"] = "2026-03-01T00:00:00+00:00"
+        changed["retrieved_at"] = datetime.now(UTC).isoformat()
         self.assertTrue(self.submit(changed)["held"])
         proposed = command("preview", self.case, "F-012", "121000000", "--reason", "Verified quote")[
             "result"
@@ -719,6 +721,28 @@ class Followup(unittest.TestCase):
         self.case.chmod(0o755)
         with self.assertRaisesRegex(Problem, "PRIVATE_DIRECTORY_REQUIRED"):
             command(*args)
+
+    def test_retention_requires_consistent_inventory_before_recheck(self):
+        self.case.mkdir(mode=0o700)
+        copy = self.case / "private"
+        copy.write_text("Synthetic record")
+        record = self.root / "baseline.json"
+        first = command("retention-audit", self.case, "--deadline", "2025-01-01T00:00:00Z")
+        copy.unlink()
+        args = ("retention-audit", self.case, "--baseline", record)
+        for change in (
+            {"empty": True}, {"physical_erasure_verified": True}, {"entries": True},
+            {"observed_at": "2099-01-01T00:00:00Z"}, {"observed_at": "2024-10-03"},
+            {"observed_at": None}, {"overdue": False}, {"overdue": 1},
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(Problem, "INVALID_RETENTION_BASELINE"):
+                record.write_bytes(encoded(dict(first, **change)))
+                command(*args)
+        # An inventory can predate a deadline that has passed by the time of recheck.
+        record.write_bytes(encoded(dict(first, observed_at="2024-12-31T12:00:00+09:00", overdue=False)))
+        check = command(*args)
+        self.assertTrue(check["empty"])
+        self.assertFalse(check["physical_erasure_verified"])
 
     def test_key_withdrawal_blocks_reads_in_the_same_host(self):
         from shutil import copytree

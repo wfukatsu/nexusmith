@@ -47,16 +47,20 @@ def cohort(rows, as_of, minimum):
     start, end = (date.fromisoformat(rows[k]) for k in ("start", "end"))
     require(start < end, "INVALID_PERIOD")
     proposals = [Proposal(p["id"], date.fromisoformat(p["date"])) for p in rows["proposals"]]
+    first = {}
+    for proposal in proposals:
+        require(phrase(proposal.key) and proposal.presented <= as_of, "INVALID_DEAL")
+        first[proposal.key] = min(first.get(proposal.key, proposal.presented), proposal.presented)
     deals = [
         Deal(d["id"], d["proposal"], date.fromisoformat(d["date"]), d["qualified"]) for d in rows["deals"]
     ]
     require(
-        all(phrase(p.key) and p.presented <= as_of for p in proposals)
-        and all(
+        all(
             phrase(d.key)
             and type(d.qualified) is bool
             and d.accepted <= as_of
-            and d.proposal in {p.key for p in proposals}
+            and phrase(d.proposal)
+            and d.proposal in first
             for d in deals
         ),
         "INVALID_DEAL",
@@ -64,6 +68,10 @@ def cohort(rows, as_of, minimum):
     by_id = {}
     for deal in deals:
         require(by_id.setdefault(deal.key, deal) == deal, "CONFLICTING_DEAL")
+    require(
+        all(not d.qualified or d.accepted >= first[d.proposal] for d in by_id.values()),
+        "DEAL_BEFORE_PROPOSAL",
+    )
     if (as_of - end).days < 90:
         return {"reason": "incomplete_observation", "rate": None}
     n, c, d, rate = conversion(proposals, deals, start, end, as_of)
