@@ -1,0 +1,199 @@
+{
+  "schema": "nexusmith.ux-trial/1",
+  "subject": {
+    "id": "tool-loan",
+    "name": "Tool loan request",
+    "organization": "Maple Workshop (fictional)",
+    "fictional": true
+  },
+  "research": {
+    "user_testing": "not_conducted",
+    "sessions": [
+      {
+        "id": "S-01",
+        "method": "support_log",
+        "date": "2026-11-02",
+        "note": "Fictional help-desk log, 40 loan requests in October"
+      },
+      {
+        "id": "S-02",
+        "method": "analytics",
+        "date": "2026-11-09",
+        "note": "Fictional form analytics for the paper-based intake sheet"
+      }
+    ]
+  },
+  "users": [
+    {"id": "U-member", "name": "Workshop member", "role": "member"},
+    {"id": "U-steward", "name": "Tool steward", "role": "steward"}
+  ],
+  "metrics": [
+    {
+      "id": "M-01",
+      "name": "Task completion",
+      "measure": "Completed requests divided by started requests",
+      "target": "0.90 or higher in the first usability test"
+    },
+    {
+      "id": "M-02",
+      "name": "Rework",
+      "measure": "Back, resume and restart actions per completed request",
+      "target": "1 or fewer"
+    },
+    {
+      "id": "M-03",
+      "name": "Hesitation",
+      "measure": "Help requests and input errors per completed request",
+      "target": "1 or fewer"
+    }
+  ],
+  "findings": [
+    {
+      "id": "UX-001",
+      "version": 1,
+      "kind": "observation",
+      "statement": "12 of 40 logged requests were returned because the loan period was missing or over 14 days.",
+      "user": "U-member",
+      "goal": "Borrow a tool for a weekend project without a second visit.",
+      "pain": "The loan period limit is only written on the back of the paper sheet.",
+      "improvement": "State the 1 to 14 day limit next to the field and check it before the next step.",
+      "metric": "M-03",
+      "session": "S-01",
+      "quote": "Nobody told me two weeks was the maximum."
+    },
+    {
+      "id": "UX-002",
+      "version": 1,
+      "kind": "observation",
+      "statement": "Half of the intake sheets were abandoned on the second page.",
+      "user": "U-member",
+      "goal": "Stop part-way and finish the request later.",
+      "pain": "Leaving the desk means starting the sheet again.",
+      "improvement": "Let the member cancel, keep a draft and resume it.",
+      "metric": "M-02",
+      "session": "S-02"
+    },
+    {
+      "id": "UX-003",
+      "version": 1,
+      "kind": "hypothesis",
+      "statement": "Members may try to approve their own request when the approval step looks like a normal form.",
+      "user": "U-steward",
+      "goal": "Approve only requests that a steward has checked.",
+      "pain": "The paper sheet has one signature line and no role check.",
+      "improvement": "Refuse the approval step for members and say who can approve.",
+      "metric": "M-01",
+      "test": "Ask five members to finish a request alone and count attempts to approve."
+    }
+  ],
+  "flow": {
+    "roles": [
+      {"id": "steward", "label": "Tool steward"},
+      {"id": "member", "label": "Workshop member"}
+    ],
+    "start": "request",
+    "screens": [
+      {
+        "id": "request",
+        "title": "Request a tool",
+        "intro": "Tell us which tool you need and for how long.",
+        "help": "Enter the tool name and a loan period from 1 to 14 days, then choose Continue.",
+        "roles": ["member", "steward"],
+        "findings": ["UX-002"],
+        "next": "safety",
+        "fields": [
+          {
+            "id": "tool",
+            "label": "Tool name",
+            "type": "text",
+            "required": true,
+            "max": 40,
+            "hint": "For example: cordless drill."
+          },
+          {
+            "id": "days",
+            "label": "Loan period in days",
+            "type": "number",
+            "required": true,
+            "min": 1,
+            "max": 14,
+            "findings": ["UX-001"]
+          },
+          {
+            "id": "purpose",
+            "label": "Purpose",
+            "type": "select",
+            "required": false,
+            "options": ["Home repair", "Workshop class", "Community event"]
+          }
+        ]
+      },
+      {
+        "id": "safety",
+        "title": "Safety briefing",
+        "roles": ["member", "steward"],
+        "findings": ["UX-002"],
+        "next": "approve",
+        "fields": [
+          {
+            "id": "briefed",
+            "label": "I have read the safety sheet for this tool",
+            "type": "checkbox",
+            "required": true
+          }
+        ]
+      },
+      {
+        "id": "approve",
+        "title": "Approve the loan",
+        "intro": "A steward checks the tool condition before handing it over.",
+        "roles": ["steward"],
+        "findings": ["UX-003"],
+        "next": "done",
+        "fields": [
+          {
+            "id": "condition",
+            "label": "Tool condition",
+            "type": "select",
+            "required": true,
+            "options": ["Ready", "Needs service"]
+          },
+          {
+            "id": "note",
+            "label": "Note for the member",
+            "type": "text",
+            "required": false,
+            "max": 120
+          }
+        ]
+      }
+    ],
+    "done": {
+      "title": "Loan request completed",
+      "message": "This is a prototype. No request was sent and no tool was reserved."
+    }
+  },
+  "checks": [
+    {
+      "id": "CK-01",
+      "question": "Does the member enter a valid loan period at the first attempt?",
+      "findings": ["UX-001"],
+      "screens": ["request"],
+      "metric": "M-03"
+    },
+    {
+      "id": "CK-02",
+      "question": "Can the member cancel, come back and finish without retyping?",
+      "findings": ["UX-002"],
+      "screens": ["request", "safety"],
+      "metric": "M-02"
+    },
+    {
+      "id": "CK-03",
+      "question": "Does a member understand why approval is refused and who can approve?",
+      "findings": ["UX-003"],
+      "screens": ["approve"],
+      "metric": "M-01"
+    }
+  ]
+}

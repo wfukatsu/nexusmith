@@ -31,6 +31,8 @@ from .render import (
     option_rows,
     pages,
 )
+from .render import deck as reference_deck
+from .visuals import check_graphics
 
 
 def safe_office(data):
@@ -198,7 +200,7 @@ def check_inputs(name, content, spec, report):
     return issues
 
 
-def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
+def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, prior_visual=False):
     if name.endswith((".xlsx", ".docx", ".pptx")):
         safe_office(data)
     if name == "estimate.xlsx":
@@ -209,6 +211,8 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
         if issues := check_inputs(name, slides, spec, report):
             return issues
         expected = {}
+        if not (prior_template or prior_visual):
+            expected = check_graphics(deck, reference_deck(None, spec, report))
         for i, (section, title, content) in enumerate(pages(spec, report), 1):
             expected[f"page-{i}.title"] = title
             expected[f"page-{i}.section"] = f"{i:02d}     /     {section}"
@@ -284,7 +288,14 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False):
     elif name == "flow.drawio":
         root = fromstring(data)
         points = [(n.get("id"), n.get("value")) for n in root.iter("mxCell") if n.get("vertex")]
-        edges = [(n.get("source"), n.get("target")) for n in root.iter("mxCell") if n.get("edge")]
+        arrows = [n for n in root.iter("mxCell") if n.get("edge")]
+        edges = [(n.get("source"), n.get("target")) for n in arrows]
+        for arrow in arrows:
+            style = dict(item.split("=", 1) for item in arrow.get("style", "").split(";") if "=" in item)
+            require(
+                style.get("endArrow") == "block" and style.get("startArrow", "none") == "none",
+                "DIAGRAM_MISMATCH", arrow.get("id"),
+            )
         require(
             points == [(f"n{i}", s) for i, s in enumerate(spec["flow"])]
             and edges == [(f"n{i - 1}", f"n{i}") for i in range(1, len(points))],
@@ -370,7 +381,8 @@ def inspect_archived(name, data, spec, report, rev, media):
         inspect_file(name, data, spec, report, rev, media)
 
 
-def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False, prior_template=False):
+def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False, prior_template=False,
+            prior_visual=False):
     issues = []
     if report.get("ranking", {}).get("status", "current") != "current":
         return [{"code": "RANKING_REVIEW_REQUIRED", "path": "comparison"}]
@@ -384,7 +396,8 @@ def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False,
                     issues.extend(inspect_archived(name, files[name], spec, report, rev, media) or [])
                 else:
                     issues.extend(
-                        inspect_file(name, files[name], spec, report, rev, media, prior_template=prior_template)
+                        inspect_file(name, files[name], spec, report, rev, media,
+                                     prior_template=prior_template, prior_visual=prior_visual)
                         or []
                     )
                     if hashes is not None:

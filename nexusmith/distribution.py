@@ -1,5 +1,6 @@
 """Build a reproducible, local review candidate without signing or publishing it."""
 
+import os
 import re
 import sys
 import tomllib
@@ -15,7 +16,7 @@ from zipfile import ZipFile, ZipInfo
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
-from .brief import Problem, decode, encoded, require
+from .brief import Problem, decode, encoded, require, translate_failures
 from .release import (
     PILLOW_ADVISORY,
     PLUGIN_FILES,
@@ -37,6 +38,11 @@ MODULES = [
     "reading", "refresh", "release", "render", "resources", "review_forms",
     "reviewer", "runtime", "scene", "service", "sources", "specialists",
     "telemetry", "workspace",
+    "advice_pack", "assurance", "counsel_review", "handover", "strategy",
+    "strategy_graph", "strategy_output", "visuals", "visual_qa", "dissent",
+    "ai_strategy", "data_strategy", "finops", "risk_review",
+    "media_set", "film", "model_scene", "media_fonts",
+    "dashboard", "readiness", "ux_trial",
 ]
 
 
@@ -281,6 +287,20 @@ def write(folder, release, bundle, manifest, day, results=None):
     return blockers
 
 
+def _candidate_files(folder):
+    """List the entire candidate, including hidden entries, without following links."""
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        with os.scandir(fd) as entries:
+            names = set()
+            for entry in entries:
+                require(entry.is_file(follow_symlinks=False), "CANDIDATE_MISMATCH")
+                names.add(entry.name)
+            return names
+    finally:
+        os.close(fd)
+
+
 def candidate(args):
     from tempfile import TemporaryDirectory
 
@@ -289,13 +309,18 @@ def candidate(args):
     if args.check:
         with TemporaryDirectory() as tmp:
             expected = Path(tmp) / "expected"
-            day = decode(read_local(args.check, "verification.json"))["checked_at"]
-            date.fromisoformat(day)
+            with translate_failures("CANDIDATE_MISMATCH"):
+                names = _candidate_files(args.check)
+                day = decode(read_local(args.check, "verification.json"))["checked_at"]
+                date.fromisoformat(day)
             blockers = write(expected, release, bundle, manifest, day, args.evidence)
-            for file in expected.iterdir():
-                require(
-                    read_local(args.check, file.name) == file.read_bytes(), "CANDIDATE_MISMATCH", file.name
-                )
+            with translate_failures("CANDIDATE_MISMATCH"):
+                files = list(expected.iterdir())
+                require(names == {file.name for file in files}, "CANDIDATE_MISMATCH")
+                for file in files:
+                    require(
+                        read_local(args.check, file.name) == file.read_bytes(), "CANDIDATE_MISMATCH", file.name
+                    )
     else:
         require(not args.out.exists(), "DIRECTORY_NOT_EMPTY")
         blockers = write(args.out, release, bundle, manifest, day, args.evidence)

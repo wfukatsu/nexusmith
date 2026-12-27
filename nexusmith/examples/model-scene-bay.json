@@ -1,0 +1,241 @@
+{
+  "format": "nexusmith/model-scene-input@1",
+  "title": "Modular Edge Cooling Bay",
+  "purpose": "Explanatory 3D layout for proposal review; not for manufacturing CAD",
+  "audience": "customer",
+  "revision": 1,
+  "unit": "mm",
+  "scale": {
+    "ratio": "1:1",
+    "export_unit": "m",
+    "note": "Explanatory scale only; manufacturing tolerances are not guaranteed."
+  },
+  "orientation": {
+    "up_axis": "Y",
+    "forward_axis": "-Z",
+    "handedness": "right"
+  },
+  "delivery": {
+    "viewing_formats": ["gltf", "preview_png", "viewer_html"],
+    "editable_formats": ["obj", "scene_json"],
+    "precision_guarantee": false
+  },
+  "evidence": {
+    "F-101@1": {
+      "kind": "fact",
+      "source": "Fictional Rack Series-42 datasheet rev 1, p.2",
+      "scope": "customer",
+      "verified": true,
+      "note": "External enclosure envelope measured in millimeters."
+    },
+    "F-102@1": {
+      "kind": "fact",
+      "source": "Fictional Warehouse Bay-B floor survey rev 1, grid A1-A3",
+      "scope": "customer",
+      "verified": true,
+      "note": "Anchored floor mounting centers."
+    },
+    "F-103@1": {
+      "kind": "fact",
+      "source": "Fictional In-Row Cooler IC-400 spec sheet rev 1, table 1",
+      "scope": "customer",
+      "verified": true,
+      "note": "Nominal cabinet dimensions."
+    },
+    "F-104@1": {
+      "kind": "fact",
+      "source": "Fictional Thermal Mast TM-160 datasheet rev 1, section 3",
+      "scope": "customer",
+      "verified": true,
+      "note": "Cylindrical mast diameter and height."
+    },
+    "AS-201@1": {
+      "kind": "assumption",
+      "source": "Engineering estimate for overhead 3-phase busway tray",
+      "scope": "customer",
+      "verified": false,
+      "note": "Assumed envelope pending electrical contractor drawing."
+    },
+    "AS-202@1": {
+      "kind": "assumption",
+      "source": "Conceptual overhead routing at 2250 mm elevation",
+      "scope": "customer",
+      "verified": false,
+      "note": "Conceptual clearance above rack row."
+    },
+    "AS-203@1": {
+      "kind": "assumption",
+      "source": "Conceptual hot-aisle sampling position",
+      "scope": "customer",
+      "verified": false,
+      "note": "Final mounting bracket depends on site airflow test."
+    },
+    "AS-204@1": {
+      "kind": "assumption",
+      "source": "Conceptual top exhaust alignment",
+      "scope": "customer",
+      "verified": false,
+      "note": "Aligned conceptually above cooler exhaust."
+    },
+    "UNK-301@1": {
+      "kind": "unknown",
+      "source": "Ceiling plenum opening not yet measured on site",
+      "scope": "customer",
+      "verified": false,
+      "note": "Dimensions unknown; placeholder box shown for visual context only."
+    }
+  },
+  "assets": [
+    {
+      "id": "MAT-001",
+      "name": "Synthetic procedural equipment geometry and palette",
+      "kind": "procedural_geometry",
+      "license": "MIT",
+      "attribution": "Generated locally by nexusmith",
+      "scope": "customer",
+      "allowed_uses": ["internal_review", "customer_proposal"],
+      "status": "approved",
+      "expires_on": null,
+      "restrictions": "Explanatory visualization only; no manufacturing tolerance guarantee."
+    },
+    {
+      "id": "MAT-002",
+      "name": "Conceptual placeholder volume styling",
+      "kind": "procedural_geometry",
+      "license": "MIT",
+      "attribution": "Generated locally by nexusmith",
+      "scope": "customer",
+      "allowed_uses": ["internal_review", "customer_proposal"],
+      "status": "approved",
+      "expires_on": null,
+      "restrictions": "Must be labeled as assumed or unknown dimensions."
+    }
+  ],
+  "parts": [
+    {
+      "id": "PART-RACK-01",
+      "label": "Primary Compute Rack",
+      "category": "equipment",
+      "shape": "box",
+      "dimension_status": "known",
+      "placement_status": "measured",
+      "dimensions": {"x": "600", "y": "2000", "z": "1000"},
+      "position": {"x": "-350", "y": "1000", "z": "0"},
+      "dimension_refs": ["F-101@1"],
+      "placement_refs": ["F-102@1"],
+      "asset_refs": ["MAT-001"],
+      "notes": ["42U rack cabinet anchored to measured floor grid A1."]
+    },
+    {
+      "id": "PART-COOL-01",
+      "label": "In-Row Cooling Module",
+      "category": "cooling",
+      "shape": "box",
+      "dimension_status": "known",
+      "placement_status": "measured",
+      "dimensions": {"x": "400", "y": "2000", "z": "1000"},
+      "position": {"x": "250", "y": "1000", "z": "0"},
+      "dimension_refs": ["F-103@1"],
+      "placement_refs": ["F-102@1"],
+      "asset_refs": ["MAT-001"],
+      "notes": ["Side-by-side with primary compute rack; 100 mm service gap."]
+    },
+    {
+      "id": "PART-PDU-01",
+      "label": "Overhead Power Bus",
+      "category": "power",
+      "shape": "box",
+      "dimension_status": "assumed",
+      "placement_status": "conceptual",
+      "dimensions": {"x": "1100", "y": "180", "z": "260"},
+      "position": {"x": "-50", "y": "2250", "z": "-150"},
+      "dimension_refs": ["AS-201@1"],
+      "placement_refs": ["AS-202@1"],
+      "asset_refs": ["MAT-002"],
+      "notes": ["Assumed tray envelope; confirm ceiling hanger load before build."]
+    },
+    {
+      "id": "PART-SENS-01",
+      "label": "Thermal Sensor Mast",
+      "category": "sensor",
+      "shape": "cylinder",
+      "dimension_status": "known",
+      "placement_status": "conceptual",
+      "dimensions": {"x": "120", "y": "1600", "z": "120"},
+      "position": {"x": "700", "y": "800", "z": "350"},
+      "dimension_refs": ["F-104@1"],
+      "placement_refs": ["AS-203@1"],
+      "asset_refs": ["MAT-001"],
+      "notes": ["Known mast diameter/height placed conceptually in hot aisle."]
+    },
+    {
+      "id": "PART-DUCT-01",
+      "label": "Exhaust Plenum Collar",
+      "category": "cooling",
+      "shape": "box",
+      "dimension_status": "unknown",
+      "placement_status": "conceptual",
+      "dimensions": null,
+      "placeholder_dimensions": {"x": "420", "y": "320", "z": "420"},
+      "position": {"x": "250", "y": "2220", "z": "240"},
+      "dimension_refs": ["UNK-301@1"],
+      "placement_refs": ["AS-204@1"],
+      "asset_refs": ["MAT-002"],
+      "notes": ["Actual duct collar size is unknown pending site ceiling measurement."]
+    }
+  ],
+  "relations": [
+    {
+      "id": "REL-001",
+      "from": "PART-RACK-01",
+      "to": "PART-COOL-01",
+      "kind": "cooled_by",
+      "label": "Closed-loop side airflow",
+      "evidence_refs": ["F-102@1", "F-103@1"]
+    },
+    {
+      "id": "REL-002",
+      "from": "PART-RACK-01",
+      "to": "PART-PDU-01",
+      "kind": "powered_by",
+      "label": "Top power feed (conceptual)",
+      "evidence_refs": ["AS-201@1", "AS-202@1"]
+    },
+    {
+      "id": "REL-003",
+      "from": "PART-SENS-01",
+      "to": "PART-COOL-01",
+      "kind": "monitors",
+      "label": "Return-air thermal feedback",
+      "evidence_refs": ["F-104@1", "AS-203@1"]
+    },
+    {
+      "id": "REL-004",
+      "from": "PART-COOL-01",
+      "to": "PART-DUCT-01",
+      "kind": "connected_to",
+      "label": "Overhead exhaust collar (unmeasured)",
+      "evidence_refs": ["F-103@1", "UNK-301@1"]
+    }
+  ],
+  "annotations": [
+    {
+      "id": "ANN-001",
+      "target": "PART-RACK-01",
+      "text": "Verified 600 x 2000 x 1000 mm rack envelope",
+      "evidence_refs": ["F-101@1"]
+    },
+    {
+      "id": "ANN-002",
+      "target": "PART-DUCT-01",
+      "text": "Unknown collar dimensions; placeholder only, no accuracy guarantee",
+      "evidence_refs": ["UNK-301@1"]
+    },
+    {
+      "id": "ANN-003",
+      "target": "REL-001",
+      "text": "100 mm lateral service clearance between rack and cooler",
+      "evidence_refs": ["F-102@1"]
+    }
+  ]
+}

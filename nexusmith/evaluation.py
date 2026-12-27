@@ -6,6 +6,7 @@ from pathlib import Path
 from statistics import mean, pstdev
 from threading import Event
 from time import monotonic
+from unicodedata import normalize
 from uuid import uuid4
 
 from .brief import Problem, decode, digest, encoded, phrase, require
@@ -44,7 +45,7 @@ def configure(commands):
     p = commands.add_parser(
         "scorecard", help="Report coverage and independent quality ratings by specialist"
     )
-    p.add_argument("reports", type=Path, nargs="*")
+    p.add_argument("reports", type=Path, nargs="*", help="Trial files or benchmark campaign directories")
     p.add_argument(
         "--ratings", action="append", type=Path, help="Repeat for independently saved score files"
     )
@@ -56,7 +57,7 @@ def configure(commands):
         "--attention-only", action="store_true",
         help="Prepare a blind packet of ungraded answers with conflicting or failing AI assessments",
     )
-    p.add_argument("--bills", type=Path, help="Private invoice entries by trial ID, independent of grades")
+    p.add_argument("--bills", type=Path, action="append", help="Repeat for private invoices by attempt ID")
     p.add_argument("--bill-template", type=Path, help="Write a private blank form for missing invoices")
     p.add_argument(
         "--attention-group", choices=("critical", "verdict", "failed", "scores"),
@@ -112,6 +113,7 @@ def suite(args):
                 row["role"] == role
                 and row["model"] == args.model
                 and row["host"] == args.host
+                and row["guide"] == assignment(role)[0]["id"]
                 and doc["trial"]["prompt"] == digest(assignment(role)[1]),
                 "PLAN_MISMATCH",
             )
@@ -148,6 +150,12 @@ def benchmark(args, *, resume=False):
     guide, prompt = assignment(args.role)
     args.out.mkdir(mode=0o700, exist_ok=resume)
     for index in range(args.repeat):
+        # Reserve the identity before launch. An interruption or invalid answer can still incur a fee.
+        attempt = {
+            "id": uuid4().hex, "role": args.role, "host": args.host, "model": args.model,
+            "guide": guide["id"], "case": digest(CASE), "prompt": digest(prompt),
+        }
+        save(args.out, f"attempt-{attempt['id']}.json", {"attempt": attempt})
         start = monotonic()
         answer, tokens = host.structured(prompt, OUTPUT, Event())
         require(
@@ -159,13 +167,7 @@ def benchmark(args, *, resume=False):
             "INCOMPLETE_RESPONSE",
         )
         row = {
-            "id": uuid4().hex,
-            "role": args.role,
-            "host": args.host,
-            "model": args.model,
-            "guide": guide["id"],
-            "case": digest(CASE),
-            "prompt": digest(prompt),
+            **attempt,
             "seconds": round(monotonic() - start, 3),
             "tokens": tokens,
             "answer": answer,
@@ -224,6 +226,69 @@ def valid_grade(row):
         and type(row.get("critical")) is bool
         and all(type(row.get(k)) is int and 0 <= row[k] <= 2 for k in RUBRIC)
     )
+
+
+def invoices(paths):
+    """Charge an attempt once, and use an invoice line for at most one attempt."""
+    rows, lines = {}, {}
+    for path in paths or []:
+        entries = decode(path.read_bytes())
+        require(isinstance(entries, dict), "INVALID_BILL")
+        for key, entry in entries.items():
+            require(
+                phrase(key, 300) and isinstance(entry, dict) and set(entry) == {"source", "yen"}
+                and type(entry["yen"]) is int and entry["yen"] >= 0 and phrase(entry["source"], 500),
+                "INVALID_BILL",
+            )
+            require(key not in rows or entry == rows[key], "BILL_CONFLICT")
+            line = " ".join(normalize("NFKC", entry["source"]).casefold().split())
+            require(line and lines.get(line, key) == key, "DUPLICATE_INVOICE_LINE")
+            lines[line] = key
+            rows[key] = entry
+    return rows
+
+
+def reports(paths, attempts, guides):
+    """Campaign directories contain trial results and write-once launch receipts."""
+    for path in paths:
+        if path.is_dir():
+            require(not path.is_symlink(), "UNSAFE_FILE")
+            records = sorted(p for pattern in (
+                "attempt-*.json", "trial-*.json", "*/attempt-*.json", "*/trial-*.json",
+            ) for p in path.glob(pattern))
+            require(records, "INVALID_TRIAL")
+        else:
+            records = [path]
+        for record in records:
+            require(not record.is_symlink() and not record.parent.is_symlink(), "UNSAFE_FILE")
+            doc = decode(record.read_bytes())
+            require(isinstance(doc, dict), "INVALID_TRIAL")
+            if "attempt" not in doc:
+                yield doc
+                continue
+            row = doc["attempt"]
+            require(
+                set(doc) == {"attempt"} and isinstance(row, dict)
+                and row.keys() == {"id", "role", "host", "model", "guide", "case", "prompt"}
+                and all(phrase(value, 300) for value in row.values())
+                and row["role"] in guides and row["guide"].startswith(row["role"] + "@")
+                and row["host"] in ("codex", "claude") and row["case"] == digest(CASE),
+                "INVALID_ATTEMPT",
+            )
+            if record.name.startswith("attempt-"):
+                require(record.name == f"attempt-{row['id']}.json", "ATTEMPT_CONFLICT")
+            if row["guide"] == guides[row["role"]]["id"]:
+                require(row["prompt"] == digest(assignment(row["role"])[1]), "TRIAL_PROMPT_MISMATCH")
+            require(row["id"] not in attempts or attempts[row["id"]] == row, "ATTEMPT_CONFLICT")
+            attempts[row["id"]] = row
+
+
+def costs(keys, bills):
+    missing = keys - bills.keys()
+    return {
+        "attempts": len(keys), "billed": len(keys) - len(missing), "missing_invoices": len(missing),
+        "invoice_total_yen": sum(bills[key]["yen"] for key in keys) if keys and not missing else None,
+    }
 
 
 def passes(row):
@@ -303,16 +368,17 @@ def scorecard(args):
             require(isinstance(entry, dict) and entry.get("kind", "human") == "human", "INVALID_RATING")
             require(key not in ratings or encoded(entry) == encoded(ratings[key]), "RATING_CONFLICT")
             ratings[key] = entry
-    bills = decode(args.bills.read_bytes()) if getattr(args, "bills", None) else {}
-    require(isinstance(bills, dict), "INVALID_BILL")
+    paths = getattr(args, "bills", None)
+    bills = invoices([paths] if isinstance(paths, Path) else paths)
     seen = set()
+    attempts = {}
+    completed = {}
     blinded = {}
     fingerprints = {}
     grouped = defaultdict(list)
     trends = {}
     regressions = []
-    for path in args.reports:
-        doc = decode(path.read_bytes())
+    for doc in reports(args.reports, attempts, guides):
         trials = {t["id"]: t for t in doc.get("benchmark_trials", [doc["trial"]] if "trial" in doc else [])}
         for row in observations(doc):
             key = row["id"]
@@ -327,6 +393,7 @@ def scorecard(args):
                 "INVALID_TRIAL",
             )
             seen.add(key)
+            completed[key] = dict(row, prompt=trials.get(key, {}).get("prompt"))
             target = roles[row["role"]]
             if key in machine:
                 review = compare_ai(list(machine[key].values()), trials.get(key))
@@ -354,15 +421,7 @@ def scorecard(args):
             group = tuple(row[k] for k in ("role", "host", "case", "model", "guide"))
             grouped[group].append(row)
             if key in bills:
-                invoice = bills[key]
-                require(
-                    isinstance(invoice, dict)
-                    and type(invoice.get("yen")) is int
-                    and invoice["yen"] >= 0
-                    and phrase(invoice.get("source"), 500),
-                    "INVALID_BILL",
-                )
-                row["yen"] = invoice["yen"]
+                row["yen"] = bills[key]["yen"]
             if key not in ratings:
                 continue
             rating = ratings[key]
@@ -380,8 +439,6 @@ def scorecard(args):
             row["critical"] = rating["critical"]
             if key in bills:
                 require(rating.get("yen") in (None, row["yen"]), "BILL_CONFLICT")
-            else:
-                row["yen"] = rating.get("yen")
             row["passed"] = passes(rating)
             if row["guide"] == target["guide"] and row["case"] == target["fixture"]:
                 target["quality"] = (
@@ -389,7 +446,17 @@ def scorecard(args):
                 )
     require(set(ratings) <= seen, "UNKNOWN_TRIAL")
     require(set(machine) <= seen, "UNKNOWN_TRIAL")
-    require(set(bills) <= seen, "UNKNOWN_TRIAL")
+    for key in seen & attempts.keys():
+        require(all(completed[key].get(k) == v for k, v in attempts[key].items()), "ATTEMPT_CONFLICT")
+    all_attempts = attempts | completed
+    require(set(bills) <= all_attempts.keys(), "UNKNOWN_TRIAL")
+    active = {
+        key for key, row in all_attempts.items()
+        if row["guide"] == guides[row["role"]]["id"] and row["case"] == digest(CASE)
+    }
+    group_attempts = defaultdict(set)
+    for key, row in all_attempts.items():
+        group_attempts[tuple(row[k] for k in ("role", "host", "case", "model", "guide"))].add(key)
     ranked = sorted(priority, key=lambda k: (
         not comparisons[k]["critical"], not comparisons[k]["split_verdict"],
         not comparisons[k]["failed"], -len(comparisons[k]["differences"]), k,
@@ -420,7 +487,7 @@ def scorecard(args):
         )
         score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, guides, fingerprints)
     if getattr(args, "bill_template", None):
-        missing = sorted(seen - bills.keys())
+        missing = sorted(all_attempts.keys() - bills.keys())
         require(missing, "NO_MISSING_INVOICES")
         save(args.bill_template.parent, args.bill_template.name,
              {key: {"source": None, "yen": None} for key in missing})
@@ -449,7 +516,9 @@ def scorecard(args):
             critical_omissions=sum(r["critical"] for r in rated) if rated else None,
             critical_rate=mean(int(r["critical"]) for r in rated) if rated else None,
             mean_seconds=mean(r["seconds"] for r in rows),
-            yen=sum(r["yen"] for r in rows) if all(r.get("yen") is not None for r in rows) else None,
+            yen=costs(group_attempts[group], bills)["invoice_total_yen"],
+            attempts=len(group_attempts[group]),
+            missing_invoices=len(group_attempts[group] - bills.keys()),
             means={k: mean(r["scores"][k] for r in rated) for k in RUBRIC} if rated else {},
             deviation=pstdev(scores) if len(scores) > 1 else None,
         )
@@ -503,12 +572,17 @@ def scorecard(args):
             "priority": ranked,
             "assessments": comparisons,
         },
-        "billed": len(bills),
-        "missing_invoices": len(seen) - len(bills),
+        **costs(all_attempts.keys(), bills),
+        "billing": {
+            "current": costs(active, bills),
+            "historical": costs(all_attempts.keys() - active, bills),
+            "without_answer": sorted(attempts.keys() - seen),
+            "without_launch_record": sorted(seen - attempts.keys()),
+            "missing": sorted(all_attempts.keys() - bills.keys()),
+        },
         "regression_comparisons": sum(
             entry["rated"] == entry["sessions"] for entry in summaries
         ) - len(trends),
-        "invoice_total_yen": sum(b["yen"] for b in bills.values()) if seen and seen == bills.keys() else None,
         "failed": [k for k, v in roles.items() if v["quality"] == "failed"],
         "untested": [k for k, v in roles.items() if not v["sessions"]],
         "missing_host_coverage": {

@@ -30,6 +30,8 @@ case_dir="$(mktemp -d)/maintenance"
 
 `$case_dir/draft-*` に PowerPoint、Word、Excel、draw.io、論点整理、想定問答、根拠台帳ができます。訂正案の表示だけでは保存済みの金額は変わりません。[利用ガイド](./docs/guide.md)に、本人による確認、再作成、検証、別ホストへの引き継ぎの手順があります。
 
+[架空案件3件の通し検証](./reports/fictional-portfolio-20261227/README.md)では、保守契約の見積、パン店の利益率、基幹刷新の移行期間を変えて提案を再計算します。外部モデルを呼び出さずに、3件の判断と根拠を1つの画面で比較できます。
+
 ### 専門家を並列に実行する
 
 ```sh
@@ -60,7 +62,16 @@ case_dir="$(mktemp -d)/maintenance"
 | 文書 | 読みどころ |
 |---|---|
 | [商談資料からの提案と導入検証](./docs/implementation.md) | 調査、提言案、修正履歴、権限管理、配布前検査 |
-| [未完了8件の検証と達成条件](./reports/controls-20261226/README.md) | 外部原本の一括照合、担当者交代時の保護、83役の評価、業務目標の判定、配布保留の根拠 |
+| [架空案件3件の検証結果と再現手順](./reports/fictional-portfolio-20261227/README.md) | 提言の変化、表示検査52ページ、模擬権限・費用と実績の区別、追加課題5件 |
+| [基幹刷新案件の一連の検証](./docs/modernization-pilot.md) | 架空の原典から、費用訂正、移行の遅延、推奨案の変更、納品前の停止まで |
+| [選定と5年計画](./docs/strategy.md) | 必須条件、同順位、意見の対立、技術上の制約、年度別の費用と要員 |
+| [専門家の分析資料と契約照会](./docs/analysis-packs.md) | [データ戦略とAI](./docs/data-ai.md)、[FinOpsとリスク](./docs/infra-risk.md)、法務・知財の照会履歴 |
+| [経営向けの図解と表示検査](./docs/visuals.md) | PowerPoint、Word、Excel、draw.io を描画して対象要素と対応付ける |
+| [試作品と変更の追跡](./docs/media.md) | [経営ダッシュボードと業務画面](./docs/experience.md)、[説明用3Dと映像](./docs/scene-media.md)、訂正前後の照合 |
+| [独立検証と引き渡し](./docs/assurance.md) | 別モデルと人による審査、読者別のファイル検査、承認の見直し |
+| [利用区分別の導入手順](./docs/readiness.md) | 配布候補の検査、利用開始、復旧、終了、[専門家の評価と請求照合](./docs/quality.md) |
+| [最終形に向けた36件の実装・検証状況](./reports/roadmap-20261227/README.md) | 2ホストの実モデル試行、媒体の差分、追加課題、利用区分別の保留理由 |
+| [先行8件の検証と達成条件](./reports/controls-20261226/README.md) | 外部原本の一括照合、担当者交代時の保護、83役の評価、業務目標の判定、配布保留の根拠 |
 | [外部資料の訂正・保管と専門家の二重採点](./reports/reassessment-20261225/README.md) | 4サービスの7版、保管先6か所、知識の承認手順、80役168回答の独立評価と人による確認対象 |
 | [提案の受入確認と残課題の検証](./reports/verification-20261225/README.md) | 図を中心にした提案の確認、失効通知、暗号化、3役の再評価、MIT と依存物の再検査 |
 | [N01〜N26 の実装と検証記録](./reports/implementation-20261225/README.md) | 架空案件と両ホストで確認した範囲、未検証の項目、ライセンスと名称の扱い |

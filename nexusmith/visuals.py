@@ -1,0 +1,247 @@
+"""Plan editable executive graphics and reconcile their versioned bindings on refresh."""
+
+import json
+import re
+from fractions import Fraction
+from io import BytesIO
+from itertools import pairwise
+
+from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE
+
+from .brief import display, require
+from .calculation_inputs import TAX
+
+INK, PALE, WHITE, MINT = "102B40", "EDF5F4", "FFFFFF", "6DE0C8"
+
+
+def width(text):
+    return sum(1 if c.isascii() else 2 for c in text)
+
+
+def amount(row):
+    return Fraction(row["exact"])
+
+
+def difference(report):
+    """Only call a bid a runner-up if its eligibility and ordering are established."""
+    rows = report["rows"]
+    ranking = report.get("ranking", {})
+    tiers = ranking.get("order", [])
+    if len(tiers) >= 2 and tiers[1][0] in ranking["eligible"]:
+        left, right = tiers[1][0], tiers[0][0]
+    else:
+        tests = report["criteria"]
+        selected = next((key for key, status in tests.items() if status == "fail"), next(iter(tests)))
+        left, right = rows[selected]["inputs"]
+    a, b = rows[left], rows[right]
+    if (a["unit"], a["tax"]) != (b["unit"], b["tax"]) or None in (a["exact"], b["exact"]):
+        return None
+    value = amount(a) - amount(b)
+    # A rounded zero would communicate false equality.
+    if value and display(value, a["unit"]) == display(Fraction(0), a["unit"]):
+        return None
+    return (left, right), display(value, a["unit"]), f"{a['label']} − {b['label']}", TAX[a["tax"]]
+
+
+def chart(rows, metrics):
+    """Infer a time axis only for one labelled series with explicit, ordered years."""
+    data = [rows[k] for k in metrics]
+    if len(data) < 2 or any(row["exact"] is None or type(row["exact"]) is bool for row in data):
+        return "values"
+    if len({(row["unit"], row["tax"]) for row in data}) != 1:
+        return "values"
+    if any(amount(row) < 0 or row.get("op") == "subtract" for row in data):
+        return "diverging"
+    for row in data:
+        if row.get("op") == "add" and set(row["inputs"]) == set(metrics) - {row["ref"].split("@")[0]}:
+            return "composition"
+    years = [re.fullmatch(r"(.*?)(?:FY\s*)?((?:19|20)\d{2})(\u5e74?)(.*)", row["label"]) for row in data]
+    if all(years) and len({match.group(1, 3, 4) for match in years}) == 1:
+        values = [int(match[2]) for match in years]
+        if all(b == a + 1 for a, b in pairwise(values)):
+            return "trend"
+    return "comparison"
+
+
+def illustrate(spec, report, section, content, prefix, box, label, accent):
+    """Use native objects throughout. No embedded files, externally sourced icons or bitmaps."""
+    if spec.get("profile") == "technical":
+        return False
+    rows = report["rows"]
+    metrics = spec["metrics"]
+    criteria = list(report["criteria"])
+    basis = criteria + (metrics if report.get("comparison") else [])
+
+    def mark(key, kind, sources, x, y, w, h, color, shape=MSO_SHAPE.RECTANGLE, text=None, size=14):
+        name = "visual." + prefix + key
+        if text is None:
+            obj = box(name, x, y, w, h, color, shape)
+        else:
+            obj = label(name, text, x, y, w, h, size, color, True)
+        metadata = {
+            "kind": kind,
+            "source": "nexusmith native geometry",
+            "rights": "Original shapes; no external assets",
+            "basis": [{k: rows[i][k] for k in ("ref", "unit", "tax", "exact")} for i in sources],
+        }
+        obj._element.nvSpPr.cNvPr.set("descr", json.dumps(metadata, sort_keys=True))
+
+    if section == "Decision summary":
+        primary, alternative = content
+        box(prefix + "REC-001.panel", .75, 2.05, 7.05, 2.99, INK)
+        label(primary[0] + ".title", primary[1], 1.06, 2.28, 6.38, .34, 14, MINT, True)
+        size = 24 if width(primary[2]) <= 55 else 19 if width(primary[2]) <= 105 else 14
+        label(primary[0], primary[2], 1.06, 2.69, 6.38, 2.10, size, WHITE, True)
+        box(prefix + "alternative.panel", .75, 5.22, 11.82, 1.39, PALE)
+        label(alternative[0] + ".title", alternative[1], 1.06, 5.42, 1.66, .94, 14, accent, True)
+        label(alternative[0], alternative[2], 2.82, 5.38, 9.45, 1.03, 16 if width(alternative[2]) < 114 else 12)
+        delta = difference(report)
+        if delta:
+            keys, value, caption, tax = delta
+            mark("difference", "difference", keys, 8.19, 2.28, 4.36, .82, accent, text=value,
+                 size=24 if width(value) <= 18 else 16)
+            mark("operands", "difference", keys, 8.19, 3.17, 4.36, 1.03, INK, text=caption,
+                 size=14 if width(caption) < 65 else 11)
+            if tax:
+                mark("tax", "difference", keys, 8.19, 4.30, 4.36, .43, accent, text=tax)
+        else:
+            mark("decision", "decision", basis, 9.32, 2.47, 1.9, 1.9, accent, MSO_SHAPE.DIAMOND)
+        return True
+
+    if section == "Key estimates":
+        kind = chart(rows, metrics)
+        common = {rows[k]["tax"] for k in metrics}
+        tax = TAX[next(iter(common))] if len(common) == 1 else ""
+        if tax:
+            mark("tax", kind, metrics, 10.8, .4, 1.85, .36, accent, text=tax, size=12)
+        if kind != "values":
+            scale = max(abs(amount(rows[k])) for k in metrics) or 1
+        for i, (key, title, value) in enumerate(content):
+            chosen = report.get("comparison") and report["verdict"] == "pass" and key == spec["comparison"]["selected"]
+            fg, emphasis = (WHITE, MINT) if chosen else (INK, accent)
+            if kind in ("values", "trend"):
+                x = .75 + 4.0 * i
+                box(prefix + key + ".panel", x, 2.11, 3.81, 4.38, INK if chosen else PALE)
+                label(key + ".title", title, x+.22, 2.29, 3.38, 1.05, 15 if width(title) < 45 else 12, fg, True)
+                mark(key + ".ref", kind, [key], x+.22, 5.94, 3.39, .36, fg,
+                     text="  ".join(filter(None, [rows[key]["ref"], TAX[rows[key]["tax"]]])), size=11)
+                if kind == "trend":
+                    height = float(amount(rows[key]) / scale) * 1.55
+                    if height > 0:
+                        mark(key, kind, metrics, x+.22, 5.85-height, 3.37, height, emphasis)
+                else:
+                    # A separate scale for each metric keeps unlike units out of the same chart.
+                    for test in criteria:
+                        actual, limit = rows[test]["inputs"]
+                        if (actual != key or rows[test]["op"] not in ("lt", "le")
+                                or None in (rows[key]["exact"], rows[limit]["exact"])
+                                or amount(rows[key]) < 0 or amount(rows[limit]) <= 0):
+                            continue
+                        refs = [key, limit, test]
+                        factor = 3.32 / max(float(amount(rows[key])), float(amount(rows[limit])))
+                        mark(key+".rail", "threshold", refs, x+.22, 4.55, 3.32, .20, "C5DBDA")
+                        mark(key+".actual", "threshold", refs, x+.22, 4.55,
+                             max(.000002, factor*float(amount(rows[key]))), .20, emphasis)
+                        mark(key+".limit", "threshold", refs, x+.22+factor*float(amount(rows[limit])),
+                             4.46, .033, .38, INK)
+                        mark(key+".limit-label", "threshold", refs, x+.22, 5.02, 3.37, .58, fg,
+                             text=rows[limit]["label"]+" · "+rows[limit]["display"], size=11)
+                        break
+                label(key, value, x+.22, 3.37, 3.38, .75, 20 if width(value) < 19 else 13, emphasis, True)
+                continue
+            y = 2.1 + i * 1.51
+            box(prefix + key + ".panel", .75, y, 11.82, 1.34, INK if chosen else PALE)
+            label(key + ".title", title, 1.01, y+.08, 7.13, .68, 16 if width(title) < 49 else 13, fg, True)
+            label(key, value, 8.36, y+.12, 4.00, 1.08, 21 if width(value) < 19 else 15, fg, True)
+            left, extent = (4.54, 3.5) if kind == "diverging" else (1.04, 7)
+            length = extent * float(amount(rows[key]) / scale)
+            if kind == "diverging":
+                mark(key+".zero", kind, metrics, left-.012, y+.765, .024, .426, fg)
+            if kind == "composition" and rows[key].get("op") == "add" and length:
+                start = left
+                for part, color in zip(rows[key]["inputs"], (emphasis, "5196B1")):
+                    component = extent * float(amount(rows[part]) / scale)
+                    if component:
+                        mark(key+"."+part, kind, metrics, start, y+.84, component, .26, color)
+                    start += component
+            else:
+                mark(key, kind, metrics, min(left, left+length), y+.84, max(abs(length), .000002), .26,
+                     "B55231" if length < 0 else emphasis)
+        return True
+
+    if section in ("Decision criteria", "Migration roadmap"):
+        for i, (key, title, body) in enumerate(content):
+            y = 2.1 + i * 1.51
+            if section == "Decision criteria":
+                kind, source, shape = "decision", [key, *rows[key]["inputs"]], MSO_SHAPE.DIAMOND
+                color = accent if report["criteria"][key] == "pass" else "B55231"
+            else:
+                kind, shape, color = "milestone", MSO_SHAPE.OVAL, accent
+                source = [next(s["basis"] for s in spec["roadmap"] if "milestone." + s["id"] == key)]
+            mark(key, kind, source, .91, y+.20, .85, .85, color, shape)
+            label(key+".title", title, 2.08, y, 10.37, .56, 16, color, True)
+            label(key, body, 2.08, y+.59, 10.37, .77, 18 if width(body) < 75 else 13, INK)
+        return True
+
+    if section == "Next steps":
+        for i, (key, title, body) in enumerate(content[:2]):
+            x = .75 + 6.3 * i
+            box(prefix+key+".panel", x, 2.1, 5.52, 2.85, PALE if i else INK)
+            label(key+".title", title, x+.24, 2.26, 5.04, .48, 14, accent if i else MINT, True)
+            label(key, body, x+.24, 2.8, 5.04, 1.94, 16 if width(body) < 102 else 12, INK if i else WHITE)
+        mark("response", "action", basis, 6.41, 3.28, .49, .48, accent, MSO_SHAPE.RIGHT_ARROW)
+        key, title, body = content[2]
+        label(key+".title", title, .75, 5.24, 11.82, .38, 14, accent, True)
+        label(key, body, .75, 5.7, 11.82, .91, 19 if width(body) < 77 else 13, INK, True)
+        return True
+    return False
+
+
+def graphics(deck):
+    items = {}
+    for number, slide in enumerate(deck.slides, 1):
+        for shape in slide.shapes:
+            if shape.name.startswith("visual."):
+                require(shape.name not in items, "AMBIGUOUS_ELEMENT", shape.name)
+                items[shape.name] = (number, shape)
+    return items
+
+
+def signature(item):
+    page, shape = item
+    native = shape._element.nvSpPr.cNvPr
+    transform = shape._element.spPr.xfrm
+    return (page, shape.text, native.get("descr"), native.get("hidden"),
+            transform.get("flipH"), transform.get("flipV"), shape.left, shape.top,
+            shape.width, shape.height, shape.rotation, shape.auto_shape_type if not shape.text else None,
+            str(shape.fill.fore_color.rgb) if not shape.text else None)
+
+
+def check_graphics(actual, reference):
+    expected, found = graphics(reference), graphics(actual)
+    require(expected.keys() == found.keys(), "VISUAL_MISMATCH", next(iter(expected.keys() ^ found.keys()), ""))
+    for name, item in expected.items():
+        require(signature(item) == signature(found[name]), "VISUAL_MISMATCH", name)
+    return {name: shape.text for name, (_, shape) in expected.items() if shape.text}
+
+
+def refresh_graphics(baseline, current, fresh):
+    """Replace only changed data marks. Never overwrite manual changes to such marks."""
+    before, live, after = [Presentation(BytesIO(data)) for data in (baseline, current, fresh)]
+    old, now, new = map(graphics, [before, live, after])
+    require(old.keys() == now.keys() == new.keys(), "FULL_REBUILD_REQUIRED", "visuals")
+    changed = []
+    for key, target in new.items():
+        if signature(target) == signature(old[key]):
+            continue
+        require(signature(now[key]) in (signature(old[key]), signature(target)), "MERGE_REQUIRED", key,
+                status="conflict")
+        changed.append(key)
+        element = now[key][1]._element
+        element.getparent().replace(element, target[1]._element)
+    if not changed:
+        return current, []
+    output = BytesIO()
+    live.save(output)
+    return output.getvalue(), changed

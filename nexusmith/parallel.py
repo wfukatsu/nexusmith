@@ -68,6 +68,7 @@ def snapshot(s):
                 "sources",
                 "imports",
                 "tasks",
+                "dissent",
                 "goal",
                 "stages",
                 "outputs",
@@ -87,6 +88,9 @@ def authorize(workspace, s, phase):
     if s["mode"] == "Strict":
         gate(s, "plan")
     if phase in ("production", "verification"):
+        from .dissent import require_settled
+
+        require_settled(s)
         if s["mode"] != "Auto":
             gate(s, "recommendation")
         if s["mode"] == "Strict":
@@ -270,14 +274,16 @@ class Coordinator:
         require(not blockers(s), "REBUTTAL_REQUIRED")
         require(s["tasks"].keys() == s["submissions"].keys(), "SPECIALIST_REQUIRED")
         review = s.get("review")
-        if not review or review["level"] != "L2" or review["issues"]:
+        from .assurance import current
+
+        if not current(s):
             review = self.advance(
                 request(
                     s,
                     "review.run",
                     target_refs=list(s["bundle"]["refs"].values()),
                     checks=["all"],
-                    min_independence="L2",
+                    min_independence=s.get("required_independence", "L2"),
                 )
             )
         require(not review["issues"], "REVIEW_REQUIRED")

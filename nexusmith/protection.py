@@ -215,6 +215,10 @@ def check_output(workspace, state, permission):
 
     current = workspace.read()
     grant = access(current, permission)
+    if permission == "approve":
+        from .handover import valid_package
+
+        require(valid_package(workspace, current), "PACKAGE_NOT_READY", status="denied")
     require(
         current["project_uid"] == state["project_uid"]
         and current["workflow_rev"] == state["workflow_rev"]
@@ -256,7 +260,7 @@ def export(args):
     if args.package:
         progress, _ = status(w, s)
         require((progress.get("package") or {}).get("status") == "ready", "PACKAGE_NOT_READY")
-        bundle = dict(bundle, directory=s["package"]["directory"])
+        bundle = s["package"]
     files = w.files(bundle)
     require({n: digest(v) for n, v in files.items()} == bundle["hashes"], "RECHECK_REQUIRED")
     write_output(w, s, args.out, files, grant, permission)

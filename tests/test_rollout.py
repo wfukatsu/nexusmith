@@ -897,6 +897,25 @@ class Rollout(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "INVALID_PERIOD"):
             summarize(data)
 
+    def test_simulated_and_measured_costs_do_not_mix(self):
+        sample = decode((ROOT.parent / "tests/fixtures/outcomes.json").read_bytes())
+        for fictional in (True, False):
+            for amount in (0, 100, None):
+                with self.subTest(fictional=fictional, amount=amount):
+                    rows = [dict(row, yen=amount) for row in sample["cases"]]
+                    values = dict(sample, cases=rows, fictional=fictional)
+                    result = summarize(values)
+                    total = None if amount is None else amount * len(rows)
+                    self.assertEqual(result["measured_yen"], None if fictional else total)
+                    self.assertEqual(result["simulated_yen"], total if fictional else None)
+                    if fictional:
+                        self.assertFalse(result["eligible_for_business_reporting"])
+                        self.assertFalse(any(result["verified_targets"].values()))
+                    rows[0]["comparable"] = False
+                    limited = summarize(values)
+                    self.assertIsNone(limited["simulated_yen"])
+                    self.assertIsNone(limited["measured_yen"])
+
     def test_fictional_matched_cohort_omits_ids_and_unknowns(self):
         data = decode((ROOT.parent / "tests/fixtures/outcomes.json").read_bytes())
         report = summarize(data)

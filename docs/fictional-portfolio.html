@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>3つの提案を検証する | nexusmith</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#112f40;--teal:#00695f;--line:#d6e2e2;--muted:#486273;--gold:#96440c}
+body{margin:0;color:var(--ink);background:#f2f6f6;font:15px/1.66 "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;margin:auto;padding:24px 32px 32px}
+header,.title,footer,.heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:0 0 18px}
+.brand{font:800 25px Arial,sans-serif;letter-spacing:-1px}
+.brand em{font-style:normal;color:var(--teal)}
+.flag{font-weight:700;font-size:13px;letter-spacing:.03em;color:var(--gold);background:#fff0dc;border-radius:6px;padding:5px 12px}
+.hero{background:#103446;color:white;border-radius:14px;display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;padding:25px 30px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,2.35vw,32px);line-height:1.4;letter-spacing:.02em}
+.hero p{color:#d7ebf0;margin-top:8px;font-size:14px}
+.kpi{padding-left:25px;border-left:1px solid #547584;min-width:225px}
+.kpi strong{display:block;font:700 32px/1.35 Arial,sans-serif;color:#9be8d3}
+.kpi span{font-size:13px}
+section{margin-top:21px}
+h2{font-size:19px}
+small,.small{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:9px}
+article,.panel{background:white;border:1px solid var(--line);border-radius:12px}
+article{padding:18px 20px;display:flex;flex-direction:column;gap:11px;min-width:0}
+.title{font-size:14px;font-weight:700;color:var(--muted)}
+.num{font:700 13px Arial,sans-serif;color:var(--teal);letter-spacing:.1em}
+h3{font-size:22px;line-height:1.35;letter-spacing:.01em}
+.result{background:#eaf6f2;color:var(--teal);font-size:15px;font-weight:bold;padding:9px 12px;border-radius:6px}
+.warn{color:var(--gold);background:#fff3e6}
+article p{flex:1;font-size:14px}
+.links{border-top:1px solid var(--line);padding-top:11px;font-size:13px;line-height:2}
+a{color:#005d75;text-decoration-thickness:1px;text-underline-offset:3px;display:inline-block;margin-right:10px}
+a:focus-visible{outline:3px solid #e1932c;outline-offset:3px}
+a:hover{color:#8b4311}
+.primary{background:#0a5d63;color:white;padding:2px 12px;border-radius:6px;text-decoration:none;font-weight:700}
+.primary:hover{color:white;background:#0d4251}
+details{margin-top:6px}
+summary{cursor:pointer;color:#3d5e71;font-size:13px}
+.panel{overflow:hidden;margin-top:8px}
+.metrics{display:grid;grid-template-columns:1fr 1.1fr 1.1fr 1fr 1fr;gap:13px;align-items:center;padding:9px 19px;border-bottom:1px solid #e6eeee;font-size:14px}
+.metrics.heading{font-size:13px;color:var(--muted);background:#ebf1f2;font-weight:bold}
+.track{display:block;position:relative;background:#e1ecec;height:8px;border-radius:8px}
+.track:before{content:"";width:var(--pct);display:block;height:100%;border-radius:8px;background:#0b7d74}
+.cut{display:grid;grid-template-columns:1fr 48px;align-items:center;text-align:right;gap:6px;color:var(--teal);font-weight:700}
+.hot{font-weight:bold;color:var(--gold)}
+.note{padding:10px 19px;font-size:13px;color:#763909;background:#fff6e8}
+.checks{margin:15px 0 5px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.checks p{font-size:13px;color:var(--muted)}
+.checks strong{color:var(--ink);display:block;font-size:14px}
+footer{border-top:1px solid var(--line);margin-top:14px;padding-top:11px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+@media screen and (max-width:920px){
+ main{padding:18px}.grid,.hero,.checks{grid-template-columns:1fr}.hero{gap:15px}.kpi{border:0;padding:0}
+ .heading:not(.metrics){align-items:start;flex-direction:column;gap:2px}.metrics{padding:9px 11px;font-size:12px;gap:4px;grid-template-columns:1.25fr 1.45fr .75fr 1.2fr 1.2fr}
+ .metrics.heading{font-size:11px}.track{display:none}.cut{display:block;text-align:left}.flag{font-size:11px}article p{flex:auto}
+}
+@media screen and (max-width:440px){
+ main{padding:11px}.hero{padding:20px}.metrics{font-size:11px;letter-spacing:-.04em;padding:9px 6px;gap:2px}.brand{font-size:22px}.metrics.heading{font-size:10px}
+}
+@page{size:A4 landscape;margin:9mm}
+@media print{
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ body{background:white;font-size:13px;line-height:1.5;zoom:.94}main{padding:0;max-width:none}.links,footer nav{display:none}header{padding-bottom:10px}
+ h1{font-size:26px}.hero{padding:17px 22px}h2{font-size:17px}h3{font-size:19px}section{margin-top:13px}.grid{gap:11px;margin-top:6px}
+ article{padding:13px 15px;gap:7px}article p{font-size:13px}.metrics{padding:6px 15px}.result{font-size:14px}.note{padding:7px 15px}
+ .checks{margin-top:10px}footer{margin-top:9px;padding-top:7px}
+}
+</style>
+</head>
+<body><main>
+<header><div class="brand">nexu<em>smith</em></div><div class="flag">架空案件の検証用　｜　配布保留</div></header>
+<div class="hero">
+ <div><h1>前提が変わると、提案はどう変わるか</h1>
+ <p>見積、利益率、移行期間を変更し、提言と各資料が連動するかを3件で検証しました。</p></div>
+ <div class="kpi"><span>架空の準備時間の合計（分）</span><strong>$before → $after</strong><span>想定で $reduction% 短縮　／　実績は未計測</span></div>
+</div>
+<section>
+ <div class="heading"><h2>訂正後の判断</h2><small>いずれも検討段階で、発注・投資・移行の承認はありません。</small></div>
+ <div class="grid">
+ <article>
+  <div class="title"><span>保守契約の更新</span><span class="num">01</span></div>
+  <h3>C案を引き続き推奨</h3>
+  <div class="result">C案 $plan_c 万円　&lt;　B案 $plan_b 万円</div>
+  <p>税別年額の予算は $budget 万円。訂正後も、同じサービス条件ならC案が年 $saving 万円安くなります。対象外の費用があれば再比較します。</p>
+  <div class="links"><a class="primary" href="$renewal_slides">提案を見る · $renewal_preview</a><a href="renewal/estimate.xlsx">試算表</a><a href="renewal/sources/quote-amendment.txt">訂正通知</a>
+   <details><summary>編集用資料・根拠を開く</summary>
+    <a href="renewal/proposal.pptx">スライド</a><a href="renewal/proposal.docx">提案書</a><a href="renewal/flow.drawio">工程図</a><a href="renewal/ledger.json">根拠台帳</a><a href="renewal/qa.md">想定問答</a>
+    <a href="renewal/sources/meeting.md">商談メモ</a><a href="renewal/sources/terms.txt">条件書</a><a href="renewal/sources/quotes.txt">追加見積</a>
+    <!-- render --><a href="$renewal_reference" data-unavailable="旧構成の描画失敗">旧構成 PDF</a><a href="visual/renewal/summary.json">表示検査</a><!-- end -->
+   </details></div>
+ </article>
+ <article>
+  <div class="title"><span>パン店の予約販売</span><span class="num">02</span></div>
+  <h3>本格導入を見送る</h3>
+  <div class="result warn">下振れ時の回収　$initial → $revised か月</div>
+  <p>限界利益率を30%から25%に下げると、1日 $normal 件なら $base か月で回収できます。1日 $downside 件では目標の $target か月を超えるため、小規模に試します。</p>
+  <div class="links"><a class="primary" href="$bakery_slides">提案を見る · $bakery_preview</a><a href="bakery/dashboard.html">条件を試す</a><!-- render --><a href="bakery/comparison.mp4">動画</a><!-- end -->
+   <details><summary>編集用資料・根拠を開く</summary>
+    <a href="bakery/proposal.pptx">スライド</a><a href="bakery/estimate.xlsx">試算表</a><a href="bakery/proposal.docx">提案書</a><a href="bakery/flow.drawio">工程図</a><a href="bakery/ledger.json">根拠台帳</a><a href="bakery/qa.md">想定問答</a>
+    <!-- render --><a href="bakery/model.obj">3Dモデル</a><a href="bakery/comparison.vtt">字幕</a><a href="$bakery_reference" data-unavailable="旧構成の描画失敗">旧構成 PDF</a><a href="visual/bakery/summary.json">表示検査</a><br>前提訂正で $media_updated か所を更新し、$media_kept か所を維持。<!-- end -->
+   </details></div>
+ </article>
+ <article>
+  <div class="title"><span>基幹システムの刷新</span><span class="num">03</span></div>
+  <h3>段階移行から全面刷新へ</h3>
+  <div class="result">段階 $stage 億円　／　全面 $replacement 億円</div>
+  <p>訂正後の5年総費用を比較。段階移行は $months か月で、廃止期限の $deadline か月を超えます。$replacement_months か月で終わる全面刷新を優先し、法務確認まで実施を保留します。</p>
+  <div class="links"><a class="primary" href="$modernization_slides">提案を見る · $modernization_preview</a><a href="modernization/combined/strategy.xlsx">比較表</a><a href="modernization/combined/roadmap.drawio">段階移行の工程図</a>
+   <details><summary>編集用資料・根拠を開く</summary>
+    <a href="modernization/combined-review/proposal.pptx">スライド</a><a href="modernization/combined-review/proposal.docx">提案書</a><a href="modernization/combined-review/estimate.xlsx">試算表</a><a href="modernization/combined-review/ledger.json">根拠台帳</a><a href="modernization/combined-review/qa.md">想定問答</a><a href="modernization/executive-review.md">専門家の所見</a><a href="modernization/domains/counsel-review/working-paper.md">法務照会</a>
+    <!-- render --><a href="$modernization_reference" data-unavailable="旧構成の描画失敗">旧構成 PDF</a><a href="visual/modernization/summary.json">表示検査</a><!-- end -->
+   </details></div>
+ </article>
+ </div>
+</section>
+<section>
+ <div class="heading"><h2>準備時間と品質の変化</h2><small>導入前 → 導入後の架空データ。実際の作業時間や採点結果は含みません。</small></div>
+ <div class="panel" role="table" aria-label="架空の案件別比較">
+  <div class="metrics heading" role="row"><span role="columnheader">案件</span><span role="columnheader">準備（分）</span><span role="columnheader">短縮率</span><span role="columnheader">手戻り（分）</span><span role="columnheader">品質（点）</span></div>
+  <div class="metrics" role="row"><b role="rowheader">保守契約</b><span role="cell">$renewal_minutes</span><span role="cell" class="cut"><i class="track" style="--pct:$renewal_saved%"></i>$renewal_saved%</span><span role="cell">$renewal_rework_minutes</span><span role="cell">$renewal_quality</span></div>
+  <div class="metrics" role="row"><b role="rowheader">予約販売</b><span role="cell">$bakery_minutes</span><span role="cell" class="cut"><i class="track" style="--pct:$bakery_saved%"></i>$bakery_saved%</span><span role="cell">$bakery_rework_minutes</span><span role="cell">$bakery_quality</span></div>
+  <div class="metrics" role="row"><b role="rowheader">基幹刷新</b><span role="cell">$modernization_minutes</span><span role="cell" class="cut"><i class="track" style="--pct:$modernization_saved%"></i>$modernization_saved%</span><span role="cell" class="hot">$modernization_rework_minutes</span><span role="cell" class="hot">$modernization_quality</span></div>
+  <div class="note">基幹刷新では手戻りが増え、品質も低下しました。重大な見落としを $omissions 件含む設定で、時間短縮だけでは評価できない例です。</div>
+ </div>
+</section>
+<div class="checks">
+ <p><strong>表示の機械検査</strong><!-- render -->現行 $current_pages ページで指摘 $current_issues 件、旧構成 $reference_pages ページで指摘 $reference_issues 件。<!-- end --><span $no_render_hidden>今回は描画を省略しました。</span>人による比較評価は未実施です。</p>
+ <p><strong>専門家・権限・配布の模擬検証</strong>$roles 役の模擬回答 $answers 件を使用。実課金、組織監査、利用承認は対象外です。</p>
+</div>
+<footer><span>nexusmith　／　架空資料のみ・外部送付不可</span>
+<nav aria-label="詳細な検査結果"><a href="summary.json">検証概要</a><a href="performance/summary.json">集計</a><a href="quality/summary.json">専門家</a><a href="controls/summary.json">権限・復旧</a><a href="release/summary.json">配布判定</a></nav></footer>
+</main></body>
+</html>

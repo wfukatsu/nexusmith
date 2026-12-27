@@ -9,6 +9,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from nexusmith.artifacts import Artifact, Confirmation
+from nexusmith.brief import ROOT, Problem
 from nexusmith.distribution import assemble, verification_inputs
 from nexusmith.project import Project
 from nexusmith.release import (
@@ -21,6 +22,7 @@ from nexusmith.release import (
     assess,
     evidence,
 )
+from tests.test_operations import command
 from tests.test_project import CHANGE, EDITOR, HUMAN, SESSIONS, SOURCE, example
 
 
@@ -58,6 +60,43 @@ class ReleaseTests(unittest.TestCase):
         with ZipFile(BytesIO(bundle)) as archive:
             self.assertEqual(archive.read("LICENSE"), license_text)
             self.assertIn(b'license = "MIT"', archive.read("pyproject.toml"))
+
+    def test_candidate_requires_exact_directory_contents_without_following_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp)
+            folder = parent / "candidate"
+            command("candidate", ROOT.parent, "--out", folder)
+
+            def rejected(path=folder):
+                with self.assertRaisesRegex(Problem, "CANDIDATE_MISMATCH"):
+                    command("candidate", ROOT.parent, "--check", path)
+
+            alias = parent / "alias"
+            alias.symlink_to(folder, target_is_directory=True)
+            rejected(alias)
+            extra = folder / ".extra"
+            extra.write_text("unrelated")
+            rejected()
+            extra.unlink()
+            extra.mkdir()
+            rejected()
+            extra.rmdir()
+            for target in (folder / "plugin.zip", parent / "absent"):
+                extra.symlink_to(target)
+                rejected()
+                extra.unlink()
+
+            for path in sorted(folder.iterdir()):
+                with self.subTest(file=path.name):
+                    saved = path.rename(parent / path.name)
+                    rejected()
+                    path.symlink_to(saved)
+                    rejected()
+                    path.unlink()
+                    path.write_bytes(saved.read_bytes() + b" ")
+                    rejected()
+                    saved.replace(path)
+            self.assertTrue(command("candidate", ROOT.parent, "--check", folder)["checked"])
 
     def test_pillow_hold_does_not_depend_on_a_scanner_claim(self):
         for version in ("12.3.0", "13.0.0"):
