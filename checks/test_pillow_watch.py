@@ -26,8 +26,10 @@ class ReleaseWatch(unittest.TestCase):
         fetch(ADVISORY_URL)
         self.assertFalse(opened.call_args.args[0].has_header("Authorization"))
 
-    @patch("checks.pillow_watch.urlopen", side_effect=HTTPError(ADVISORY_URL, 403, "rate limited", {}, None))
+    @patch("checks.pillow_watch.urlopen")
     def test_unavailable_advisory_is_not_a_clean_check(self, opened):
+        opened.side_effect = HTTPError(ADVISORY_URL, 403, "rate limited", {}, None)
+        self.addCleanup(opened.side_effect.close)
         with self.assertRaises(HTTPError):
             main()
         opened.assert_called_once()
