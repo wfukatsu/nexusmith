@@ -82,3 +82,16 @@ work=$(mktemp -d "$PWD/.nexusmith/comparison-XXXXXXXX")
 ```
 
 原記録や回答の並びが変わると以前の確認票は無効です。集計の `coverage` は記入状況を示します。本人確認、請求書の真正性、品質の優劣、正式な納品承認を保証しません。回答や請求明細は公開しません。
+
+### 個人の比較を終える条件
+
+同一の架空入力を使い、固定した正解表、重大な見落とし、確認者の実働、うち手戻りを双方で照合します。費用には算定根拠と、未照合の試行数を付けます。通常の比較には統括単独1件、専門家編成3件の全試行を含めます。単独試行は評価専用です。
+
+試算を添えるには [API 料金の試算形式](quality.md) で、非公開の `binding.json` の `trials` にある4つの試行IDに料金を対応付けます。確認者に編成が伝わらないよう、採点終了後に照合担当者が実行します。
+
+```sh
+.venv/bin/python -m tests.modernization_review "$trials" --check "$work/private" \
+  --review "$work/observations.json" --estimates "$work/estimate.json"
+```
+
+各編成の `api_estimate` は前提付きの比較用です。請求照合の `invoice_total_yen` と分け、実測や請求に欠測があれば `coverage` は `incomplete` のままです。1案件だけで編成の優劣を一般化したり、実費を確定したりすることはできません。

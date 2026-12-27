@@ -1,9 +1,37 @@
+import os
 import unittest
+from io import BytesIO
+from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler
 
-from checks.pillow_watch import ADVISORY, inspect
+from checks.pillow_watch import ADVISORY, ADVISORY_URL, fetch, inspect, main
 
 
 class ReleaseWatch(unittest.TestCase):
+    @patch.dict(os.environ, {"PILLOW_WATCH_TOKEN": "fixture"})
+    @patch("checks.pillow_watch.urlopen", side_effect=lambda *_args, **_kwargs: BytesIO(b"{}"))
+    def test_authentication_is_limited_to_the_original_advisory_request(self, opened):
+        fetch(ADVISORY_URL)
+        request = opened.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer fixture")
+        redirected = HTTPRedirectHandler().redirect_request(
+            request, None, 302, "Found", {}, "https://example.org/redirect"
+        )
+        self.assertFalse(redirected.has_header("Authorization"))
+        for url in ("https://pypi.org/pypi/pillow/json", ADVISORY_URL + "/other"):
+            fetch(url)
+            self.assertFalse(opened.call_args.args[0].has_header("Authorization"))
+        del os.environ["PILLOW_WATCH_TOKEN"]
+        fetch(ADVISORY_URL)
+        self.assertFalse(opened.call_args.args[0].has_header("Authorization"))
+
+    @patch("checks.pillow_watch.urlopen", side_effect=HTTPError(ADVISORY_URL, 403, "rate limited", {}, None))
+    def test_unavailable_advisory_is_not_a_clean_check(self, opened):
+        with self.assertRaises(HTTPError):
+            main()
+        opened.assert_called_once()
+
     def setUp(self):
         self.entry = {
             "package": {"name": "Pillow", "ecosystem": "pip"},

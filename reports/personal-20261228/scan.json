@@ -1,0 +1,99 @@
+{
+  "distribution": "held",
+  "candidates": [
+    {
+      "runtime": "3.11",
+      "python": "3.11.15",
+      "sha256": "31a5079217203a260de359673afd3d09f031ad0fa070bb861ac04c097683f6fb",
+      "wheel_sha256": "5bdbe5598dc731cff91e6c65ebab7fde09ef8284c8e9a6011032b773b12fef6d",
+      "sbom_sha256": "4da78969721ebcf5545b5599d85d80197c7238c86f20f20ad283499008e6f776",
+      "created": "2026-12-28T06:36:11.25305+09:00",
+      "tool": "Trivy 0.72.0",
+      "database": {
+        "version": 2,
+        "updated_at": "2026-12-27T13:24:06.240157011Z"
+      },
+      "packages": [
+        "pkg:pypi/attrs@26.1.0",
+        "pkg:pypi/cffi@2.1.1",
+        "pkg:pypi/cryptography@51.0.1",
+        "pkg:pypi/defusedxml@0.7.1",
+        "pkg:pypi/et-xmlfile@2.0.0",
+        "pkg:pypi/jsonschema-specifications@2025.9.1",
+        "pkg:pypi/jsonschema@4.26.0",
+        "pkg:pypi/lxml@6.2.1",
+        "pkg:pypi/openpyxl@3.1.5",
+        "pkg:pypi/packaging@26.4",
+        "pkg:pypi/pillow@13.0.0",
+        "pkg:pypi/pycparser@3.12",
+        "pkg:pypi/python-docx@1.2.0",
+        "pkg:pypi/python-pptx@1.0.2",
+        "pkg:pypi/referencing@0.37.0",
+        "pkg:pypi/rpds-py@2026.9.1",
+        "pkg:pypi/typing-extensions@4.16.0",
+        "pkg:pypi/xlsxwriter@3.3.7"
+      ],
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "FixedVersion": null,
+          "Severity": "MEDIUM"
+        }
+      ],
+      "affected_pillow": true,
+      "mit_notice_verified": true,
+      "png_round_trip": true,
+      "distribution": "held",
+      "package_count": 18
+    },
+    {
+      "runtime": "3.14",
+      "python": "3.14.7",
+      "sha256": "31a5079217203a260de359673afd3d09f031ad0fa070bb861ac04c097683f6fb",
+      "wheel_sha256": "cb3cb3754cd223a610d39e1c31d246d7bd50e575e43b3cf4079c175f9e45d9ac",
+      "sbom_sha256": "27f51a641a0b62bfa8ba132987cb3e41ddb3dbd8a75cd8d8031a96f0fe70641e",
+      "created": "2026-12-28T06:37:11.879513+09:00",
+      "tool": "Trivy 0.72.0",
+      "database": {
+        "version": 2,
+        "updated_at": "2026-12-27T13:24:06.240157011Z"
+      },
+      "packages": [
+        "pkg:pypi/attrs@26.1.0",
+        "pkg:pypi/cffi@2.1.1",
+        "pkg:pypi/cryptography@51.0.1",
+        "pkg:pypi/defusedxml@0.7.1",
+        "pkg:pypi/et-xmlfile@2.0.0",
+        "pkg:pypi/jsonschema-specifications@2025.9.1",
+        "pkg:pypi/jsonschema@4.26.0",
+        "pkg:pypi/lxml@6.2.1",
+        "pkg:pypi/openpyxl@3.1.5",
+        "pkg:pypi/packaging@26.4",
+        "pkg:pypi/pillow@13.0.0",
+        "pkg:pypi/pycparser@3.12",
+        "pkg:pypi/python-docx@1.2.0",
+        "pkg:pypi/python-pptx@1.0.2",
+        "pkg:pypi/referencing@0.37.0",
+        "pkg:pypi/rpds-py@2026.12.2",
+        "pkg:pypi/typing-extensions@4.16.0",
+        "pkg:pypi/xlsxwriter@3.3.7"
+      ],
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "FixedVersion": null,
+          "Severity": "MEDIUM"
+        }
+      ],
+      "affected_pillow": true,
+      "mit_notice_verified": true,
+      "png_round_trip": true,
+      "distribution": "held",
+      "package_count": 18
+    }
+  ]
+}

@@ -9,7 +9,7 @@ from jsonschema import Draft202012Validator
 
 from nexusmith.brief import ROOT, decode, digest, encoded, phrase, require
 from nexusmith.discovery import save
-from nexusmith.evaluation import costs, invoices
+from nexusmith.evaluation import costs, estimate_summary, invoices, read_estimates
 from nexusmith.review_forms import write_page
 from nexusmith.workspace import read_local
 from tests.modernization_live import EXPECTED, INSTRUCTIONS, PIN, schema
@@ -193,7 +193,7 @@ def prepare(source, output):
     timed_page(output / "review.html", target, rows)
 
 
-def summarize(source, packet, bills=(), *, review_file=None):
+def summarize(source, packet, bills=(), *, review_file=None, estimates_file=None):
     keys, answers = capture(source)
     binding = decode(read_local(packet, "binding.json"))
     require(
@@ -224,6 +224,7 @@ def summarize(source, packet, bills=(), *, review_file=None):
     )
     charges = invoices(bills)
     require(set(charges) <= set(keys.values()), "UNKNOWN_ATTEMPT")
+    estimates = read_estimates(estimates_file, set(keys.values()))
     result = {}
     for alias, role in order.items():
         values = review["observations"][alias]
@@ -239,11 +240,13 @@ def summarize(source, packet, bills=(), *, review_file=None):
             require(
                 values["rework_seconds"] <= values["human_seconds"], "INVALID_REWORK"
             )
-        billing = costs({keys[member] for member in GROUPS[role]}, charges)
+        attempts = {keys[member] for member in GROUPS[role]}
+        billing = costs(attempts, charges)
         recorded = None not in values.values() and not billing["missing_invoices"]
         result["lead_only" if role == "solo" else "specialists"] = {
             **values,
             **billing,
+            **estimate_summary(attempts, estimates),
             "coverage": "recorded" if recorded else "incomplete",
         }
     return {"fictional": True, "delivery": False, "comparison": result}
@@ -256,12 +259,14 @@ if __name__ == "__main__":
     action.add_argument("--out", type=Path)
     action.add_argument("--check", type=Path)
     cli.add_argument("--bills", type=Path, action="append")
+    cli.add_argument("--estimates", type=Path, help="Separate API cost scenario for the recorded trials")
     cli.add_argument("--review", type=Path, help="Private observations downloaded from the comparison page")
     args = cli.parse_args()
     if args.out:
         require(not args.bills, "UNEXPECTED_BILL")
+        require(not args.estimates, "UNEXPECTED_ESTIMATE")
         require(not args.review, "UNEXPECTED_REVIEW")
         prepare(args.trials, args.out)
     else:
-        result = summarize(args.trials, args.check, args.bills, review_file=args.review)
+        result = summarize(args.trials, args.check, args.bills, review_file=args.review, estimates_file=args.estimates)
         print(json.dumps(result, indent=2))

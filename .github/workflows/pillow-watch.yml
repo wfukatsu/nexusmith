@@ -18,3 +18,5 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m checks.pillow_watch
+        env:
+          PILLOW_WATCH_TOKEN: ${{ github.token }}
