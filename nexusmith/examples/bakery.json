@@ -11,7 +11,7 @@
   "challenge": "Counting sales shifted from the counter as new revenue would understate the payback period.",
   "pass": "Pilot preorders. Measure incremental orders and contribution margin before a full rollout.",
   "fail": "Defer rollout. Test order volume and margin with a lower upfront investment.",
-  "next": "The manager should track new orders, waste and labor, then recalculate downside payback.",
+  "next": "The manager tracks net new orders, waste and labor. Reassess if downside payback meets the target.",
   "flow": [
     "Take preorders",
     "Bake in store",

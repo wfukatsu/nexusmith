@@ -26,6 +26,7 @@ from .calculation_inputs import (
     markdown_cell,
     required_inputs,
 )
+from .ledger import BINARY
 from .visuals import illustrate, selected_strategy, width
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
@@ -42,6 +43,31 @@ FILES = {
 VIDEO = ("model.obj", "scene.json", "comparison.mp4")
 
 
+def _displayed_number(text: str) -> Fraction:
+    """Read the rounded numeric part of brief.display, including percentages."""
+    number = text.partition(" ")[0].replace(",", "")
+    return Fraction(number[:-1]) / 100 if number.endswith("%") else Fraction(number)
+
+
+def _criterion_comparison(node: dict, a: dict, b: dict) -> str:
+    value, target = a["display"], b["display"]
+    op = node["op"]
+    rule = SYMBOLS[op]
+    if b["exact"] is None:
+        return f"{value} (required {rule} an unverified target)"
+    if a["exact"] is None:
+        return f"{value} (required {rule} {target})"
+
+    if not node["exact"]:
+        left, right = Fraction(a["exact"]), Fraction(b["exact"])
+        op = "lt" if left < right else "gt" if left > right else "eq"
+    # Rounding can hide a strict difference. Only assert what the reader can see.
+    if not BINARY["CR"][op](_displayed_number(value), _displayed_number(target)):
+        return f"{value} (required {rule} {target}, assessed before rounding)"
+    observation = f"{value} {SYMBOLS[op]} {target}"
+    return observation if node["exact"] else f"{observation} (required {rule} {target})"
+
+
 def criteria(report):
     rows = report["rows"]
     for k in report["criteria"]:
@@ -50,7 +76,7 @@ def criteria(report):
         yield (
             k,
             f"{node['label']} ({node['display']})",
-            (f"{a['display']} {SYMBOLS[node['op']]} {b['display']}  [{a['ref']} / {b['ref']}]"),
+            f"{_criterion_comparison(node, a, b)}  [{a['ref']} / {b['ref']}]",
         )
 
 
