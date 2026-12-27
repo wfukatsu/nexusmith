@@ -11,15 +11,17 @@ from .workspace import Workspace
 
 PROVIDERS = ("drive", "box", "mail", "slack", "github", "gitlab", "nexus-architect", "scalar")
 POLLABLE = ("drive", "box", "github", "gitlab")
+MANUAL = ("mail", "slack")
+RECHECKABLE = POLLABLE + MANUAL
 IDENTITY = ("project_uid", "provider", "account", "resource")
 
 
 def configure(commands):
-    p = commands.add_parser("source-check", help="Start or complete a scoped host metadata check")
+    p = commands.add_parser("source-check", help="Start or complete a scoped host and manual metadata check")
     p.add_argument("workspace", type=Path)
     phase = p.add_mutually_exclusive_group(required=True)
     phase.add_argument("--begin", action="store_true", help="Hold registered files during the check")
-    phase.add_argument("--finish", metavar="INBOX_FILE", help="Apply one complete batch of host observations")
+    phase.add_argument("--finish", metavar="INBOX_FILE", help="Apply observations for both target lists")
     p.set_defaults(handler=source_check)
     p = commands.add_parser(
         "receive", help="Register a host connector receipt or a revocation from the project inbox"
@@ -37,7 +39,7 @@ def configure(commands):
     )
     options.add_argument(
         "--observe", action="store_true",
-        help="Compare a host metadata lookup with a registered source, without fetching its body",
+        help="Compare host or manual metadata with a registered source, without fetching its body",
     )
     options.add_argument(
         "--reauthorized", action="store_true", help="Record a fresh host grant after revocation"
@@ -246,7 +248,7 @@ def receive(args):
             retrieved.tzinfo and until.tzinfo and retrieved <= now < until,
             "SOURCE_UNVERIFIED",
         )
-        if receipt["provider"] in POLLABLE:
+        if receipt["provider"] in RECHECKABLE:
             require(not s.get("source_check"), "SOURCE_CHECK_PENDING")
         if old and old.get("notice"):
             event = old["notice"]
@@ -374,7 +376,7 @@ def observation_notice(identity, observation):
     code = observation.get("status")
     required = set(identity) | {"observed_at", "status"}
     require(
-        identity["provider"] in POLLABLE
+        identity["provider"] in RECHECKABLE
         and type(code) is int and (code in (0, 200) or 400 <= code <= 599)
         and set(observation) == (required | {"version"} if code == 200 else required)
         and (code != 200 or phrase(observation["version"], 140)),
@@ -455,15 +457,19 @@ def source_check(args):
 
     def update(s, req):
         require(s["workflow_rev"] == state["workflow_rev"], "STALE_REVISION")
-        rows = {k: v for k, v in s.get("imports", {}).items() if v["provider"] in POLLABLE}
+        rows = {k: v for k, v in s.get("imports", {}).items() if v["provider"] in RECHECKABLE}
         require(rows, "NO_REGISTERED_FILES")
         if args.begin:
             check = {"id": req["operation_id"], "started_at": datetime.now(UTC).isoformat()}
             s["source_check"] = check
+            # Never route manually registered messages to the connector lookup queue.
+            targets = []
+            manual_targets = []
             for row in rows.values():
                 row["checking"] = True
-            targets = [{k: row[k] for k in IDENTITY} for row in rows.values()]
-            return {**check, "targets": targets}, True
+                queue = manual_targets if row["provider"] in MANUAL else targets
+                queue.append({k: row[k] for k in IDENTITY})
+            return {**check, "targets": targets, "manual_targets": manual_targets}, True
 
         check = s.get("source_check")
         require(

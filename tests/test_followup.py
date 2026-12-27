@@ -95,24 +95,26 @@ class Followup(unittest.TestCase):
             self.submit(self.receipt(provider, b"Approved text", provider + ".txt"))
         first = command("source-check", self.case, "--begin")["result"]
         self.assertEqual({r["provider"] for r in first["targets"]}, {"drive", "box", "github", "gitlab"})
+        self.assertEqual({r["provider"] for r in first["manual_targets"]}, {"mail", "slack"})
         self.assertNotIn("Approved text", str(first))
         with self.assertRaisesRegex(Problem, "SOURCE_UNVERIFIED"):
             command("extract", self.case, "box.txt")
         plan = command("source-check", self.case, "--begin")["result"]
         rows = [dict(row, observed_at=datetime.now(UTC).isoformat(), status=200, version="1")
-                for row in plan["targets"]]
+                for row in plan["targets"] + plan["manual_targets"]]
         for batch, records, code in (
             (first, rows, "INCOMPLETE_SOURCE_CHECK"),
             (plan, rows[:-1], "INCOMPLETE_SOURCE_CHECK"),
-            (plan, [rows[0]] * 4, "SCOPE_DENIED"),
+            (plan, rows[:4], "INCOMPLETE_SOURCE_CHECK"),
+            (plan, [rows[0]] * 6, "SCOPE_DENIED"),
             (plan, [*rows[:-1], dict(rows[-1], project_uid="different")], "SCOPE_DENIED"),
             (plan, [*rows[:-1], dict(rows[-1], token="secret")], "INVALID_OBSERVATION"),
             (plan, [*rows[:-1], dict(rows[-1], observed_at="2020-01-01T00:00:00Z")], "STALE_NOTICE"),
         ):
             with self.assertRaisesRegex(Problem, code):
                 self.finish_check(batch, records)
-            self.assertEqual(len(source_holds(self.w, self.w.read())), 4)
-        self.assertEqual(self.finish_check(plan, rows), {"checked": 4, "events": [], "held": []})
+            self.assertEqual(len(source_holds(self.w, self.w.read())), 6)
+        self.assertEqual(self.finish_check(plan, rows), {"checked": 6, "events": [], "held": []})
         with self.assertRaisesRegex(Problem, "INCOMPLETE_SOURCE_CHECK"):
             self.finish_check(plan, rows)
         self.assertEqual(len(self.w.read()["imports"]), 6)

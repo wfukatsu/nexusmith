@@ -408,6 +408,9 @@ def compile_brief(frame, nodes, outcomes, decision):
 
 
 def discover(args, host=None):
+    # A managed installation sends material only under a signed project and its model policy.
+    # This command has neither, so it stops before reading a source, starting a host or writing.
+    require(not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied")
     require(1 <= args.max_runs <= 24 and len(args.sources) + len(args.research) <= 100)
     budget = getattr(args, "budget_yen", None)
     price = getattr(args, "max_yen_per_run", None)

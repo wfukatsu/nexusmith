@@ -456,9 +456,11 @@ def _dispatch(args):
 
 
 def main(argv=None):
+    from .organization import cli_audit
+
     args = parser().parse_args(argv)
     try:
-        with translate_failures("PROCESSING_FAILED", status="failed"):
+        with cli_audit(), translate_failures("PROCESSING_FAILED", status="failed"):
             output = _dispatch(args)
     except Problem as err:
         output = failure(err)

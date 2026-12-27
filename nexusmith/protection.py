@@ -15,12 +15,24 @@ def keyring(ref):
     """Recheck access on every use, including retries within a long-lived host."""
     from cryptography.fernet import Fernet
 
+    # Select exactly one vault from the operator's environment, never from case data.
+    vault = os.environ.get("NEXUSMITH_KEY_VAULT", "API Key")
+    segment = r"[A-Za-z0-9_. -]+"
+    match = re.fullmatch(rf"op://({segment})/({segment})/credential", ref) if isinstance(ref, str) else None
     require(
-        re.fullmatch(r"op://API Key/[^/()\r\n]+/credential", ref), "VAULT_KEY_REQUIRED", status="denied"
+        match
+        and match[1] == vault
+        and all(part == part.strip() and part not in (".", "..") for part in match.groups()),
+        "VAULT_KEY_REQUIRED",
+        status="denied",
     )
     try:
         key = subprocess.run(
-            ["op", "read", ref], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=25, check=True
+            ["op", "read", "--cache=false", ref],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=25,
+            check=True,
         ).stdout.strip()
         return Fernet(key)
     except (ValueError, OSError, subprocess.SubprocessError):
@@ -184,6 +196,7 @@ def access_check(args):
 
 def ingest(args):
     from .organization import access
+    from .service import request
 
     w = Workspace(args.workspace)
     initial = w.read()
@@ -192,20 +205,36 @@ def ingest(args):
     path = w.inbox / args.file.name
     require(w.inbox.is_dir() and not w.inbox.is_symlink(), "INVALID_REFERENCE")
     payload = w.protect(data)
+    result = {"name": path.name, "version": digest(data), "protected": w.sealed}
+    req = request(initial, "source.ingest", **result)
     # Never leave a partially written source at the name used by a receipt.
     with TemporaryDirectory(dir=w.inbox) as scratch:
         pending = Path(scratch) / "payload"
         with os.fdopen(os.open(pending, os.O_EXCL | os.O_WRONLY | os.O_CREAT, 0o600), "wb") as f:
             f.write(payload)
-        current = w.read()
-        require(
-            current["project_uid"] == initial["project_uid"]
-            and current["workflow_rev"] == initial["workflow_rev"]
-            and access(current, "edit") == grant,
-            "RECHECK_REQUIRED", status="denied",
-        )
-        os.link(pending, path)
-    return {"name": path.name, "version": digest(data), "protected": w.sealed}
+            f.flush()
+            os.fsync(f.fileno())
+
+        def publish(current, _):
+            require(
+                current["workflow_rev"] == initial["workflow_rev"]
+                and access(current, "edit") == grant,
+                "RECHECK_REQUIRED", status="denied",
+            )
+            os.link(pending, path)
+            return result, True
+
+        try:
+            return w.transact(req, publish)["result"]
+        except BaseException:
+            # A final grant check or a database commit can fail after linking.
+            # Never remove a pre-existing file or a concurrent replacement.
+            try:
+                if os.path.samestat(pending.stat(), path.lstat()):
+                    path.unlink()
+            except FileNotFoundError:
+                pass
+            raise
 
 
 def check_output(workspace, state, permission):

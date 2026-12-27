@@ -5,6 +5,7 @@ import logging
 import os
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
@@ -72,13 +73,30 @@ def signed(authority):
         raise Problem("GRANT_DENIED", status="denied") from None
 
 
+@contextmanager
+def cli_audit():
+    """Send access decisions to stderr independently of workspace commits."""
+    logger = logging.getLogger("nexusmith.access")
+    previous = logger.level
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("event=%(name)s time=%(created).6f %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        yield
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous)
+        handler.close()
+
+
 def access(state, permission="read"):
-    if "authority" not in state:
-        require(not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied")
+    if "authority" not in state and not os.environ.get("NEXUSMITH_AUTHORITY"):
         return None
     subject = "unverified"
     decision = "denied"
     try:
+        require("authority" in state, "AUTHORITY_REQUIRED", status="denied")
         grant = signed(state["authority"])
         subject = digest(grant["subject"])
         require(
@@ -101,9 +119,9 @@ def access(state, permission="read"):
     finally:
         logging.getLogger("nexusmith.access").info(
             "project=%s subject=%s permission=%s decision=%s",
-            state["project_uid"],
+            digest(state["project_uid"]) if state.get("project_uid") else "unverified",
             subject,
-            permission,
+            permission if permission in ("read", "edit", "verify", "approve", "export") else "unknown",
             decision,
         )
 
@@ -179,7 +197,7 @@ def enroll(state, policy):
         require(chosen == expected and policy["brief"]["profile"] == chosen["profile"], "INVALID_TEMPLATE")
         state["template"] = chosen
     if "authority" not in policy:
-        require(not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied")
+        access(state, "edit")
         require("knowledge" not in policy, "GRANT_DENIED", status="denied")
         return None
     authority = validate_authority(policy["authority"])

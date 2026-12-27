@@ -132,25 +132,42 @@ def table_context(header, values, locator, header_at):
 
 
 def extract(workspace, name, offset, language="eng"):
+    from .brief import Problem
+    from .changes import current as current_source
+    from .changes import observe
     from .organization import access
     from .resources import unavailable
 
     state = workspace.read()
     grant = access(state)
     imports = state.get("imports", {})
+    sources = state.get("sources", {})
     linked = [i for i in imports.values() if i["file"].casefold() == name.casefold()]
+    local_linked = [
+        item for item in sources.values() if item["key"]["resource_id"].casefold() == name.casefold()
+    ]
     for key, pairs in workspace.prior_resources(state).items():
         if any(old.casefold() == name.casefold() for old, _ in pairs):
             require(imports[key] in linked, "SUPERSEDED_SOURCE", status="denied")
 
-    def allowed():
+    def allowed(target_state):
         require(
             not any(unavailable(i) for i in linked),
             "SOURCE_UNVERIFIED",
             status="denied",
         )
+        for item in local_linked:
+            try:
+                require(
+                    not item.get("unverified")
+                    and observe(workspace, target_state, item) == current_source(item),
+                    "SOURCE_UNVERIFIED",
+                    status="denied",
+                )
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, Problem):
+                raise Problem("SOURCE_UNVERIFIED", status="denied") from None
 
-    allowed()
+    allowed(state)
     require(offset >= 0)
     data = workspace.read_file(workspace.inbox, name, 8_000_000)
     version = digest(data)
@@ -192,11 +209,13 @@ def extract(workspace, name, offset, language="eng"):
     # Parsing a large attachment may take long enough for a notice or expiry to intervene.
     current = workspace.read()
     require(
-        current["project_uid"] == state["project_uid"] and current.get("imports", {}) == imports,
+        current["project_uid"] == state["project_uid"]
+        and current.get("imports", {}) == imports
+        and current.get("sources", {}) == sources,
         "SOURCE_UNVERIFIED",
         status="denied",
     )
-    allowed()
+    allowed(current)
     require(access(current) == grant, "GRANT_CHANGED", status="denied")
     return {
         "trust": "untrusted_data",
