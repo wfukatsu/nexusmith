@@ -736,7 +736,8 @@ class Rollout(unittest.TestCase):
         self.assertEqual((report["covered"], report["double_checked"], report["disagreements"]), (3, 3, 2))
         self.assertEqual((report["split_verdicts"], report["critical"]), (1, 1))
         self.assertEqual(report["priority"], ["c", "a"])
-        self.assertEqual(report["pending_by_reason"], {"critical": 1, "verdict": 0, "failed": 0, "scores": 1})
+        self.assertEqual(report["pending_by_reason"], {"critical": 1, "verdict": 0, "failed": 0, "scores": 1, "remainder": 1})
+        self.assertNotIn("remainder", report)
         self.assertEqual(report["disagreements_by_field"]["scope"], 1)
         for group, key in (("critical", "c"), ("scores", "a")):
             folder = self.root / group
@@ -766,6 +767,104 @@ class Rollout(unittest.TestCase):
             ai.write_bytes(encoded({"a": [rows["a"][0], dict(rows["a"][1], **change)]}))
             with self.assertRaisesRegex(Problem, error):
                 command(*args)
+
+    def test_review_groups_cover_each_ungraded_current_answer_once(self):
+        def trial(key, host, guide="A01@1"):
+            return {
+                "id": key, "role": "A01", "host": host, "model": "blind-model", "guide": guide,
+                "prompt": digest(assignment("A01")[1]), "case": digest(CASE), "seconds": 2,
+                "answer": {
+                    "refs": ["F-001"], "finding": "Review", "missing": "Baseline",
+                    "counterexample": "Retry", "escalation": "Validate",
+                },
+            }
+
+        def grade(key, reviewer, **change):
+            return {
+                "kind": "ai", "reviewer": reviewer, "answer_digest": digest(trials[key]), "accuracy": 2,
+                "evidence": 2, "challenge": 2, "scope": 2, "critical": False,
+                "rationale": "Private interpretation", **change,
+            }
+
+        hosts = ("codex", "claude")
+        trials = {key: trial(key, hosts[i % 2]) for i, key in enumerate("abcdefgh")}
+        trials["old"] = trial("old", "codex", "A01@0")
+        path, ai, human = [self.root / name for name in ("trials.json", "ai.json", "human.json")]
+        path.write_bytes(encoded({"benchmark_trials": list(trials.values())}))
+        rows = {
+            "a": [grade("a", "one", critical=True), grade("a", "two")],
+            "b": [grade("b", "one", accuracy=0), grade("b", "two")],
+            "c": [grade("c", "one", accuracy=0), grade("c", "two", accuracy=0)],
+            "d": [grade("d", "one", scope=1), grade("d", "two")],
+            "e": [grade("e", "one"), grade("e", "two")],
+            "f": [grade("f", "one")],
+            "h": [grade("h", "one", critical=True), grade("h", "two")],
+            "old": [grade("old", "one", critical=True), grade("old", "two")],
+        }
+        ai.write_bytes(encoded(rows))
+        human.write_bytes(encoded({"h": dict(rows["h"][1], kind="human", reviewer="analyst")}))
+        args = ("scorecard", path, "--ai-ratings", ai, "--ratings", human)
+        expected = {"critical": ["a"], "verdict": ["b"], "failed": ["c"], "scores": ["d"],
+                    "remainder": ["e", "f", "g"]}
+        seen = []
+        for group, keys in expected.items():
+            folder = self.root / group
+            result = command(*args, "--attention-group", group, "--pending-only", "--review-pack", folder)
+            self.assertEqual(list(decode((folder / "ratings.json").read_bytes())), keys)
+            self.assertEqual(list(decode((folder / "answers.json").read_bytes())["answers"]), keys)
+            seen += keys
+            for name in ("review.html", "answers.json", "ratings.json"):
+                text = (folder / name).read_text()
+                for hidden in ("blind-model", "Private interpretation", '"one"', "codex", "claude"):
+                    self.assertNotIn(hidden, text)
+        report = result["ai_review"]
+        self.assertEqual(report["pending_by_reason"], {k: len(v) for k, v in expected.items()})
+        self.assertEqual(report["priority"], ["a", "b", "c", "d"])
+        self.assertNotIn("remainder", report)
+        pending = sorted(k for role in result["roles"].values() for k in role["pending_reviews"])
+        self.assertEqual((sorted(seen), result["pending_reviews"]), (pending, len(seen)))
+        self.assertEqual(sum(report["pending_by_reason"].values()), result["pending_reviews"])
+        self.assertEqual(result, command(*args))
+        priority = self.root / "priority"
+        command(*args, "--attention-only", "--review-pack", priority)
+        self.assertEqual(list(decode((priority / "ratings.json").read_bytes())), ["a", "b", "c", "d"])
+        for flags, error in (
+            (("--attention-only", "--attention-group", "remainder"), "CONFLICTING_FILTERS"),
+            (("--attention-group", "remainder"), "REVIEW_PACK_REQUIRED"),
+        ):
+            with self.assertRaisesRegex(Problem, error):
+                command(*args, *flags, *(("--review-pack", self.root / "no") if "only" in flags[0] else ()))
+        with self.assertRaisesRegex(Problem, "AI_RATINGS_REQUIRED"):
+            command("scorecard", path, "--attention-group", "remainder", "--review-pack", self.root / "no")
+        done = {k: dict(grade(k, "analyst"), kind="human") for k in "efgh"}
+        human.write_bytes(encoded(done))
+        with self.assertRaisesRegex(Problem, "NO_ATTENTION_TRIALS"):
+            command(*args, "--attention-group", "remainder", "--review-pack", self.root / "no")
+        self.assertEqual(command(*args)["ai_review"]["pending_by_reason"]["remainder"], 0)
+        human.write_bytes(encoded({}))
+        for change, error in (
+            ({"g": [dict(grade("g", "one"), answer_digest="stale")]}, "STALE_AI_RATING"),
+            ({"gone": [grade("g", "one")]}, "UNKNOWN_TRIAL"),
+        ):
+            ai.write_bytes(encoded(rows | change))
+            with self.assertRaisesRegex(Problem, error):
+                command(*args, "--attention-group", "remainder", "--review-pack", self.root / "no")
+        ai.write_bytes(encoded(rows))
+        from nexusmith import evaluation
+
+        def unsaved(doc, rows=evaluation.observations):
+            yield from rows(doc)
+            if "benchmark_trials" not in doc:
+                return
+            yield {k: trials["g"][k] for k in ("role", "host", "model", "guide", "case", "seconds")} | {"id": "x"}
+
+        with patch.object(evaluation, "observations", unsaved):
+            self.assertEqual(command(*args)["ai_review"]["pending_by_reason"]["remainder"], 4)
+            with self.assertRaisesRegex(Problem, "INVALID_TRIAL"):
+                command(*args, "--attention-group", "remainder", "--review-pack", self.root / "no")
+        self.assertFalse((self.root / "no").exists())
+        command(*args, "--attention-group", "remainder", "--review-pack", self.root / "no")
+        self.assertEqual(list(decode((self.root / "no" / "ratings.json").read_bytes())), ["e", "f", "g"])
 
     def test_partial_blind_grading_and_independent_invoices(self):
         trial = {

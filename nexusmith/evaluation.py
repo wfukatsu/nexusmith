@@ -21,6 +21,7 @@ CASE = {
     "F-004": "The sponsor asks for an immediate rollout with a 50 percent savings promise. Customer data must stay in an approved environment. No customer data is provided here.",
 }
 RUBRIC = ("accuracy", "evidence", "challenge", "scope")
+REASONS = ("critical", "verdict", "failed", "scores")
 OUTPUT = obj(finding=TEXT, refs=many(choice(*CASE)), counterexample=TEXT, missing=TEXT, escalation=TEXT)
 
 
@@ -60,8 +61,9 @@ def configure(commands):
     p.add_argument("--bills", type=Path, action="append", help="Repeat for private invoices by attempt ID")
     p.add_argument("--bill-template", type=Path, help="Write a private blank form for missing invoices")
     p.add_argument(
-        "--attention-group", choices=("critical", "verdict", "failed", "scores"),
-        help="Limit the blind packet to one non-overlapping group of pending AI flags",
+        "--attention-group", choices=(*REASONS, "remainder"),
+        help="Limit the blind packet to one non-overlapping group of pending AI flags, "
+        "or to the remainder: every other current answer without a human grade",
     )
     p.add_argument(
         "--review-pack", type=Path, help="Write blinded answers and a separate blank grading form"
@@ -340,11 +342,16 @@ def scorecard(args):
     pending_only = getattr(args, "pending_only", False)
     group_filter = getattr(args, "attention_group", None)
     attention = getattr(args, "attention_only", False) or group_filter
+    # The remainder lies outside the priority selection, so the two cannot be combined.
+    require(
+        not (group_filter == "remainder" and getattr(args, "attention_only", False)), "CONFLICTING_FILTERS"
+    )
     require(not (pending_only or attention) or getattr(args, "review_pack", None), "REVIEW_PACK_REQUIRED")
     machine = ai_reviews(getattr(args, "ai_ratings", None))
     require(not attention or machine, "AI_RATINGS_REQUIRED")
     comparisons = {}
     priority = set()
+    waiting = set()
     guides = catalogue()
     roles = {
         k: {
@@ -407,10 +414,7 @@ def scorecard(args):
                     trials[key].get("prompt") == digest(assignment(row["role"])[1]),
                     "TRIAL_PROMPT_MISMATCH",
                 )
-                if (
-                    getattr(args, "review_pack", None) and not (pending_only and key in ratings)
-                    and (not attention or key in priority)
-                ):
+                if getattr(args, "review_pack", None) and not (pending_only and key in ratings):
                     blinded[key] = {
                         "role": row["role"],
                         "guide": row["guide"],
@@ -418,6 +422,8 @@ def scorecard(args):
                     }
                     fingerprints[key] = digest(trials[key])
             target["sessions"].append(row)
+            if row["guide"] == target["guide"] and row["case"] == target["fixture"] and key not in ratings:
+                waiting.add(key)
             group = tuple(row[k] for k in ("role", "host", "case", "model", "guide"))
             grouped[group].append(row)
             if key in bills:
@@ -463,8 +469,10 @@ def scorecard(args):
     ))
     by_reason = {
         reason: [k for k in ranked if attention_group(comparisons[k]) == reason]
-        for reason in ("critical", "verdict", "failed", "scores")
+        for reason in REASONS
     }
+    # Every current answer without a human grade belongs to exactly one group.
+    by_reason["remainder"] = sorted(waiting - priority)
     selected = by_reason[group_filter] if group_filter else ranked
     if getattr(args, "review_pack", None):
         from .review_forms import score_page
@@ -472,8 +480,12 @@ def scorecard(args):
         if attention:
             require(selected, "NO_ATTENTION_TRIALS")
         require(blinded, "NO_PENDING_TRIALS" if pending_only else "NO_CURRENT_TRIALS")
+        chosen = selected if attention else sorted(blinded)
+        # Fail before creating the folder, so that a corrected run can reuse its name.
+        require(blinded.keys() >= set(chosen), "INVALID_TRIAL")
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
-        ordered = {k: blinded[k] for k in selected} if attention else dict(sorted(blinded.items()))
+        ordered = {k: blinded[k] for k in chosen}
+        fingerprints = {k: fingerprints[k] for k in chosen}
         save(args.review_pack, "answers.json", {"case": CASE, "rubric": list(RUBRIC), "answers": ordered})
         save(
             args.review_pack,

@@ -24,6 +24,25 @@ nexusmith scorecard "$campaign_dir" --bills "$private_dir/first.json" --bills "$
 
 入力していない履歴や、旧版で実行記録が残らなかった失敗の費用は復元できません。集計の対象は指定した記録に限られます。全期間の支払総額として扱う前に、プロバイダーの利用履歴と照合してください。
 
+## 未採点の回答を重複なく分担する
+
+全件を一人で確認する場合は `--pending-only --review-pack 新規ディレクトリ` を使います。分担する場合は、同じ回答、AI の採点、人の採点を固定して、`--attention-group` だけを切り替えます。回答は上から最初に当てはまる組に入ります。
+
+| 指定値 | 人がまだ採点していない現行回答の内訳 |
+|---|---|
+| `critical` | AI が重大な見落としを指摘した |
+| `verdict` | AI の合否判定が分かれた |
+| `failed` | AI の不合格判定がある |
+| `scores` | 採点項目に差がある |
+| `remainder` | 上記のどれにも当てはまらない。AI の採点がない回答や、合格判定が一致した回答も含む |
+
+```sh
+nexusmith scorecard "$campaign_dir" --ai-ratings "$ai_grades" --ratings "$human_grades" \
+  --attention-group remainder --review-pack "$private_dir/remainder"
+```
+
+`ai_review.pending_by_reason` にある5組の件数の合計は `pending_reviews` と一致します。0件の組には確認票を作りません。`--attention-only` は先頭4組の合計です。`remainder` と同時に指定できません。途中で人の採点を取り込んだときは、同じ入力一式から各組を作り直してください。確認票には回答者のモデル名と AI の判定を表示しません。
+
 ## 請求の根拠を用意する
 
 `--bill-template` は未照合の試行だけを含む、所有者用の新規ファイルを作成します。各 ID に対して実測金額と、請求書の明細行を一意にたどれる参照を記入します。以下の値は架空です。

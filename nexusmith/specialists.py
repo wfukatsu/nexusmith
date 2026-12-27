@@ -123,6 +123,8 @@ def inputs(state, task_ref, report, files=None):
     }
     if spec.get("roadmap"):
         packet["roadmap"] = spec["roadmap"]
+    if "strategy_comparison" in report:
+        packet["strategy_comparison"] = report["strategy_comparison"]
     if phase in ("synthesis", "challenge") and state.get("dissent"):
         from .dissent import current
 

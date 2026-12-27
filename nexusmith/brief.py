@@ -214,7 +214,9 @@ def compute(spec, revisions=None):
     """Use exact values for all decisions. Missing values propagate explicitly."""
     require(
         isinstance(spec, dict)
-        and REQUIRED <= spec.keys() <= REQUIRED | {"checks", "scope", "comparison", "profile", "roadmap"}
+        and REQUIRED <= spec.keys() <= REQUIRED | {
+            "checks", "scope", "comparison", "profile", "roadmap", "strategy_comparison"
+        }
     )
     require(spec.get("profile", "executive") in ("executive", "technical"), "UNKNOWN_PROFILE")
     require(all(phrase(spec[k], 36 if k in ("title", "question", "owner") else 100) for k in TEXT))
@@ -437,8 +439,14 @@ def compute(spec, revisions=None):
                     item.update(selected=False, benefit="Pending review", risk="Pending review")
         else:
             require(not {"review_required", "reviewed_ranking"} & group.keys(), "INVALID_SELECTION_RULE")
+    strategy_context = {}
+    if "strategy_comparison" in spec:
+        from .strategy import comparison_evidence
+
+        strategy_context["strategy_comparison"] = comparison_evidence(spec, rows)
     return {
         "rows": rows,
+        **strategy_context,
         **({"comparison": comparison} if comparison else {}),
         **({"comparison_sources": sources} if sources else {}),
         **({"ranking": ranking} if ranking else {}),

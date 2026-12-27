@@ -5,6 +5,7 @@ evaluation. No external calls or filesystem I/O.
 """
 
 import re
+from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -1270,6 +1271,7 @@ def analyze(data):
         )
 
     alignment_discrepancies = []
+    misaligned_risks = set()
     sync_rows = []
     expected_by_risk = {item["risk_id"]: item for item in exec_brief}
     tech_by_risk = {item["risk_id"]: item for item in tech_actions}
@@ -1278,72 +1280,57 @@ def analyze(data):
     supplied_tech = ctx["technical_tasks"]
 
     if supplied_exec is not None or supplied_tech is not None:
-        exec_map = {s["risk_id"]: s for s in (supplied_exec or [])}
-        tech_map = {t["risk_id"]: t for t in (supplied_tech or [])}
-        all_sync_rids = sorted(set(expected_by_risk) | set(exec_map) | set(tech_map))
-        for rid in all_sync_rids:
-            exp = expected_by_risk.get(rid)
-            se = exec_map.get(rid)
-            st = tech_map.get(rid)
-            row_issues = []
-            if exp and not se:
-                row_issues.append(f"Risk {rid} missing from executive_statements")
-            if exp and not st:
-                row_issues.append(f"Risk {rid} missing from technical_tasks")
-            if se and not st:
-                row_issues.append(f"Executive statement for {rid} has no matching technical task")
-            if st and not se:
-                row_issues.append(f"Technical task {st['task_id']} for {rid} is omitted from executive_statements")
-            if se and st:
-                if _norm_person(se["owner"]) != _norm_person(st["owner"]):
-                    row_issues.append(f"Owner mismatch for {rid}: exec='{se['owner']}' vs tech='{st['owner']}'")
-                if se["due_date"] != st["due_date"]:
-                    row_issues.append(f"Due date mismatch for {rid}: exec={se['due_date']} vs tech={st['due_date']}")
-                if sorted(se["gate_ids"]) != sorted(st["gate_ids"]):
-                    row_issues.append(f"Gate mismatch for {rid}: exec={se['gate_ids']} vs tech={st['gate_ids']}")
-            if se and exp:
-                if se["residual_severity"] != exp["residual_severity"]:
-                    row_issues.append(
-                        f"Residual severity mismatch for {rid}: exec={se['residual_severity']} vs register={exp['residual_severity']}"
-                    )
-                if _norm_person(se["owner"]) != _norm_person(exp["owner"]):
-                    row_issues.append(
-                        f"Executive owner mismatch for {rid}: exec='{se['owner']}' vs register='{exp['owner']}'"
-                    )
-                if se["due_date"] != exp["due_date"]:
-                    row_issues.append(
-                        f"Executive due date mismatch for {rid}: exec={se['due_date']} vs register={exp['due_date']}"
-                    )
-                if se["expected_gate_decision"] != exp["gate_decision"]:
-                    row_issues.append(
-                        f"Gate decision mismatch for {rid}: exec expects '{se['expected_gate_decision']}' but evaluated '{exp['gate_decision']}'"
-                    )
-            if st and exp:
-                if _norm_person(st["owner"]) != _norm_person(exp["owner"]):
-                    row_issues.append(
-                        f"Technical task owner mismatch for {rid}: tech='{st['owner']}' vs register='{exp['owner']}'"
-                    )
-                if st["due_date"] != exp["due_date"]:
-                    row_issues.append(
-                        f"Technical task due date mismatch for {rid}: tech={st['due_date']} vs register={exp['due_date']}"
-                    )
-            for issue in row_issues:
-                alignment_discrepancies.append(issue)
-                add_blocker("EXEC_TECH_ALIGNMENT_MISMATCH", issue)
+        statements = defaultdict(list)
+        tasks = defaultdict(list)
+        for statement in supplied_exec or []:
+            statements[statement["risk_id"]].append(statement)
+        for task in supplied_tech or []:
+            tasks[task["risk_id"]].append(task)
+        for rid in sorted(expected_by_risk.keys() | statements.keys() | tasks.keys()):
+            risk = risk_evals[rid]
+            expected = expected_by_risk.get(rid)
+            issues = []
+            if not statements[rid]:
+                issues.append(f"Risk {rid} missing from executive_statements")
+            elif len(statements[rid]) > 1:
+                issues.append(f"Ambiguous executive statements for {rid}")
+            if not tasks[rid]:
+                issues.append(f"Risk {rid} missing from technical_tasks")
 
-            ref_obj = exp or {}
-            sync_rows.append(
-                [
-                    rid,
-                    ", ".join(ref_obj.get("gate_ids") or (se["gate_ids"] if se else st["gate_ids"])),
-                    se["summary"] if se else "(Missing from executive brief)",
-                    st["action"] if st else "(Missing from technical tasks)",
-                    ref_obj.get("owner") or (se["owner"] if se else st["owner"]),
-                    ref_obj.get("due_date") or (se["due_date"] if se else st["due_date"]),
-                    "Yes" if not row_issues else "No",
-                    "; ".join(row_issues) or "Aligned",
-                ]
-            )
+            # Check every supplied row against the register, even if both lists agree.
+            for row in statements[rid] + tasks[rid]:
+                source = row.get("task_id", "Executive statement")
+                if _norm_person(row["owner"]) != _norm_person(risk["owner"]):
+                    issues.append(f"{source} owner mismatch for {rid}: expected {risk['owner']}")
+                if row["due_date"] != risk["due_date_str"]:
+                    issues.append(f"{source} due date mismatch for {rid}: expected {risk['due_date_str']}")
+                if sorted(row["gate_ids"]) != sorted(risk["gate_ids"]):
+                    issues.append(f"{source} gate mismatch for {rid}: expected {risk['gate_ids']}")
+            for statement in statements[rid]:
+                if statement["residual_severity"] != risk["residual_severity"]:
+                    issues.append(f"Residual severity mismatch for {rid}: expected {risk['residual_severity']}")
+                if expected and statement["expected_gate_decision"] != expected["gate_decision"]:
+                    issues.append(f"Gate decision mismatch for {rid}: expected {expected['gate_decision']}")
+            if issues:
+                misaligned_risks.add(rid)
+                alignment_discrepancies.extend(issues)
+                for issue in issues:
+                    add_blocker("EXEC_TECH_ALIGNMENT_MISMATCH", issue)
+
+            summary = "\n".join(row["summary"] for row in statements[rid])
+            for task in tasks[rid] or [None]:
+                sync_rows.append(
+                    [
+                        rid,
+                        ", ".join(risk["gate_ids"]),
+                        summary or "(Missing from executive brief)",
+                        f"{task['task_id']}: {task['action']}" if task else "(Missing from technical tasks)",
+                        risk["owner"],
+                        risk["due_date_str"],
+                        "No" if issues else "Yes",
+                        "; ".join(issues) or "Aligned",
+                    ]
+                )
     else:
         for rid, exp in sorted(expected_by_risk.items()):
             tk = tech_by_risk[rid]
@@ -1361,15 +1348,17 @@ def analyze(data):
             )
 
     # If alignment failed for any risk, hold the associated migration gates as well.
-    if alignment_discrepancies:
-        for rid, rsk in risk_evals.items():
-            if any(rid in msg for msg in alignment_discrepancies):
-                for gid in rsk["gate_ids"]:
-                    gate = gate_evals[gid]
-                    reason = f"EXEC_TECH_ALIGNMENT_MISMATCH: risk {rid}"
-                    if reason not in gate["blockers"]:
-                        gate["blockers"].append(reason)
-                    gate["decision"] = "held"
+    for rid in sorted(misaligned_risks):
+        for gid in risk_evals[rid]["gate_ids"]:
+            gate = gate_evals[gid]
+            gate["blockers"].append(f"EXEC_TECH_ALIGNMENT_MISMATCH: risk {rid}")
+            gate["decision"] = "held"
+    for item in exec_brief:
+        if any(gate_evals[gid]["decision"] == "held" for gid in item["gate_ids"]):
+            item["gate_decision"] = "held"
+    for action in tech_actions:
+        if action["risk_id"] in misaligned_risks:
+            action["status"] = "blocked"
 
     # Compute exact Decimal summary metrics
     total_checks = len(check_evals)

@@ -310,7 +310,7 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 
 #### AI の採点と人の確認
 
-`--attention-group critical --review-pack NEW_DIR` を使うと、重大な見落としの可能性を指摘した回答から確認できます。続けて `verdict`（合否が不一致）、`failed`（不合格）、`scores`（得点差のみ）を指定します。この順に1回答を一つの組に割り振ります。`pending_by_reason` は人が未採点の重点確認件数、`disagreements_by_field` は項目別の不一致件数で、後者は1回答が複数の項目に含まれます。`regression_comparisons` が0の場合、改善や悪化は判定できません。
+`--attention-group critical --review-pack NEW_DIR` を使うと、重大な見落としの可能性を指摘した回答から確認できます。続けて `verdict`（合否が不一致）、`failed`（不合格）、`scores`（得点差のみ）、`remainder`（その他の未採点）を指定します。この順に1回答を一つの組に割り振ります。[5組の分担方法](quality.md)に沿って `pending_by_reason` の総数を確認してください。`disagreements_by_field` は項目別の不一致件数で、1回答が複数の項目に含まれます。`regression_comparisons` が0の場合、改善や悪化は判定できません。
 
 `--bill-template NEW_FILE` で請求の根拠がない試行だけを所有者用の記入票に書き出せます。根拠がある分だけ記入し、未記入行を除いて既存の明細と合わせてから `--bills` で渡します。0円は実際に無料と確認できた場合に限ります。
 

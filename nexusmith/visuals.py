@@ -23,6 +23,14 @@ def amount(row):
     return Fraction(row["exact"])
 
 
+def selected_strategy(spec, report, key):
+    refs = report["strategy_comparison"]["options"][key.removeprefix("strategy.")]["refs"]
+    return all(
+        refs[axis] == report["rows"][metric]["ref"]
+        for axis, metric in zip(("cost", "months", "availability"), spec["metrics"], strict=True)
+    )
+
+
 def difference(report):
     """Only call a bid a runner-up if its eligibility and ordering are established."""
     rows = report["rows"]
@@ -86,6 +94,23 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
             "basis": [{k: rows[i][k] for k in ("ref", "unit", "tax", "exact")} for i in sources],
         }
         obj._element.nvSpPr.cNvPr.set("descr", json.dumps(metadata, sort_keys=True))
+
+    if section == "Strategy comparison":
+        options = report["strategy_comparison"]["options"]
+        costs = {k: item["refs"]["cost"].split("@")[0] for k, item in options.items()}
+        scale = max(amount(rows[k]) for k in costs.values())
+        for i, (key, title, body) in enumerate(content):
+            y = 2.12 + i * 1.51
+            chosen = selected_strategy(spec, report, key)
+            fg, emphasis = (WHITE, MINT) if chosen else (INK, accent)
+            box(prefix + key + ".panel", .75, y, 11.82, 1.34, INK if chosen else PALE)
+            label(key + ".title", title, 1.02, y+.06, 11.25, .41, 16 if width(title) <= 72 else 12, fg, True)
+            label(key, body, 1.02, y+.48, 11.25, .43, 15 if width(body) <= 80 else 12, fg)
+            cost = amount(rows[costs[key.removeprefix("strategy.")]])
+            if cost:
+                mark(key+".cost", "comparison", list(costs.values()), 1.02, y+1.01,
+                     max(.000002, 11.25 * float(cost / scale)), .13, emphasis)
+        return True
 
     if section == "Decision summary":
         primary, alternative = content

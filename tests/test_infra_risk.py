@@ -243,6 +243,7 @@ class FinOpsTests(unittest.TestCase):
         self.assertEqual(res_partial["status"], "held")
         self.assertIsNone(res_partial["recommended_option"])
         self.assertTrue(any("INCOMPLETE_FX_METADATA" in f for f in res_partial["findings"]))
+        self.assertTrue(all(sc["lowest_options"] == [] and sc["lowest_5yr_tco"] is None for sc in res_partial["sensitivity"]))
 
         # Missing FX rate for an equipment asset currency
         asset_fx = finops.example()
@@ -317,6 +318,30 @@ class FinOpsTests(unittest.TestCase):
         self.assertEqual(
             Decimal(op_ev["refresh_adjusted_5yr_tco"]),
             Decimal(op_ev["five_year_tco"]) + Decimal(24000000),
+        )
+        # Sensitivity checks must not declare a false cheapest winner when baseline is integrity-held.
+        self.assertFalse(any("SENSITIVITY_RANK_CHANGE" in f for f in res["findings"]))
+        for sc in res["sensitivity"]:
+            self.assertEqual(sc["lowest_options"], [])
+            self.assertIsNone(sc["lowest_5yr_tco"])
+            self.assertIsNone(sc["rank_changed"])
+        sens_table = next(t for t in res["tables"] if t["name"] == "Sensitivity Checks")
+        self.assertTrue(all(row[5] == "HELD" and row[6] == "Unverified" for row in sens_table["rows"]))
+
+        # Intra-horizon refresh deferral (Y4 -> Y5) with omitted cost must also book unbooked refresh cost.
+        intra = finops.example()
+        op_intra = next(opt for opt in intra["options"] if opt["id"] == "OPT-ONPREM")
+        op_intra["equipment_assets"][0]["lifecycle_years"] = 3
+        op_intra["equipment_assets"][0]["planned_refresh_year"] = 5
+        op_intra["cost_items"] = [c for c in op_intra["cost_items"] if c["id"] != "OP-REF-01"]
+        res_intra = finops.analyze(intra)
+        self.assertEqual(res_intra["status"], "held")
+        self.assertTrue(any("EQUIPMENT_REFRESH_DEFERRED" in f for f in res_intra["findings"]))
+        self.assertTrue(any("UNBOOKED_REFRESH_COST" in f for f in res_intra["findings"]))
+        self.assertEqual(res_intra["options"]["OPT-ONPREM"]["unbooked_refresh_cost"], "24000000")
+        self.assertEqual(
+            Decimal(res_intra["options"]["OPT-ONPREM"]["refresh_adjusted_5yr_tco"]),
+            Decimal(res_intra["options"]["OPT-ONPREM"]["five_year_tco"]) + Decimal(24000000),
         )
 
         # Also catch planned Y5 refresh whose cost_item was omitted.
@@ -636,6 +661,45 @@ class RiskReviewTests(unittest.TestCase):
             [item["risk_id"] for item in res_der["executive_residual_risks"]],
             [item["risk_id"] for item in res_der["technical_action_list"]],
         )
+
+    def test_multiple_actions_are_all_checked_and_reported(self):
+        data = risk_review.example()
+        tasks = data["technical_tasks"]
+        tasks.append(dict(tasks[0], task_id="ACT-FOLLOWUP", action="Review countersigned evidence"))
+        valid = risk_review.analyze(data)
+        self.assertEqual(valid["status"], "ok")
+        rows = next(t["rows"] for t in valid["tables"] if t["name"] == "Exec vs Tech Sync")
+        self.assertEqual(len(rows), 2)
+        for row, task in zip(rows, tasks, strict=True):
+            self.assertIn(task["task_id"], row[3])
+            self.assertIn(task["action"], row[3])
+        tasks[0]["owner"] = "Wrong owner"
+        for _ in range(2):
+            tasks.reverse()
+            result = risk_review.analyze(data)
+            self.assertEqual(result["status"], "held")
+            self.assertEqual(result["migration_gates"]["GATE-02"]["decision"], "held")
+            self.assertEqual(result["migration_gates"]["GATE-01"]["decision"], "approved")
+            self.assertEqual(result["executive_residual_risks"][0]["gate_decision"], "held")
+            self.assertEqual(result["technical_action_list"][0]["status"], "blocked")
+            self.assertIn("owner mismatch", result["alignment"]["discrepancies"][0])
+
+    def test_duplicate_statements_and_shared_wrong_gate_are_held(self):
+        data = risk_review.example()
+        statements = data["executive_statements"]
+        statements.insert(0, dict(statements[0], due_date="2027-03-15"))
+        for _ in range(2):
+            statements.reverse()
+            result = risk_review.analyze(data)
+            self.assertEqual(result["status"], "held")
+            self.assertTrue(any("Ambiguous" in d for d in result["alignment"]["discrepancies"]))
+            self.assertTrue(any("due date" in d for d in result["alignment"]["discrepancies"]))
+        data = risk_review.example()
+        for key in ("executive_statements", "technical_tasks"):
+            data[key][0]["gate_ids"] = ["GATE-01"]
+        result = risk_review.analyze(data)
+        self.assertFalse(result["alignment"]["aligned"])
+        self.assertEqual(result["migration_gates"]["GATE-02"]["decision"], "held")
 
     def test_missing_domain_coverage_holds(self):
         data = risk_review.example()

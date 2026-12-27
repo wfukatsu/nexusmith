@@ -11,6 +11,20 @@ from .organization import access
 from .protection import model_access
 from .workspace import Workspace
 
+_UNCONFIRMED_IDENTITIES = {
+    "auto", "default", "latest", "na", "nil", "none", "null", "pending", "tbd",
+    "unavailable", "unconfirmed", "unknown", "unset", "unverified",
+    "notapplicable", "notavailable", "notconfirmed", "notknown", "notprovided", "notset", "notverified",
+}
+
+
+def _explicit_identity(value):
+    if not phrase(value, 200) or any(char.isspace() for char in value):
+        return False
+    # Normalize only for placeholder detection. Run IDs are opaque and must still match exactly.
+    token = "".join(char for char in value if char.isalnum()).casefold()
+    return bool(token) and token not in _UNCONFIRMED_IDENTITIES
+
 
 def target(s):
     """A review is specific to one immutable set of inputs, authors, runs and deliverables."""
@@ -34,9 +48,8 @@ def runtime(item):
     require(
         isinstance(item, dict)
         and item.get("host") in ("codex", "claude")
-        and all(phrase(item.get(key), 200) for key in ("run_id", "model"))
-        and re.fullmatch(r"[a-zA-Z0-9._:/-]+", item["model"])
-        and item["model"].lower() not in ("auto", "default", "unknown", "latest", "none"),
+        and all(_explicit_identity(item.get(key)) for key in ("run_id", "model"))
+        and re.fullmatch(r"[a-zA-Z0-9._:/-]+", item["model"]),
         "INDEPENDENCE_UNVERIFIED",
     )
     return item["host"], item["model"].casefold()
