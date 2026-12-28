@@ -187,14 +187,19 @@ def proposal_team(spec, outputs, *, mode, audience, requirements=()):
         if audience == "customer" or spec.get("scope") == "customer":
             include("customer_ai", "A07", "B07", "S02")
 
-    roles = team([*base, *(role for group in signals.values() for role in group)])
     policy = {"policy": "proposal@1"}
     if "staffing" in spec:
-        from .staffing import select
+        from .staffing import select, supplemental_signals, validate
 
+        validate(spec["staffing"])
+        if spec["staffing"].get("extended"):
+            signals.update(supplemental_signals(
+                requested, platforms, "I03" in requested or spec.get("roadmap")
+            ))
         policy = select(spec["staffing"], signals, base)
-        for role in policy["deferred"]:
-            del roles[role]
+    roles = team([*base, *(role for group in signals.values() for role in group)])
+    for role in policy.get("deferred", []):
+        del roles[role]
     advisers = [role for role in roles if not role.startswith(("O", "C", "AD", "Q"))]
     complex_case = len(advisers) > 3 or len(signals) > 1 or bool(
         signals.keys() & {"multiple_platforms", "customer_ai", "ai_operational_risk"}

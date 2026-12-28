@@ -4,17 +4,51 @@ from itertools import combinations
 
 from .brief import ROSTER, phrase, require
 
-OPTIONAL = {"F01": "cross-platform architecture", "F10": "operating cost and billing"}
+INFRASTRUCTURE = {
+    "F01": "cross-platform architecture",
+    "F10": "operating cost and billing",
+}
+OPTIONAL = {
+    **INFRASTRUCTURE,
+    "A02": "AI research and experimental design",
+    "B02": "business model and market alternatives",
+    "D04": "data quality, populations and denominators",
+    "F09": "service reliability and operating capacity",
+    "I02": "enterprise dependencies and transition architecture",
+    "I06": "portfolio sequencing and resource conflicts",
+    "U01": "user research and sampling",
+    "U02": "assisted journeys and service capacity",
+}
+
+
+def supplemental_signals(requested, platforms, roadmap):
+    """Use only the original requirements. No generated signal triggers another."""
+    signals = {}
+    if "D01" in requested and any(r.startswith("A0") for r in requested):
+        signals["ai_experiment"] = ["A02", "D04"]
+    if {"D01", "B04"} <= requested.keys():
+        signals["data_returns"] = ["D04"]
+    if platforms and roadmap:
+        signals["platform_cutover"] = ["F09", "I02"]
+    if "B01" in requested and roadmap:
+        signals["portfolio_sequence"] = ["I06"]
+    if {"B01", "B03"} <= requested.keys():
+        signals["market_alternatives"] = ["B02"]
+    if requested.keys() & {"U03", "U04"} and requested.keys() & {"B03", "B04"}:
+        signals["service_economics"] = ["U01", "U02"]
+    return signals
 
 
 def validate(policy):
     require(
         isinstance(policy, dict)
-        and policy.keys() == {"initial_limit", "estimates"}
+        and policy.keys() - {"extended"} == {"initial_limit", "estimates"}
+        and type(policy.get("extended", False)) is bool
         and type(policy["initial_limit"]) is int
         and 0 <= policy["initial_limit"] <= 10**9
         and isinstance(policy["estimates"], dict)
-        and policy["estimates"].keys() <= OPTIONAL.keys()
+        and policy["estimates"].keys()
+        <= (OPTIONAL if policy.get("extended") else INFRASTRUCTURE).keys()
         and all(
             type(v) is int and 0 < v <= 10**9 for v in policy["estimates"].values()
         ),
@@ -25,9 +59,10 @@ def validate(policy):
 def select(policy, signals, required):
     """Maximize covered role/signal pairs, then prefer lower cost and stable role order."""
     validate(policy)
+    eligible = OPTIONAL if policy.get("extended") else INFRASTRUCTURE
     coverage = {
         role: sorted(k for k, group in signals.items() if role in group)
-        for role in sorted(OPTIONAL.keys() - required.keys())
+        for role in sorted(eligible.keys() - required.keys())
     }
     coverage = {k: v for k, v in coverage.items() if v}
     rates = policy["estimates"]
@@ -40,11 +75,12 @@ def select(policy, signals, required):
                 options.append((-sum(len(coverage[r]) for r in subset), cost, subset))
     _, cost, chosen = min(options)
     return {
-        "policy": "proposal@2",
+        "policy": "proposal@3" if policy.get("extended") else "proposal@2",
         "coverage": coverage,
         "initial_limit": policy["initial_limit"],
         "estimates": {r: rates[r] for r in coverage},
         "initial_estimate": cost,
+        **({"assigned_estimate": cost} if policy.get("extended") else {}),
         "maximum_estimate": sum(rates[r] for r in coverage),
         "deferred": sorted(coverage.keys() - set(chosen)),
         "activated": {},
@@ -55,7 +91,11 @@ def candidates(state, role):
     from .specialists import stage
 
     policy = state.get("selection") or {}
-    if stage(role) != "analysis" or policy.get("activated"):
+    if (
+        stage(role) != "analysis"
+        or policy.get("activated")
+        or role in policy.get("deferred", [])
+    ):
         return {}
     return {k: OPTIONAL[k] for k in policy.get("deferred", [])}
 
@@ -113,6 +153,10 @@ def extend(state):
             role=role, **ROSTER[role]
         )
     if policy["activated"]:
+        if "assigned_estimate" in policy:
+            policy["assigned_estimate"] = policy["initial_estimate"] + sum(
+                policy["estimates"][role] for role in policy["activated"]
+            )
         state["missing"] = sorted(
             set(policy["activated"]).intersection(policy.get("unavailable", []))
         )
@@ -130,4 +174,6 @@ def reset(state):
             if task["role"] not in policy["activated"]
         }
         policy["activated"] = {}
+        if "assigned_estimate" in policy:
+            policy["assigned_estimate"] = policy["initial_estimate"]
         state["missing"] = []
