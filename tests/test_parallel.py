@@ -606,6 +606,33 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(reply["result"]["selection"]["activated"], {})
         self.assertFalse({"F10", "B07"}.intersection(p["role"]["role"] for p in self.host.calls))
 
+    def test_minimal_plan_can_add_a_second_perspective_on_a_cited_row(self):
+        self.spec.update(topics=["sales", "ux"], staffing={
+            "extended": True, "minimal": True, "initial_limit": 12, "estimates": {"U01": 4, "U02": 5},
+        })
+        self.init(budget=100)
+
+        def request_capacity(role, note):
+            if role == "U01":
+                note["specialist_requests"] = [
+                    {"role": "U02", "ref": note["basis_refs"][0], "reason": "Measure wait times."}
+                ]
+
+        self.host.hook = request_capacity
+        plan = Coordinator(self.ws, self.host, units=1).execute(dry_run=True)["result"]
+        self.assertEqual(plan["selection"]["initial_reviewers"], {"service_economics": ["U01"]})
+        self.assertEqual(plan["conditional_runs"], 1)
+        self.assertNotIn("U02", plan["stages"]["analysis"])
+        self.assertFalse(self.host.calls)
+        first = self.run_team(max_runs=len(plan["stages"]["analysis"]), units=1)["result"]
+        self.assertEqual(first["pending"]["analysis"], ["U02"])
+        self.assertEqual(first["selection"]["assigned_estimate"], 9)
+        self.assertEqual(self.run_team(units=1)["result"]["next"], "handover")
+        self.assertEqual(self.ws.read()["balance"], 100 - plan["required_units"] - 1)
+        (extra,) = [p for p in self.host.calls if p["role"]["role"] == "U02"]
+        self.assertTrue(extra["focus_refs"])
+        self.assertNotIn("Measure wait times.", str(extra))
+
     def test_multi_domain_requests_are_charged_once_and_resume_without_a_third_wave(self):
         from nexusmith.changes import invalidate
 
@@ -723,6 +750,57 @@ class ParallelTests(unittest.TestCase):
 
 
 class SpecialistSelection(unittest.TestCase):
+    def test_minimum_distinct_signal_cover_preserves_explicit_and_mandatory_roles(self):
+        from nexusmith.staffing import OPTIONAL
+
+        topics = ["aws", "onprem", "data", "ai", "finance", "roadmap", "sales", "ux", "strategy"]
+        policy = {"extended": True, "initial_limit": 100, "estimates": dict.fromkeys(OPTIONAL, 2)}
+
+        def choose(rules, *requirements):
+            return proposal_team(
+                {"topics": topics, "staffing": rules}, ["workbook"], mode="Strict",
+                audience="customer", requirements=requirements,
+            )
+
+        full, old = choose(policy)
+        self.assertEqual((full, old), choose(dict(policy, minimal=False)))
+        rules = dict(policy, minimal=True)
+        roles, plan = choose(rules)
+        self.assertEqual(plan["policy"], "proposal@4")
+        self.assertEqual(plan["deferred"], ["A02", "F01", "I02", "U02"])
+        self.assertEqual(full.keys() - roles.keys(), set(plan["deferred"]))
+        self.assertEqual(len(plan["initial_reviewers"]), 8)
+        self.assertEqual((plan["initial_estimate"], plan["maximum_estimate"]), (12, 20))
+        self.assertEqual(plan["uncovered_signals"], [])
+        self.assertTrue({"Q01", "Q04", "D03", "D08", "A07", "B07", "S02", "B04"} <= roles.keys())
+        roles, plan = choose(rules, "U02", "I02")
+        self.assertTrue({"U02", "I02"} <= roles.keys())
+        self.assertEqual(plan["initial_reviewers"]["service_economics"], ["U02"])
+        self.assertEqual(plan["initial_estimate"], 8)
+        self.assertTrue({"U01", "F09"} <= set(plan["deferred"]))
+        _, plan = choose(dict(rules, initial_limit=0), "U01")
+        self.assertEqual(plan["assigned_estimate"], 0)
+        self.assertEqual(len(plan["uncovered_signals"]), 7)
+        self.assertNotIn("service_economics", plan["uncovered_signals"])
+        with self.assertRaisesRegex(Problem, "INVALID_STAFFING"):
+            choose(dict(rules, minimal=1))
+        with self.assertRaisesRegex(Problem, "STAFFING_ESTIMATE_REQUIRED"):
+            choose(dict(rules, estimates={}))
+
+    def test_minimal_infrastructure_prefers_coverage_then_cost_and_stable_order(self):
+        def select(rates, topics=()):
+            return proposal_team(
+                {"topics": ["aws", "onprem", *topics],
+                 "staffing": {"minimal": True, "initial_limit": 10, "estimates": rates}},
+                ["slides"], mode="Auto", audience="internal",
+            )[1]
+
+        self.assertEqual(select({"F01": 2, "F10": 2})["deferred"], ["F10"])
+        self.assertEqual(select({"F01": 2, "F10": 1})["deferred"], ["F01"])
+        plan = select({"F01": 1, "F10": 9}, ["ai", "finance"])
+        self.assertEqual(plan["deferred"], ["F01"])
+        self.assertEqual(plan["initial_estimate"], 9)
+
     def test_extended_selection_is_opt_in_bounded_and_explainable(self):
         from nexusmith.staffing import OPTIONAL
 
