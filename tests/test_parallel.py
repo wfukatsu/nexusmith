@@ -571,6 +571,93 @@ class ParallelTests(unittest.TestCase):
 
         self.host.hook = ask
 
+    def evidence_team(self, limit=4, mode="Auto", budget=100):
+        self.spec.update(topics=["aws", "onprem"], staffing={
+            "minimal": True, "initial_limit": limit, "estimates": {"F01": 4, "F10": 6},
+            "evidence": {"usage_charges": ["F-013", "F-012"]},
+        })
+        self.init(mode, budget)
+        self.host.hook = lambda role, note: (
+            note.update(basis_refs=["F-012@1", "F-013@1"]) if role == "F10" else None
+        )
+
+    def test_evidence_review_is_required_even_without_a_model_request(self):
+        from nexusmith.changes import invalidate
+        from nexusmith.staffing import focus_refs
+
+        self.evidence_team()
+        plan = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+        self.assertEqual(plan["selection"]["policy"], "proposal@5")
+        self.assertEqual(plan["required_followup"], ["F10"])
+        self.assertEqual(plan["conditional_runs"], 0)
+        self.assertEqual(plan["maximum_units"], plan["required_units"])
+        self.assertEqual(plan["pending_runs"], 1 + sum(map(len, plan["stages"].values())))
+        first = self.run_team(max_runs=len(plan["stages"]["analysis"]), units=2)
+        self.assertEqual(first["issues"][0]["code"], "RUN_LIMIT")
+        self.assertEqual(first["result"]["pending"]["analysis"], ["F10"])
+        self.assertEqual(first["result"]["selection"]["assigned_estimate"], 10)
+        preview = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+        self.assertEqual(preview["pending_runs"], sum(map(len, preview["stages"].values())))
+        self.assertNotIn("required_followup", preview)
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        self.assertEqual(self.ws.read()["balance"], 100 - plan["required_units"])
+        (review,) = [p for p in self.host.calls if p["role"]["role"] == "F10"]
+        self.assertEqual(review["focus_refs"], ["F-012@1", "F-013@1"])
+        self.assertNotIn("findings", review)
+        state = self.ws.read()
+        invalidate(state)
+        state["versions"]["F-012"] += 1
+        self.assertEqual(focus_refs(state, "F10"), ["F-012@2", "F-013@1"])
+        self.assertEqual(state["selection"], plan["selection"])
+
+    def test_cited_and_intake_requests_share_one_strict_followup(self):
+        self.evidence_team(mode="Strict")
+        def ask(role, note):
+            if role == "F02":
+                note["specialist_requests"] = [
+                    {"role": "F10", "ref": note["basis_refs"][0], "reason": "Review annual usage."}
+                ]
+            if role == "F10":
+                note.update(basis_refs=["AS-001@1", "F-012@1", "F-013@1"])
+        self.host.hook = ask
+        for stage in ("question", "plan", "plan"):
+            self.assertEqual(self.run_team()["result"]["next"], stage)
+            self.approve(stage)
+        self.assertEqual(self.run_team()["result"]["next"], "recommendation")
+        self.assertEqual(sum(p["role"]["role"] == "F10" for p in self.host.calls), 1)
+        active = self.ws.read()["selection"]["activated"]["F10"]
+        self.assertEqual(len(active), 3)
+        self.assertEqual(sum(r.get("origin") == "intake" for r in active), 2)
+
+    def test_required_evidence_review_does_not_override_the_project_budget(self):
+        self.evidence_team(budget=4)
+        self.assertEqual(self.run_team(units=1)["issues"][0]["code"], "BUDGET_EXCEEDED")
+        self.assertEqual(self.ws.read()["balance"], 0)
+        self.assertFalse({"O01", "F10"} & {p["role"]["role"] for p in self.host.calls})
+
+    def test_source_owners_fit_in_wave_one_but_must_cite_all_evidence(self):
+        self.evidence_team(limit=10)
+        plan = Coordinator(self.ws, self.host).execute(dry_run=True)["result"]
+        self.assertEqual(plan["selection"]["initial_estimate"], 10)
+        self.assertEqual(plan["selection"]["deferred"], [])
+        self.assertIn("F10", plan["stages"]["analysis"])
+        self.host.hook = None
+        self.assertEqual(self.run_team()["issues"][0]["code"], "INVALID_REFERENCE")
+        self.assertNotIn("O01", [p["role"]["role"] for p in self.host.calls])
+
+    def test_unavailable_mandatory_second_wave_stops_before_launch(self):
+        self.evidence_team()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        plan = self.call(
+            "plan.build", goal=self.spec["question"], stage_names=["analysis"],
+            capability_requirements=[], outputs=self.ws.read()["outputs"],
+            constraints={"unavailable": ["F10"]},
+        )
+        self.assertFalse(plan["can_start"])
+        self.assertEqual(plan["missing"], ["F10"])
+        self.assertEqual(self.run_team()["issues"][0]["code"], "MISSING_CAPABILITY")
+        self.assertFalse(self.host.calls)
+
     def test_conditional_finops_is_independent_deduplicated_and_resumable(self):
         self.conditional_team()
         preview = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
@@ -750,6 +837,29 @@ class ParallelTests(unittest.TestCase):
 
 
 class SpecialistSelection(unittest.TestCase):
+    def test_evidence_assignments_require_a_real_source_and_eligible_domain(self):
+        from nexusmith.brief import compute
+        from nexusmith.staffing import OPTIONAL, REVIEWERS
+
+        self.assertEqual(set(REVIEWERS.values()), set(OPTIONAL))
+        spec = decode((ROOT / "examples/maintenance.json").read_bytes())
+        spec["topics"] = ["aws", "onprem"]
+        policy = {"initial_limit": 4, "minimal": True, "estimates": {"F01": 4, "F10": 6}}
+        for evidence in (None, [], {}, {"F10": ["F-012"]}, {"usage_charges": []},
+                         {"usage_charges": ["F-012", "F-012"]}, {"usage_charges": ["F-999"]},
+                         {"usage_charges": ["F-012@1"]}, {"usage_charges": ["CALC-002"]},
+                         {"usage_charges": [False]}, {"usage_charges": "F-012"}):
+            with self.subTest(evidence=evidence), self.assertRaisesRegex(Problem, "INVALID_STAFFING_EVIDENCE"):
+                compute(dict(spec, staffing=dict(policy, evidence=evidence)))
+        with self.assertRaisesRegex(Problem, "INELIGIBLE_EVIDENCE_REVIEWER"):
+            proposal_team(dict(spec, staffing=dict(policy, extended=True, evidence={"interfaces": ["F-012"]})),
+                          [], mode="Auto", audience="internal")
+        spec["staffing"] = dict(policy, evidence={"usage_charges": ["F-012"]})
+        roles, plan = proposal_team(spec, [], mode="Auto", audience="internal", requirements=["F10"])
+        self.assertEqual(plan["required_followup"], [])
+        self.assertEqual(plan["initial_estimate"], 0)
+        self.assertIn("F10", roles)
+
     def test_minimum_distinct_signal_cover_preserves_explicit_and_mandatory_roles(self):
         from nexusmith.staffing import OPTIONAL
 

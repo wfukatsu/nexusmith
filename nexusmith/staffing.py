@@ -1,5 +1,6 @@
 """Opt-in estimates for supplemental advice. Execution quotas remain authoritative."""
 
+import re
 from itertools import combinations
 
 from .brief import ROSTER, phrase, require
@@ -18,6 +19,20 @@ OPTIONAL = {
     "I06": "portfolio sequencing and resource conflicts",
     "U01": "user research and sampling",
     "U02": "assisted journeys and service capacity",
+}
+
+# Structured intake categories only. A note or a role name in a source cannot opt in.
+REVIEWERS = {
+    "platform_capacity": "F01",
+    "usage_charges": "F10",
+    "experiment_design": "A02",
+    "market_alternatives": "B02",
+    "population": "D04",
+    "service_reliability": "F09",
+    "interfaces": "I02",
+    "portfolio": "I06",
+    "user_research": "U01",
+    "service_capacity": "U02",
 }
 
 
@@ -39,10 +54,11 @@ def supplemental_signals(requested, platforms, roadmap):
     return signals
 
 
-def validate(policy):
+def validate(policy, nodes=None):
     require(
         isinstance(policy, dict)
-        and policy.keys() - {"extended", "minimal"} == {"initial_limit", "estimates"}
+        and policy.keys() - {"extended", "minimal", "evidence"}
+        == {"initial_limit", "estimates"}
         and type(policy.get("extended", False)) is bool
         and type(policy.get("minimal", False)) is bool
         and type(policy["initial_limit"]) is int
@@ -55,11 +71,34 @@ def validate(policy):
         ),
         "INVALID_STAFFING",
     )
+    if "evidence" in policy:
+        evidence = policy["evidence"]
+        require(
+            policy.get("minimal") is True
+            and isinstance(evidence, dict)
+            and evidence
+            and evidence.keys() <= REVIEWERS.keys()
+            and isinstance(nodes, dict),
+            "INVALID_STAFFING_EVIDENCE",
+        )
+        for refs in evidence.values():
+            require(
+                isinstance(refs, list)
+                and 1 <= len(refs) <= 20
+                and all(
+                    isinstance(ref, str)
+                    and re.fullmatch(r"(F|AS)-[0-9]{3,6}", ref)
+                    and ref in nodes
+                    for ref in refs
+                )
+                and len(set(refs)) == len(refs),
+                "INVALID_STAFFING_EVIDENCE",
+            )
 
 
-def select(policy, signals, required):
+def select(policy, signals, required, *, nodes=None):
     """Select optional first-wave reviewers without changing required assignments."""
-    validate(policy)
+    validate(policy, nodes)
     eligible = OPTIONAL if policy.get("extended") else INFRASTRUCTURE
     minimal = policy.get("minimal", False)
     topics = {
@@ -87,15 +126,34 @@ def select(policy, signals, required):
                 options.append((-score, size if minimal else 0, cost, subset))
     _, _, cost, chosen = min(options)
     details = {}
+    review = {REVIEWERS[k]: sorted(v) for k, v in policy.get("evidence", {}).items()}
+    if review:
+        require(
+            review.keys() <= eligible.keys() & (coverage.keys() | required.keys()),
+            "INELIGIBLE_EVIDENCE_REVIEWER",
+        )
+        # Preserve the initial coverage. Fit as many additional source owners as possible
+        # within the remaining estimate. Overflow is a required second wave.
+        extra = sorted(
+            review.keys() - required.keys() - set(chosen), key=lambda r: (rates[r], r)
+        )
+        for role in extra:
+            if cost + rates[role] <= policy["initial_limit"]:
+                chosen += (role,)
+                cost += rates[role]
+        details.update(
+            evidence_reviews=review,
+            required_followup=sorted(set(extra) - set(chosen)),
+        )
     version = "proposal@3" if policy.get("extended") else "proposal@2"
     if minimal:
-        version = "proposal@4"
+        version = "proposal@5" if review else "proposal@4"
         assigned = required.keys() | set(chosen)
         first = {k: sorted(group & assigned) for k, group in topics.items()}
-        details = {
-            "initial_reviewers": first,
-            "uncovered_signals": sorted(k for k, roles in first.items() if not roles),
-        }
+        details.update(
+            initial_reviewers=first,
+            uncovered_signals=sorted(k for k, roles in first.items() if not roles),
+        )
     return {
         "policy": version,
         **details,
@@ -124,9 +182,11 @@ def candidates(state, role):
 
 
 def focus_refs(state, role):
-    """Point a follow-up at the cited rows without exposing a peer's reasoning."""
-    activated = (state.get("selection") or {}).get("activated", {})
-    return sorted({r["ref"] for r in activated.get(role, [])})
+    """Bind intake evidence to the current revision and preserve peer requests."""
+    policy = state.get("selection") or {}
+    assigned = policy.get("evidence_reviews", {}).get(role, [])
+    refs = {f"{key}@{state['versions'][key]}" for key in assigned}
+    return sorted(refs | {r["ref"] for r in policy.get("activated", {}).get(role, [])})
 
 
 def check_requests(options, note):
@@ -165,6 +225,11 @@ def extend(state):
     policy = state.get("selection") or {}
     if not policy.get("deferred") or policy["activated"] or pending_analysis(state):
         return
+    for role in policy.get("required_followup", []):
+        policy["activated"][role] = [
+            {"origin": "intake", "ref": ref, "reason": "Review the assigned source."}
+            for ref in focus_refs(state, role)
+        ]
     for key, note in sorted(state["submissions"].items()):
         for item in note.get("specialist_requests", []):
             policy["activated"].setdefault(item["role"], []).append(

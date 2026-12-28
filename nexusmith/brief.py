@@ -191,12 +191,12 @@ def proposal_team(spec, outputs, *, mode, audience, requirements=()):
     if "staffing" in spec:
         from .staffing import select, supplemental_signals, validate
 
-        validate(spec["staffing"])
+        validate(spec["staffing"], spec.get("nodes"))
         if spec["staffing"].get("extended"):
             signals.update(supplemental_signals(
                 requested, platforms, "I03" in requested or spec.get("roadmap")
             ))
-        policy = select(spec["staffing"], signals, base)
+        policy = select(spec["staffing"], signals, base, nodes=spec.get("nodes"))
     roles = team([*base, *(role for group in signals.values() for role in group)])
     for role in policy.get("deferred", []):
         del roles[role]
@@ -294,7 +294,7 @@ def compute(spec, revisions=None):
     if "staffing" in spec:
         from .staffing import validate
 
-        validate(spec["staffing"])
+        validate(spec["staffing"], nodes)
     require(isinstance(nodes, dict) and 1 <= len(nodes) <= 300, path="nodes")
     if "roadmap" in spec:
         steps = spec["roadmap"]
