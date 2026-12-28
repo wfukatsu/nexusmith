@@ -149,12 +149,16 @@ class MediaRevision(unittest.TestCase):
         self.assertEqual(links["flow.drawio#e2"]["refs"], refs[1:])
         self.assertEqual(
             {key for key, row in links.items() if refs[1] in row["refs"]},
-            {"flow.drawio#n1", "flow.drawio#e1", "flow.drawio#e2"},
+            {"flow.drawio#n1", "flow.drawio#e1", "flow.drawio#e2",
+             "proposal.pptx#visual.page-7.step-1", "proposal.pptx#visual.page-7.arrow-1",
+             "proposal.pptx#visual.page-7.arrow-2"},
         )
         revised = deepcopy(spec)
         revised["flow"][0] = "Accept reservations"
         changes = impact(spec, baseline, 1, revised, compute(revised), 2)
         self.assertEqual(changes["flow.drawio#n0"]["action"], "update")
+        self.assertEqual(changes["proposal.pptx#flow"]["action"], "update")
+        self.assertEqual(changes["proposal.pptx#visual.page-7.arrow-1"]["action"], "review")
         edge = changes["flow.drawio#e1"]
         self.assertEqual(edge["action"], "review")
         self.assertEqual(edge["before"], refs[:2])
@@ -181,8 +185,9 @@ class MediaRevision(unittest.TestCase):
             rows = delta["media_elements"]
             self.assertEqual({k for k, row in rows.items() if row["action"] == "update"}, answer_key())
             self.assertEqual({k for k, row in rows.items() if "AS-002@1" in row["before"]}, answer_key())
-            self.assertEqual(sum(row["action"] == "keep" for row in rows.values()), 50)
-            self.assertEqual(len(rows), 140)
+            # Three slide steps and two arrows retain their own ledger bindings.
+            self.assertEqual(sum(row["action"] == "keep" for row in rows.values()), 55)
+            self.assertEqual(len(rows), 145)
             self.assertEqual(rows["flow.drawio#e1"]["action"], "keep")
             for key, entry in rows.items():
                 if key.startswith("flow.drawio#"):

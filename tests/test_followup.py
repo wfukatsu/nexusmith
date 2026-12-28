@@ -910,7 +910,7 @@ class Followup(unittest.TestCase):
         rows = decode(path.read_bytes())["benchmark_trials"]
         prompts = {role: digest(assignment(role)[1]) for role in ROSTER}
         current = [r for r in rows if r["prompt"] == prompts[r["role"]]]
-        self.assertEqual(len(current), 20)
+        self.assertEqual(len(current), 16)
         self.assertEqual(result["current_sessions"], len(current))
         revised = ROSTER.keys() - {r["role"] for r in current}
         self.assertEqual(

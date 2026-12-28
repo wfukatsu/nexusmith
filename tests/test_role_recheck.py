@@ -70,6 +70,26 @@ class Recheck(TestCase):
             with self.assertRaises(Problem):
                 align(self.old, [*self.new[1:], dict(self.new[0], **{field: "old"})])
 
+    def test_targeted_review_is_explicit_and_still_requires_each_host(self):
+        roles = ["D05", "I07"]
+        old = [r for r in self.old if r["role"] in roles]
+        new = [r for r in self.new if r["role"] in roles]
+        grades = {r["id"]: self.grades[r["id"]] for r in old + new}
+        report = summarize(old, new, grades, roles=roles)
+        self.assertFalse(report["all_roles"])
+        self.assertEqual(report["evaluated_roles"], 2)
+        self.assertEqual(report["pairs"], 4)
+        self.assertEqual(report["candidate"]["both_hosts_pass"], 2)
+        for invalid in ([], ["D05", "D05"], ["absent"], "D05"):
+            with self.assertRaisesRegex(Problem, "INVALID_ROLE_SELECTION"):
+                align(old, new, roles=invalid)
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_CAMPAIGN"):
+            align(old, new)
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_CAMPAIGN"):
+            align(old, new[:-1], roles=roles)
+        with self.assertRaisesRegex(Problem, "INVALID_PAIR"):
+            align(self.old, self.new, roles=roles)
+
     def test_revised_guides_require_a_verified_archive_and_current_candidates(self):
         archive = catalogue()
         role = "Q02"

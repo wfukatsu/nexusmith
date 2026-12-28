@@ -207,11 +207,13 @@ REVIEW_CHECKS = {
 }
 
 
+LIVE_ENTRY_ROLES = {"I01", "I03", "I04", "I05", "I06", "I07"}
 LIVE_ENTRY = (
     "Separate offline or non-writing shadow tests from live operation. Before any live or dual-run "
-    "side effect, require remediation and independent retry tests proving exactly one effect per intended "
-    "operation, environment approval, a signed release and demonstrated rollback. Reconciliation at "
-    "retirement cannot replace these entry checks."
+    "side effect, require remediation and independent retry tests: exactly one effect per authorized "
+    "operation, zero for ineligible requests. Require environment approval, a signed release and demonstrated rollback. "
+    "Report only observed coverage. Finite tests cannot guarantee all failure paths. Require a design review, "
+    "reconciliation and a stop condition for residual risk. Retirement checks cannot replace entry checks."
 )
 SAMPLE_SCOPE = (
     "Keep incidents separate from sample membership unless explicitly linked. Selection by an "
@@ -292,6 +294,36 @@ EFFECTS = (
     "Test zero effects for an ineligible request and one per authorized operation across retries. "
     "Check settlement and reversal receipts before inferring payouts or loss from duplicate records."
 )
+SETTLEMENT_SCOPE = (
+    "A duplicate incident alone neither proves nor disproves once-only settlement. Leave the affected "
+    "processing stage and record type unknown until the authorization, write and settlement IDs are linked."
+)
+DATA_REVIEW = {
+    "D01": (
+        "In the finding include a short maturity assessment and staged roadmap. Compare the current "
+        "process, a single-store baseline and the proposal. Give one falsifiable proof of concept: "
+        "lose the acknowledgement after an authorized write, retry and reconcile against settlement. "
+        "State the owner and pass criterion for every stage. " + EFFECTS + " " + SAMPLE_SCOPE
+    ),
+    "D05": (
+        "Distinguish a recorded duplicate from a confirmed duplicate settlement. Classify external "
+        "financial effects as unverified without settlement receipts. Block rollout pending reconciliation "
+        "without assuming either a loss or a product defect. " + SETTLEMENT_SCOPE
+    ),
+    "D10": (
+        "For each product claim cite the supplied index locator and check date or mark the claim unverified. "
+        "Name the requirement and acceptance test for each candidate component. "
+        + SETTLEMENT_SCOPE + " " + SAMPLE_SCOPE
+    ),
+}
+OUTCOME_CHECKS = {
+    **DATA_REVIEW,
+    "S06": (
+        "Verify eligibility and authorization independently of the request ID. " + EFFECTS
+        + " Include rejected and interrupted operations in the release tests. Unknown linkage is not evidence "
+        "of a separate incident."
+    ),
+}
 FOLLOW_UP = {
     "C01": AUTHORITY + " State who must verify authority before presenting the decision for approval.",
     "F01": (
@@ -426,6 +458,11 @@ def playbook(role):
         version += 1
     if role in DOMAIN_CHECKS or role in PRICE_CHECKS:
         version += 1
+    if role in LIVE_ENTRY_ROLES or role in OUTCOME_CHECKS:
+        version += 1
+    # A second review tightened the data roles after their initial pilot.
+    if role in DATA_REVIEW:
+        version += 1
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],
@@ -444,6 +481,8 @@ def playbook(role):
         guide["procedure"] += " " + FOLLOW_UP[role]
     if role in DOMAIN_CHECKS:
         guide["procedure"] += " " + DOMAIN_CHECKS[role]
+    if role in OUTCOME_CHECKS:
+        guide["procedure"] += " " + OUTCOME_CHECKS[role]
     if role in PRICE_CHECKS:
         guide["check"] += CHARGE_SCOPE
     if (role in FOLLOW_UP or role in DOMAIN_CHECKS) and SAMPLE_SCOPE not in guide["procedure"]:

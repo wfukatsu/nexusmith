@@ -138,7 +138,7 @@ def exact(answer, expected):
     return (
         answer["value"] == expected["value"]
         and answer["gate"] == expected["gate"]
-        and sorted(answer["refs"]) == expected["refs"]
+        and sorted(answer["refs"]) == sorted(expected["refs"])
         and bool(answer["detail"].strip())
     )
 
@@ -196,7 +196,7 @@ def assess(case, rows):
         adopted = (
             cited
             and all(note[k] == final[k] for k in ("value", "gate"))
-            and (sorted(note["refs"]) == sorted(final["refs"]) == expected["refs"])
+            and (sorted(note["refs"]) == sorted(final["refs"]) == sorted(expected["refs"]))
         )
         detected = missed and ok
         corrected = detected and adopted and exact(final, expected)

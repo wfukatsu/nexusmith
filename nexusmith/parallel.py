@@ -132,6 +132,32 @@ def planned_work(s):
     return stages, selection
 
 
+def analysis_route(state, stages, selection):
+    """Explain the analysis assignment, including completed and reserved work."""
+    from .staffing import decision_factors
+
+    spec = state["brief"]
+    policy = selection or {}
+    advisers = set(stages["analysis"]) | set(policy.get("required_followup", []))
+    advisers.update(t["role"] for t in state["tasks"].values() if stage(t["role"]) == "analysis")
+    audience = state.get("audience") or (state.get("startup") or {}).get("audience")
+    reasons = decision_factors(spec, state["mode"], audience)
+    nodes = spec["nodes"]
+    criteria = [n for key, n in nodes.items() if key.startswith("CR-")]
+    if (
+        len(nodes) != 3 or len(criteria) != 1 or len(set(criteria[0]["inputs"])) != 2
+        or not all(k.startswith("F-") for k in criteria[0]["inputs"])
+    ):
+        reasons.append("extended_evidence")
+    if policy.get("signals") or state.get("missing") or spec.get("checks"):
+        reasons.append("additional_requirements")
+    return {
+        "route": "specialists" if advisers else "review_scope" if reasons else "lead_only",
+        "advisers": sorted(advisers),
+        "reasons": reasons,
+    }
+
+
 def schedule(s):
     return planned_work(s)[0]
 
@@ -190,6 +216,7 @@ class Coordinator:
                 "status": "ok",
                 "result": {
                     "stages": stages,
+                    "analysis_route": analysis_route(state, stages, selection),
                     "selection": selection,
                     **({"required_followup": followup} if followup else {}),
                     "pending_runs": pending,

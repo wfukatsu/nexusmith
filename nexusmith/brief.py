@@ -422,6 +422,10 @@ def compute(spec, revisions=None):
             "display": display(value, node["unit"]),
         }
     require(criteria, "INVALID_REQUEST", "criteria")
+    if "sensitivity" in spec.get("staffing", {}):
+        from .staffing import sensitivity_alerts
+
+        sensitivity_alerts(spec["staffing"]["sensitivity"], rows)
     verdict = "unknown" if None in values.values() else "fail" if "fail" in criteria.values() else "pass"
     questions = [
         {"ref": refs[k], "owner": spec["owner"], "question": f"Can you verify {nodes[k]['label']}?"}
