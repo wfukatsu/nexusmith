@@ -213,6 +213,14 @@ LIVE_ENTRY = (
     "operation, environment approval, a signed release and demonstrated rollback. Reconciliation at "
     "retirement cannot replace these entry checks."
 )
+SAMPLE_SCOPE = (
+    "Keep incidents separate from sample membership unless explicitly linked. Selection by an "
+    "interested party leaves representativeness unverified. Propose an independent comparison."
+)
+CHARGE_SCOPE = (
+    " A success-only quote leaves inclusion of successful retries and separate charges for "
+    "attempts or remediation unknown unless the terms explicitly resolve them."
+)
 PROCEDURE_CHECKS = {
     "A03": (
         "For each quality, data, latency and failover gate give the test and pass criterion. "
@@ -222,15 +230,58 @@ PROCEDURE_CHECKS = {
     "A06": (
         "Trace one failure from specification and design to generated code, human review, regression "
         "tests and training. Separate observed processing errors from any actual loss. Verify whether "
-        "a successful retry is already included before adding fees."
+        "a successful retry is already included before adding fees. Specify a replay test, "
+        "the expected effect count and a failing result that blocks deployment. " + SAMPLE_SCOPE
+    ),
+    "AD01": (
+        "Supply a request tracker with action, source, status, owner and unresolved question. "
+        "Route the recommendation to the internal strategy lead. Identify the customer's "
+        "decision authority separately, leaving it unknown without evidence."
     ),
     "AD02": (
         "List the files and versions the decision owner needs. Do not set rollout criteria or infer "
         "billing coverage. Request an independent repeat-operation test of the corrected release "
         "before live use, in addition to receipts for historical transactions."
     ),
-    "I01": LIVE_ENTRY + " Tie the investment sequence to needed capabilities and build-or-buy choices.",
+    "AD07": SAMPLE_SCOPE + " Record the sample provenance alongside any incident log.",
+    "AD08": "Check receipts before repeating an operation." + CHARGE_SCOPE,
+    "B01": SAMPLE_SCOPE + " Link allocation to a measurable business outcome.",
+    "B03": (
+        "Label the sales stage and the customer's underlying problem as hypotheses unless confirmed. "
+        "Ask concrete next-meeting questions about need, impact, timing and decision authority. "
+        + SAMPLE_SCOPE + CHARGE_SCOPE
+    ),
+    "B04": (
+        "Separate duplicate records from confirmed cash losses. Account for multiple events per "
+        "request using expected event count times mean incremental loss per event, or an equivalent "
+        "conditional total loss. Verify settlement and recovery before booking a loss. "
+        "Derive break-even from the inequality for nonnegative volumes, including fixed-cost "
+        "advantages, equal unit costs and integer rounding. For simple ROI on initial investment "
+        "I > 0 and cumulative cash flow C before deducting I, use (C - I) / I. Recovery of I alone "
+        "gives zero ROI. Subtract I exactly once. If using total cost as the denominator instead, "
+        "label it and divide net benefit by total cost. Do not assume sponsor authority. "
+        + SAMPLE_SCOPE + CHARGE_SCOPE
+    ),
+    "F02": SAMPLE_SCOPE + (
+        " If AWS is a candidate, outline conditional account isolation, network and service "
+        "choices, migration and recovery checks. Do not assert a deployed architecture."
+    ),
+    "I01": LIVE_ENTRY + (
+        " Tie the investment sequence to needed capabilities and build-or-buy choices. "
+        "Name a proposed cost owner at each milestone. Cite the quoted billing unit. A successful "
+        "retry may qualify as a successful request. Unless specified, mark inclusion of successful "
+        "retries and separate attempt charges as unknown. Do not infer exclusion or a zero price."
+    ),
     "I06": LIVE_ENTRY + " Identify who can authorize each transition and when the fallback can retire.",
+    "Q02": (
+        "For each material claim map the exact source to its limitation, impact, correction "
+        "and a check that could refute it. Distinguish the extract from its underlying original. "
+        + SAMPLE_SCOPE + CHARGE_SCOPE
+    ),
+    "T05": (
+        "Bound the model's applicability. Give a repeatable stress test, predicted outcome, "
+        "observed comparator and rejection rule. Mark missing observations unmeasured. " + SAMPLE_SCOPE
+    ),
 }
 
 # A guide revision identifies the complete prompt, including the roster check.
@@ -239,7 +290,13 @@ VERSION_TWO = {
     "D03", "D04", "D05", "D07", "D09", "D10", "D11", "D12", "D13", "F02", "F10",
     "I02", "I05", "Q02", "Q04", "R02", "S02", "S06", "T05", "U02", "U03",
 }
-VERSION_THREE = {"B04", "B07", *PROCEDURE_CHECKS}
+REVISIONS = {
+    **dict.fromkeys(VERSION_TWO, 2),
+    **dict.fromkeys((*PROCEDURE_CHECKS, "B07"), 3),
+    **dict.fromkeys(("A06", "I01"), 4),
+    "B03": 5,
+    "B04": 6,
+}
 
 
 def playbook(role):
@@ -248,7 +305,7 @@ def playbook(role):
     family = re.sub("[0-9]+$", "", role)
     require(role in GUIDES or family in GUIDES, "MISSING_PLAYBOOK", role)
     source, method, trap, limit, output = GUIDES[role if role in GUIDES else family]
-    version = 3 if role in VERSION_THREE else 2 if role in VERSION_TWO else 1
+    version = REVISIONS.get(role, 1)
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],

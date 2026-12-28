@@ -65,6 +65,7 @@ case_dir="$(mktemp -d)/maintenance"
 
 | 文書 | 読みどころ |
 |---|---|
+| [専門家の誤判断と追加費用の検証](./reports/adaptive-20261228/README.md) | 再試行の課金・ROI の訂正、架空2案件での応用、分析中の増員と4編成の精度・費用 |
 | [専門家28役の改訂と自動選定の検証](./reports/specialists-20261228/README.md) | 新旧回答の再採点、移行案件の5条件、単独・固定・自動選定の精度と費用 |
 | [専門家83役の評価と編成の比較](./reports/evaluation-20261228/README.md) | 旧版8回答の個別再評価、全174回答のAI評価、架空3案件の精度・費用と[後続課題](https://github.com/wfukatsu/nexusmith/issues/131) |
 | [商談資料からの提案と導入検証](./docs/implementation.md) | 調査、提言案、修正履歴、権限管理、配布前検査 |

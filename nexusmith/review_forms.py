@@ -206,11 +206,11 @@ for (const name of data.rubric) {
 function show(i) {
   index = (i + ids.length) % ids.length;
   const key = ids[index], row = data.answers[key], saved = scores[key];
-  byId("role").textContent = row.role + " · " + data.guides[row.role].question;
+  const {question, ...remit} = data.guides[row.role];
+  byId("role").textContent = row.role + " · " + question;
   byId("progress").textContent = "Answer " + (index+1) + " of " + ids.length + " · " + Object.keys(scores).length + " recorded";
   render("answer",row.answer);
-  const {inputs,check,pitfall,boundary} = data.guides[row.role];
-  render("guide",{inputs,check,pitfall,boundary});
+  render("guide",remit);
   const reviewer = form.elements.reviewer.value;
   form.reset();
   form.elements.reviewer.value = saved ? saved.reviewer : reviewer;

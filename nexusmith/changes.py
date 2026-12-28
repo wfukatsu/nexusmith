@@ -116,6 +116,9 @@ def source_action(workspace, state, req):
 
 
 def invalidate(state):
+    from .staffing import reset
+
+    reset(state)
     state.update(review=None, package=None, confirmations={}, submissions={}, executions={})
 
 

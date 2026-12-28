@@ -178,12 +178,17 @@ class Coordinator:
         if dry_run:
             stages, selection = planned_work(state)
             pending = sum(map(len, stages.values()))
+            possible = len((selection or {}).get("deferred", []))
+            if (selection or {}).get("activated") or not stages["analysis"]:
+                possible = 0
             return {
                 "status": "ok",
                 "result": {
                     "stages": stages,
                     "selection": selection,
                     "pending_runs": pending,
+                    "conditional_runs": possible,
+                    "maximum_units": (pending + possible) * self.units,
                     "required_units": pending * self.units,
                     "host": self.host.name,
                     "jobs": self.jobs,
@@ -286,6 +291,14 @@ class Coordinator:
             ]
             if pending:
                 self._batch(s, phase, pending, report)
+                if phase == "analysis" and (s.get("selection") or {}).get("deferred"):
+                    from .staffing import pending_analysis
+
+                    updated = self.current()
+                    extra = pending_analysis(updated)
+                    if extra:
+                        authorize(self.ws, updated, phase)
+                        self._batch(updated, phase, extra, report)
         s = self.current()
         require(not blockers(s), "REBUTTAL_REQUIRED")
         require(s["tasks"].keys() == s["submissions"].keys(), "SPECIALIST_REQUIRED")
@@ -395,7 +408,10 @@ class Coordinator:
             }
             return {"run_id": run_id}, False
 
+        expanded = None
+
         def finish(s, req):
+            nonlocal expanded
             attempt = s.get("executions", {}).get(key)
             require(
                 attempt and attempt["run_id"] == run_id and attempt["status"] == "running",
@@ -420,7 +436,12 @@ class Coordinator:
                 content_rev=s["content_rev"],
                 usage=self.units,
             )
-            return register_note(s, key, note)
+            count = len(s["tasks"])
+            reply = register_note(s, key, note)
+            if len(s["tasks"]) != count:
+                # Only the last initial analyst can extend this exact plan.
+                expanded = snapshot(s)
+            return reply
 
         try:
             commit(begin)
@@ -437,6 +458,8 @@ class Coordinator:
                 # Never persist provider stderr, raw output or exception text.
                 error = Problem(exc.code, key, "partial")
             saved = commit(finish)
+            if expanded and saved["committed"]:
+                self.base = expanded
             if not saved["committed"] and not error:
                 return Problem(saved["result"]["code"], key, "conflict")
             return error
