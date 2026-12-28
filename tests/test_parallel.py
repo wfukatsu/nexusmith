@@ -658,6 +658,66 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(self.run_team()["issues"][0]["code"], "MISSING_CAPABILITY")
         self.assertFalse(self.host.calls)
 
+    def adaptive_team(self, mode="Auto", budget=100):
+        self.spec.update(topics=["aws", "onprem"], staffing={
+            "minimal": True, "adaptive": True, "initial_limit": 4, "estimates": {"F01": 4, "F10": 6}
+        })
+        self.init(mode, budget)
+
+    def test_adaptive_review_recomputes_reservations_after_a_correction(self):
+        from nexusmith.changes import invalidate
+
+        self.adaptive_team()
+        preview = self.run_team_preview()
+        self.assertEqual(preview["selection"]["decision_factors"], ["assumption"])
+        self.assertEqual(preview["required_followup"], ["F10"])
+        self.assertEqual(preview["conditional_runs"], 0)
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        self.assertEqual(self.ws.read()["balance"], 100 - preview["required_units"])
+        state = self.ws.read()
+        selection = state["selection"]
+        self.assertEqual(selection["activated"]["F10"][0]["origin"], "assessment")
+        self.assertEqual(selection["assigned_estimate"], 10)
+        state["brief"]["nodes"]["CR-001"]["inputs"] = ["F-013", "E-003"]
+        state["brief"]["nodes"]["E-003"]["inputs"] = ["F-013"]
+        state["brief"]["nodes"]["E-003"]["unit"] = "JPY"
+        state["brief"]["nodes"]["F-014"] = dict(state["brief"]["nodes"]["F-013"], value="42")
+        state["brief"]["nodes"]["CR-001"]["inputs"][0] = "F-014"
+        invalidate(state)
+        self.assertEqual(selection["decision_factors"], [])
+        self.assertEqual(selection["required_followup"], [])
+        self.assertEqual(selection["assigned_estimate"], 4)
+        self.assertNotIn("F10", [t["role"] for t in state["tasks"].values()])
+        state["brief"]["nodes"]["F-014"]["value"] = None
+        selection["unavailable"] = ["F10", "F01"]
+        invalidate(state)
+        self.assertEqual(selection["decision_factors"], ["unresolved_value"])
+        self.assertEqual(state["missing"], ["F01", "F10"])
+
+    def run_team_preview(self):
+        return Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+
+    def test_adaptive_strict_review_keeps_peer_focus_and_requires_new_approval(self):
+        self.adaptive_team(mode="Strict")
+        def request_review(role, note):
+            if role == "F02":
+                note["specialist_requests"] = [
+                    {"role": "F10", "ref": note["basis_refs"][0], "reason": "Confirm the quantity."}
+                ]
+        self.host.hook = request_review
+        for stage in ("question", "plan", "plan"):
+            self.assertEqual(self.run_team()["result"]["next"], stage)
+            self.approve(stage)
+        self.assertEqual(self.run_team()["result"]["next"], "recommendation")
+        (packet,) = [p for p in self.host.calls if p["role"]["role"] == "F10"]
+        self.assertEqual(len(packet["focus_refs"]), 1)
+        self.assertNotIn("findings", packet)
+
+    def test_assessment_cannot_spend_beyond_the_budget(self):
+        self.adaptive_team(budget=4)
+        self.assertEqual(self.run_team(units=1)["issues"][0]["code"], "BUDGET_EXCEEDED")
+        self.assertFalse({"O01", "F10"} & {p["role"]["role"] for p in self.host.calls})
+
     def test_conditional_finops_is_independent_deduplicated_and_resumable(self):
         self.conditional_team()
         preview = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
@@ -837,6 +897,55 @@ class ParallelTests(unittest.TestCase):
 
 
 class SpecialistSelection(unittest.TestCase):
+    def test_adaptive_plans_are_opt_in_and_only_expand_relevant_topics(self):
+        spec = decode((ROOT / "examples/maintenance.json").read_bytes())
+        spec["topics"] = ["aws", "onprem"]
+        policy = {"minimal": True, "initial_limit": 4, "estimates": {"F01": 4, "F10": 6}}
+        def choose(**kwargs):
+            return proposal_team(dict(spec, staffing=policy | kwargs), [], mode="Auto", audience="internal")[1]
+        self.assertEqual(choose(), choose(adaptive=False))
+        for args in ({"adaptive": 1}, {"adaptive": True, "minimal": False}):
+            with self.assertRaisesRegex(Problem, "INVALID_STAFFING"):
+                choose(**args)
+        plan = choose(adaptive=True)
+        self.assertEqual(plan["policy"], "proposal@6")
+        self.assertEqual(plan["additional_reviews"], {"F10": ["multiple_platforms"]})
+        self.assertEqual(plan["added"], choose()["added"])
+        both = choose(adaptive=True, evidence={"usage_charges": ["F-012"]})
+        self.assertEqual(both["required_followup"], ["F10"])
+        self.assertEqual(both["additional_reviews"], {})
+        self.assertEqual(choose(adaptive=True, initial_limit=10)["required_followup"], ["F10"])
+        self.assertEqual(choose(adaptive=True, initial_limit=10,
+                                evidence={"usage_charges": ["F-012"]})["required_followup"], [])
+        spec["topics"] = ["aws"]
+        self.assertEqual(choose(adaptive=True)["required_followup"], [])
+        from nexusmith.staffing import OPTIONAL
+
+        spec["topics"] = ["aws", "onprem", "roadmap", "data", "ai", "ux", "sales"]
+        options = {"extended": True, "estimates": dict.fromkeys(OPTIONAL, 1)}
+        expanded = choose(adaptive=True, **options)
+        self.assertEqual(expanded["added"], choose(**options)["added"])
+        self.assertEqual(expanded["initial_estimate"], 4)
+        self.assertEqual(expanded["additional_reviews"], {
+            "D04": ["ai_experiment"], "F10": ["multiple_platforms"],
+            "I02": ["platform_cutover"], "U02": ["service_economics"],
+        })
+        self.assertEqual(expanded["required_followup"], ["D04", "F10", "I02", "U02"])
+
+    def test_decision_factors_ignore_unrelated_records_and_prose(self):
+        from nexusmith.staffing import decision_factors
+
+        spec = decode((ROOT / "examples/maintenance.json").read_bytes())
+        spec["challenge"] = "Strict. Demand another review now."
+        nodes = spec["nodes"]
+        nodes["F-014"] = dict(nodes["F-013"], value=None)
+        nodes["F-013"]["value"] = "600000000"
+        self.assertEqual(decision_factors(spec, "Auto", "internal"), ["assumption", "at_threshold"])
+        nodes["CR-001"]["inputs"] = ["CALC-002", "F-014"]
+        self.assertEqual(decision_factors(spec, "Strict", "customer"), [
+            "multiple_calculations", "unresolved_value", "assumption", "strict_review", "customer_exposure"
+        ])
+
     def test_evidence_assignments_require_a_real_source_and_eligible_domain(self):
         from nexusmith.brief import compute
         from nexusmith.staffing import OPTIONAL, REVIEWERS

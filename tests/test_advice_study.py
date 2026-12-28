@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from nexusmith.brief import Problem, decode, encoded
-from tests.advice_metrics import summarize
+from tests.advice_metrics import summarize, transitions
 from tests.advice_study import NAMES, analyze, assess, exercise, main
 from tests.decision_cases import SPECS, build
 from tests.decision_holdout import HOLDOUT
@@ -82,6 +82,40 @@ class Attribution(unittest.TestCase):
         info = assess(self.case, self.rows)["roles"]["F10"]
         self.assertTrue(info["introduced"])
         self.assertTrue(info["harmful_adoption"])
+        report = summarize([(self.case, self.rows, assess(self.case, self.rows))])
+        bill = report["advisers"]["F10"]
+        self.assertEqual(bill["introduction_rate"], 1)
+        self.assertEqual(bill["harmful_adoption_rate"], 1)
+        self.assertIsNone(report["advisers"]["D04"]["introduction_rate"])
+        self.assertEqual(bill["measure_changes"]["assisted_only_losses"], 1)
+
+    def test_transitions_preserve_opportunities_and_matched_counterexamples(self):
+        from itertools import product
+
+        sample = list(product((False, True), repeat=3))
+        result = transitions(sample)
+        self.assertEqual(result["initial_right"], result["initial_wrong"])
+        self.assertEqual(result["repair_rate"], 0.5)
+        self.assertEqual(result["introduction_rate"], 0.5)
+        for key in (
+            "assisted_only_repairs",
+            "control_only_repairs",
+            "both_repaired",
+            "assisted_only_losses",
+            "control_only_losses",
+        ):
+            self.assertEqual(result[key], 1)
+        self.assertIsNone(transitions([])["repair_rate"])
+        self.assertIsNone(transitions([])["introduction_rate"])
+
+    def test_correct_verdict_can_hide_a_new_wrong_figure(self):
+        self.rows["assisted"]["answer"]["bill"]["value"] = 999999
+        report = summarize([(self.case, self.rows, assess(self.case, self.rows))])
+        self.assertEqual(report["decision_changes"]["assisted_only_repairs"], 1)
+        role = report["advisers"]["F10"]
+        self.assertEqual(role["introduction_rate"], 0)
+        self.assertEqual(role["measure_changes"]["introduction_rate"], 1)
+        self.assertEqual(role["harmful_adoption_rate"], 0)
 
     def test_failed_control_prevents_attribution_and_missing_tokens_stay_unknown(self):
         self.rows["control"] = {
@@ -107,6 +141,7 @@ class Attribution(unittest.TestCase):
         self.assertIsNone(summary["tokens"])
         self.assertIsNone(summary["invoice_yen"])
         self.assertEqual(summary["paired_groups"], 1)
+        self.assertEqual(summary["decision_changes"]["initial_wrong"], 1)
         self.assertEqual(summary["leads"]["assisted"]["decisions_fixed"], 1)
         self.assertEqual(summary["leads"]["control"]["false_adoptions"], 1)
         self.assertEqual(summary["leads"]["control"]["invalid_attributions"], 1)

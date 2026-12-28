@@ -15,6 +15,7 @@ from tests.advice_metrics import summarize
 from tests.cross_domain_study import token_count
 from tests.decision_cases import SPECS, build
 from tests.decision_holdout import HOLDOUT, stress_case
+from tests.decision_reconciliation import expanded_cases, specifications
 from tests.transition_study import MODELS
 
 INSTRUCTION = """Evaluate only these fictional records. No tools, actions, approvals or delegation.
@@ -287,17 +288,31 @@ def analyze(out, cases, *, verify=False):
     return summary
 
 
-def select_cases(holdout=False, stress=False):
-    require(not (holdout and stress), "CONFLICTING_FILTERS")
+def select_cases(holdout=False, stress=False, reconciliation=False, expanded=False):
+    require(
+        sum((holdout, stress, reconciliation, expanded)) <= 1, "CONFLICTING_FILTERS"
+    )
+    if expanded:
+        return build(expanded_cases())
+    if reconciliation:
+        return build(specifications())
     return build(stress_case() if stress else HOLDOUT if holdout else SPECS)
 
 
-def exercise(out, *, live=False, holdout=False, stress=False):
+def exercise(
+    out,
+    *,
+    live=False,
+    holdout=False,
+    stress=False,
+    reconciliation=False,
+    expanded=False,
+):
     require(live, "LIVE_OPT_IN_REQUIRED")
     require(
         not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied"
     )
-    cases = select_cases(holdout, stress)
+    cases = select_cases(holdout, stress, reconciliation, expanded)
     plan = protocol(cases)
     out.mkdir(mode=0o700, exist_ok=False)
     (out / "protocol.json").write_bytes(encoded(plan))
@@ -323,15 +338,26 @@ def main():
     suite = parser.add_mutually_exclusive_group()
     suite.add_argument("--holdout", action="store_true")
     suite.add_argument("--stress", action="store_true")
+    suite.add_argument("--reconciliation", action="store_true")
+    suite.add_argument("--expanded", action="store_true")
     parser.add_argument("--require-exact", action="store_true")
     args = parser.parse_args()
     if bool(args.out) != args.live:
         parser.error("--live and --out are required together")
     os.umask(0o077)
     if args.live:
-        exercise(args.out, live=True, holdout=args.holdout, stress=args.stress)
+        exercise(
+            args.out,
+            live=True,
+            holdout=args.holdout,
+            stress=args.stress,
+            reconciliation=args.reconciliation,
+            expanded=args.expanded,
+        )
     report = analyze(
-        args.out or args.check, select_cases(args.holdout, args.stress), verify=True
+        args.out or args.check,
+        select_cases(args.holdout, args.stress, args.reconciliation, args.expanded),
+        verify=True,
     )
     print(encoded(report).decode())
     results = report["all"]

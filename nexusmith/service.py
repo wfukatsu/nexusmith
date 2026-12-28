@@ -265,8 +265,11 @@ def plan(s, r):
     )
     unavailable = set(r["constraints"].get("unavailable", []))
     missing = sorted(unavailable & (assignments.keys() | set(selection.get("required_followup", []))))
-    if unavailable.intersection(selection.get("deferred", [])):
-        selection["unavailable"] = sorted(unavailable.intersection(selection["deferred"]))
+    tracked = set(selection.get("deferred", []))
+    if selection["policy"] == "proposal@6":
+        tracked.update(assignments)
+    if unavailable.intersection(tracked):
+        selection["unavailable"] = sorted(unavailable.intersection(tracked))
     s["tasks"] = {
         f"TSK-{i:03}@{s['workflow_count']}": dict(role=role, **details)
         for i, (role, details) in enumerate(assignments.items(), 1)
