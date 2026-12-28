@@ -99,6 +99,35 @@ nexusmith parallel "$work/project" --host codex --dry-run
 
 この例では D04 がデータと AI、データと財務の二つの条件を担当し、F10 が AI の単位費用を担当します。A02 は必要時に依頼でき、初回の見積合計は 9 です。`selection.initial_reviewers` に追加候補に関する各条件の初回担当、`uncovered_signals` に初回の担当がいない条件が残ります。いずれも追加依頼後は初回の記録として維持します。各論点の初回担当が決まっても、個々の専門的な検証や承認が完了したことにはなりません。
 
+### 追補資料の担当を確保する
+
+同じ論点に初回担当がいても、別の担当が持つ料金表や連携先の記録にしか判断材料がない場合があります。`minimal: true` の案件で `staffing.evidence` に資料の種別と台帳 ID を指定すると、`proposal@5` が該当する担当を確保します。以下は `maintenance.json` の入力を一部差し替える例です。
+
+```json
+{
+  "topics": ["aws", "onprem"],
+  "staffing": {
+    "minimal": true, "initial_limit": 4,
+    "estimates": {"F01": 4, "F10": 6},
+    "evidence": {"usage_charges": ["F-012"]}
+  }
+}
+```
+
+この例では初回の F01 を維持し、従量料金を確認する F10 の依頼を次の組に予約します。上限を10にすると F10 も初回に加わります。追補を最初から担当する役にも引用検査が適用されます。料金上限は初回分の見積にだけ適用します。実行予算、利用できる役、Strict の再承認は従来どおり検査します。
+
+| 登録する資料の種別 | 担当 | 登録する資料の種別 | 担当 |
+|---|---|---|---|
+| `usage_charges` 従量料金 | F10 | `platform_capacity` 基盤の容量 | F01 |
+| `interfaces` 連携先 | I02 | `service_reliability` 稼働実績 | F09 |
+| `experiment_design` 実験計画 | A02 | `population` 母集団 | D04 |
+| `market_alternatives` 市場の代替案 | B02 | `portfolio` 投資の順序 | I06 |
+| `user_research` 利用者調査 | U01 | `service_capacity` 窓口の処理能力 | U02 |
+
+初めの2役以外は `extended: true` が必要です。元の条件で候補になる役、または明示・必須の役だけに適用します。各種別には案件に存在する `F-` または `AS-` の台帳 ID を重複なく1〜20件指定します。版は付けずに指定し、実行時に現在の版を照合します。作業者の自由記述から資料種別を推測することはありません。この設定は確認担当と引用範囲を指定するもので、外部サービスの権限を付与したり、担当ごとに資料の閲覧権限を分離したりする機能はありません。
+
+`selection.evidence_reviews` に担当と対象 ID、`selection.required_followup` に初回枠に入らない担当が残ります。初回枠の残りは見積が小さい順、同額なら役 ID 順に使います。`parallel --dry-run` の `required_units` は予約分も含むため、`conditional_runs` には予約分を重複計上しません。分析役から同じ担当に追加依頼があったときは両方の参照をまとめ、1回で確認します。前提を訂正した後は再度、最新の版の引用を求めます。
+
 ### 分析中に追加を依頼する
 
 初回の分析役は `available_specialists` の候補から、判断に影響する未解決事項がある役だけを `specialist_requests` に記録します。手動の `task.run` でも候補があるときはこの欄が必要です。依頼がなければ空配列を返します。

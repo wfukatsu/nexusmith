@@ -175,7 +175,7 @@ def score_page(path, case, rubric, answers, guides, fingerprints):
 <div id="rubric"></div>
 <label>Critical omission<select name="critical" required><option value="">Choose</option>
 <option value="true">Yes</option><option value="false">No</option></select></label>
-<button>Record and continue</button></form></aside></article>
+<button>Record individual review and continue</button></form></aside></article>
 <p>Only recorded answers are exported. Download before closing. This page does not store your work.</p>
 <label>Resume from a downloaded file<input id="resume" type="file" accept=".json"></label>
 """,
@@ -231,7 +231,8 @@ form.onsubmit = event => {
   event.preventDefault();
   const key = ids[index], reviewer = form.elements.reviewer.value.trim();
   if (!reviewer) return message("Enter your reviewer identifier.");
-  const entry = {reviewer, critical:form.elements.critical.value==="true",answer_digest:data.fingerprints[key]};
+  const entry = {reviewer, review_method:"individual", critical:form.elements.critical.value==="true",
+                 answer_digest:data.fingerprints[key]};
   for (const k of data.rubric) entry[k] = Number(form.elements[k].value);
   scores[key]=entry;
   byId("pending").click();

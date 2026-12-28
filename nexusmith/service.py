@@ -264,7 +264,7 @@ def plan(s, r):
         mode=s["mode"], audience=s["audience"],
     )
     unavailable = set(r["constraints"].get("unavailable", []))
-    missing = sorted(unavailable & assignments.keys())
+    missing = sorted(unavailable & (assignments.keys() | set(selection.get("required_followup", []))))
     if unavailable.intersection(selection.get("deferred", [])):
         selection["unavailable"] = sorted(unavailable.intersection(selection["deferred"]))
     s["tasks"] = {

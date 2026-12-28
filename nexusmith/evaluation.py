@@ -54,6 +54,10 @@ def configure(commands):
         help="Compare against a separate campaign on both hosts and exit nonzero on gaps or regressions",
     )
     p.add_argument(
+        "--regression-all-roles", type=int, metavar="REPEATS", choices=range(1, 11),
+        help="Require 1-10 individually reviewed trials per role and host on each side of the baseline comparison",
+    )
+    p.add_argument(
         "--ratings", action="append", type=Path, help="Repeat for independently saved score files"
     )
     p.add_argument(
@@ -387,7 +391,7 @@ def attention_group(review):
     return "failed" if review["failed"] else "scores"
 
 
-def regression_gate(baseline, attempts, ratings, guides):
+def regression_gate(baseline, attempts, ratings, guides, repeats=None):
     """Match disjoint campaigns by role, host and model, independent of input order."""
     pairs = defaultdict(lambda: ([], []))
     gaps, changes, failures = [], [], []
@@ -397,11 +401,18 @@ def regression_gate(baseline, attempts, ratings, guides):
         pairs[pair][int(key not in baseline)].append(row)
     require(pairs, "NO_REGRESSION_TRIALS")
     coverage = defaultdict(set)
+    models = defaultdict(set)
+    if repeats is not None:
+        coverage.update({role: set() for role in guides})
+        for role, host, model in pairs:
+            models[role, host].add(model)
     compared = 0
     for (role, host, model), (old, new) in sorted(pairs.items()):
         target = {"role": role, "host": host, "model": model}
         problems = []
         coverage[role].add(host)
+        if repeats is not None and len(models[role, host]) != 1:
+            problems.append("multiple_models")
         for name, group in (("baseline", old), ("candidate", new)):
             if not group:
                 problems.append(f"missing_{name}")
@@ -409,6 +420,11 @@ def regression_gate(baseline, attempts, ratings, guides):
                 problems.append(f"mixed_{name}")
             if any(not ratings.get(r["id"], {}).get("answer_digest") for r in group):
                 problems.append(f"incomplete_{name}")
+            if repeats is not None and group:
+                if len(group) != repeats:
+                    problems.append(f"repeat_count_{name}")
+                if any(ratings.get(r["id"], {}).get("review_method") != "individual" for r in group):
+                    problems.append(f"individual_review_required_{name}")
         if any(r["guide"] != guides[role]["id"] for r in new):
             problems.append("outdated_candidate")
         if problems:
@@ -428,12 +444,16 @@ def regression_gate(baseline, attempts, ratings, guides):
         for host in sorted({"codex", "claude"} - hosts):
             gaps.append({"role": role, "host": host, "reasons": ["missing_host"]})
     return {
+        **({"required_groups": len(guides) * 2, "repeats_per_side": repeats} if repeats is not None else {}),
         "compared": compared, "gaps": gaps, "declines": changes, "failed": failures,
         "passed": bool(compared and not (gaps or changes or failures)),
     }
 
 
 def scorecard(args):
+    baseline_paths = getattr(args, "regression_baseline", None)
+    repeats = getattr(args, "regression_all_roles", None)
+    require(repeats is None or baseline_paths, "REGRESSION_BASELINE_REQUIRED")
     pending_only = getattr(args, "pending_only", False)
     archive = getattr(args, "historical_guides", None)
     group_filter = getattr(args, "attention_group", None)
@@ -484,7 +504,6 @@ def scorecard(args):
     grouped = defaultdict(list)
     trends = {}
     regressions = []
-    baseline_paths = getattr(args, "regression_baseline", None)
     baseline = set()
 
     def campaigns():
@@ -585,7 +604,7 @@ def scorecard(args):
     all_attempts = attempts | completed
     gate = {}
     if baseline_paths:
-        check = regression_gate(baseline, all_attempts, ratings, guides)
+        check = regression_gate(baseline, all_attempts, ratings, guides, repeats)
         gate = {"regression_check": check, "status": "ok" if check["passed"] else "needs_input"}
     require(set(bills) <= all_attempts.keys(), "UNKNOWN_TRIAL")
     estimates = read_estimates(getattr(args, "estimates", None), all_attempts.keys())
@@ -635,7 +654,8 @@ def scorecard(args):
             "ratings.json",
             {
                 key: dict(
-                    reviewer="", critical=None, answer_digest=fingerprints[key], **dict.fromkeys(RUBRIC)
+                    reviewer="", review_method="", critical=None, answer_digest=fingerprints[key],
+                    **dict.fromkeys(RUBRIC)
                 )
                 for key in ordered
             },

@@ -179,13 +179,19 @@ class Coordinator:
             stages, selection = planned_work(state)
             pending = sum(map(len, stages.values()))
             possible = len((selection or {}).get("deferred", []))
+            followup = []
             if (selection or {}).get("activated") or not stages["analysis"]:
                 possible = 0
+            else:
+                followup = (selection or {}).get("required_followup", [])
+                pending += len(followup)
+                possible -= len(followup)
             return {
                 "status": "ok",
                 "result": {
                     "stages": stages,
                     "selection": selection,
+                    **({"required_followup": followup} if followup else {}),
                     "pending_runs": pending,
                     "conditional_runs": possible,
                     "maximum_units": (pending + possible) * self.units,
