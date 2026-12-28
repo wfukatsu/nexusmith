@@ -28,6 +28,28 @@ def burden(rows):
     }
 
 
+def transitions(samples):
+    """Compare against the same initial answer. An absent opportunity has no rate."""
+    # Each sample holds the correctness of the initial, control and assisted answers.
+    initial_right = sum(initial for initial, _, _ in samples)
+    initial_wrong = len(samples) - initial_right
+    introduced = sum(initial and not final for initial, _, final in samples)
+    repaired = sum(not initial and final for initial, _, final in samples)
+    return {
+        "initial_right": initial_right,
+        "initial_wrong": initial_wrong,
+        "repaired": repaired,
+        "repair_rate": repaired / initial_wrong if initial_wrong else None,
+        "introduced": introduced,
+        "introduction_rate": introduced / initial_right if initial_right else None,
+        "assisted_only_repairs": sum(not a and not b and c for a, b, c in samples),
+        "control_only_repairs": sum(not a and b and not c for a, b, c in samples),
+        "both_repaired": sum(not a and b and c for a, b, c in samples),
+        "assisted_only_losses": sum(a and b and not c for a, b, c in samples),
+        "control_only_losses": sum(a and not b and c for a, b, c in samples),
+    }
+
+
 def summarize(groups):
     """Each item contains the local case definition, attempts and re-scored comparisons."""
     attempts = [r for _, rows, _ in groups for r in rows.values()]
@@ -43,6 +65,15 @@ def summarize(groups):
         reviews = [r["roles"][role] for _, _, r in work if role in r["roles"]]
         valid = [r for r in reviews if r["paired"]]
         totals = {key: sum(r[key] for r in valid) for key in FLAGS}
+        measures = [
+            tuple(
+                name not in result["leads"][arm]["incorrect_measures"]
+                for arm in ("solo", "control", "assisted")
+            )
+            for name, _, result in work
+            if result["complete"]
+        ]
+        initially_correct = len(valid) - totals["missed"]
         roles[role] = {
             **burden([rows[name] for name, rows, _ in work if name in rows]),
             "planned": len(work),
@@ -56,6 +87,14 @@ def summarize(groups):
             "correction_rate": totals["corrected"] / totals["detected"]
             if totals["detected"]
             else None,
+            "initially_correct": initially_correct,
+            "introduction_rate": totals["introduced"] / initially_correct
+            if initially_correct
+            else None,
+            "harmful_adoption_rate": totals["harmful_adoption"] / initially_correct
+            if initially_correct
+            else None,
+            "measure_changes": transitions(measures),
         }
     leads = {}
     for arm in ("solo", "control", "assisted"):
@@ -91,6 +130,15 @@ def summarize(groups):
         **burden(attempts),
         "planned_groups": len(groups),
         "paired_groups": len(paired),
+        "decision_changes": transitions(
+            [
+                tuple(
+                    row["leads"][arm]["decision_correct"]
+                    for arm in ("solo", "control", "assisted")
+                )
+                for row in paired
+            ]
+        ),
         "leads": leads,
         "advisers": roles,
     }

@@ -41,6 +41,28 @@ python -m tests.advice_study --check "$private_dir/stress" --stress --require-ex
 
 `by_host` はホスト別の同じ集計です。比較は5試行の回答がそろった組に限ります。助言単体の正答数は回答を取得できた分を数え、採用や修正とは分けます。分母がない率、欠測を含むトークン合計、未照合の実費は `null` とします。次の個別採点や請求照合に架空試験の結果を転記しません。
 
+## 同じ原典を使って誤りの修正を検査する
+
+統括と助言役が同じ原典を読める条件で、最初の判断を統括が自分で見直す場合と、助言を受けて見直す場合を比較します。両者には同じ初回回答を渡します。後者にのみ匿名の助言を追加し、助言役同士は互いの回答を見ません。
+
+次の4案件は繰り越し料金、停止区間の重複、集計対象の訂正、窓口の待ち人数を扱います。追加3案件では期間や重複を増やします。実行先は新規の非公開ディレクトリです。上の2行は順に40回、30回の実モデル呼び出しが発生します。下の2行は保存済み記録を再検査するだけです。
+
+```sh
+python -m tests.advice_study --reconciliation --live --out "$private_dir/reconciliation"
+python -m tests.advice_study --expanded --live --out "$private_dir/expanded"
+python -m tests.advice_study --reconciliation --check "$private_dir/reconciliation"
+python -m tests.advice_study --expanded --check "$private_dir/expanded"
+```
+
+| 指標 | 分母と判定 |
+|---|---|
+| `detection_rate` | 統括が初回に誤った条件判定のうち、担当が数値、判定、参照先を正しく報告した割合 |
+| `correction_rate` | 担当が発見した誤りのうち、統括がその助言の採用を明示し、正しく直した割合 |
+| `introduction_rate` | 初回に正しかった条件判定のうち、助言後に誤った割合 |
+| `harmful_adoption_rate` | 同じ分母のうち、誤った助言の採用を明示し、実際にその誤りを持ち込んだ割合 |
+
+率は分母が0なら `null` です。全5回答がそろった組で比較します。最終採否の変化は `decision_changes`、各役の数値・判定・出典を含む一致の変化は `measure_changes` に分けています。`assisted_only_repairs` は助言を受けた側だけで直った件数です。両方で直った `both_repaired` とは区別します。この比較だけで助言が原因だったとは判定できません。
+
 ## 追補資料の範囲と助言役の数を分けて確かめる
 
 `tests.domain_study` は4件の架空案件を両ホストで調べます。各助言役が受け取るのは担当する1項目の初期値と追補だけです。統括には条件に応じて資料と助言を渡します。モデルに正解を渡しません。実行には個人用の非公開ディレクトリを指定します。以下は上から順に96、64、64回の実モデル呼び出しが発生します。
@@ -109,6 +131,17 @@ nexusmith scorecard "$candidate_dir" --regression-baseline "$baseline_dir" \
 比較可能な組があり、欠落・悪化・不合格がすべて空なら `passed=true` で終了コードは 0 です。いずれかが残れば 11 で停止します。改変された回答や重複した試行は入力エラーになります。AI 採点だけでは通過しません。採点者の独立性や一括指定の有無は自動判別できません。
 
 リポジトリの CI では、83役と両ホストの模擬回答で検査そのものをテストします。実モデルの呼び出しや人による再採点は発生しません。
+
+### 同じ手順の再試験で確認候補を抽出する
+
+開発用の `tests.role_recheck` は同じ課題・同じ手順・同じモデル指定で実行した2回分を比較します。各回、全役に各ホスト1回答が必要です。入力は `benchmark_trials` に回答を格納した非公開 JSON と、両回の回答を対象にした2者の AI 採点票です。採点票は `scorecard --ai-ratings` と同じ形式です。
+
+```sh
+python -m tests.role_recheck "$private_dir/baseline.json" "$private_dir/candidate.json" \
+  --ai-ratings "$private_dir/grades-codex.json" --ai-ratings "$private_dir/grades-claude.json"
+```
+
+このコマンドは保存済み回答と採点票だけを読みます。手順や回答の指紋、採点者の組合せが一致しない場合、試行 ID の重複や未採点がある場合は集計を止めます。`review` は、今回の重大な見落としの指摘、双方の不合格、合否の相違、または採点項目の平均低下があった役とホストです。対象役を絞るための参考情報なので、実際の退行や人による合否の確定には使えません。
 
 ## API 料金の試算を別に表示する
 
