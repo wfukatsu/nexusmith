@@ -553,7 +553,16 @@ def scorecard(args):
         args.review_pack.mkdir(mode=0o700, exist_ok=False)
         ordered = {k: blinded[k] for k in chosen}
         fingerprints = {k: fingerprints[k] for k in chosen}
-        save(args.review_pack, "answers.json", {"case": CASE, "rubric": list(RUBRIC), "answers": ordered})
+        # The role's check may assign internal responsibilities absent from the case.
+        # Export only the remit used by the selected answers, including archived versions.
+        fields = ("question", "inputs", "procedure", "check", "pitfall", "boundary", "deliverable")
+        packet_guides = {
+            role: {k: review_guides[role][k] for k in fields if k in review_guides[role]}
+            for role in sorted({row["role"] for row in ordered.values()})
+        }
+        save(args.review_pack, "answers.json", {
+            "case": CASE, "rubric": list(RUBRIC), "answers": ordered, "guides": packet_guides
+        })
         save(
             args.review_pack,
             "ratings.json",
@@ -564,7 +573,6 @@ def scorecard(args):
                 for key in ordered
             },
         )
-        packet_guides = {row["role"]: review_guides[row["role"]] for row in ordered.values()}
         score_page(args.review_pack / "review.html", CASE, RUBRIC, ordered, packet_guides, fingerprints)
     if getattr(args, "bill_template", None):
         missing = sorted(all_attempts.keys() - bills.keys())

@@ -188,12 +188,19 @@ def proposal_team(spec, outputs, *, mode, audience, requirements=()):
             include("customer_ai", "A07", "B07", "S02")
 
     roles = team([*base, *(role for group in signals.values() for role in group)])
+    policy = {"policy": "proposal@1"}
+    if "staffing" in spec:
+        from .staffing import select
+
+        policy = select(spec["staffing"], signals, base)
+        for role in policy["deferred"]:
+            del roles[role]
     advisers = [role for role in roles if not role.startswith(("O", "C", "AD", "Q"))]
     complex_case = len(advisers) > 3 or len(signals) > 1 or bool(
         signals.keys() & {"multiple_platforms", "customer_ai", "ai_operational_risk"}
     )
     return roles, {
-        "policy": "proposal@1",
+        **policy,
         "complexity": "complex" if complex_case else "standard" if signals or len(advisers) > 1 else "basic",
         "signals": signals,
         "added": sorted(roles.keys() - base.keys()),
@@ -269,7 +276,7 @@ def compute(spec, revisions=None):
     require(
         isinstance(spec, dict)
         and REQUIRED <= spec.keys() <= REQUIRED | {
-            "checks", "scope", "comparison", "profile", "roadmap", "strategy_comparison"
+            "checks", "scope", "comparison", "profile", "roadmap", "strategy_comparison", "staffing"
         }
     )
     require(spec.get("profile", "executive") in ("executive", "technical"), "UNKNOWN_PROFILE")
@@ -279,6 +286,10 @@ def compute(spec, revisions=None):
     require(isinstance(flow, list) and 2 <= len(flow) <= 6 and all(phrase(v, 24) for v in flow))
     require(isinstance(spec["topics"], list) and len(spec["topics"]) <= 83)
     team(spec["topics"])
+    if "staffing" in spec:
+        from .staffing import validate
+
+        validate(spec["staffing"])
     require(isinstance(nodes, dict) and 1 <= len(nodes) <= 300, path="nodes")
     if "roadmap" in spec:
         steps = spec["roadmap"]

@@ -64,6 +64,8 @@ class RecordingHost:
                 "counterevidence": ["Check the alternative"],
                 "open_questions": [],
             }
+            if packet.get("available_specialists"):
+                answer["specialist_requests"] = []
             if self.hook:
                 self.hook(role, answer)
             return answer, {"input_tokens": 19}
@@ -555,6 +557,117 @@ class ParallelTests(unittest.TestCase):
         )
         self.assertEqual(self.ws.read()["balance"], 100 - preview["required_units"])
 
+    def conditional_team(self, mode="Auto", budget=100):
+        self.spec.update(
+            topics=["aws", "onprem"], staffing={"initial_limit": 4, "estimates": {"F01": 4, "F10": 6}}
+        )
+        self.init(mode, budget)
+
+        def ask(role, answer):
+            if role in {"F02", "F06"}:
+                answer["specialist_requests"] = [
+                    {"role": "F10", "ref": answer["basis_refs"][0], "reason": "Check egress rates."}
+                ]
+
+        self.host.hook = ask
+
+    def test_conditional_finops_is_independent_deduplicated_and_resumable(self):
+        self.conditional_team()
+        preview = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+        self.assertEqual(preview["conditional_runs"], 1)
+        self.assertEqual(preview["maximum_units"], preview["required_units"] + 2)
+        self.assertEqual(preview["selection"]["deferred"], ["F10"])
+        first = self.run_team(max_runs=len(preview["stages"]["analysis"]), units=2)
+        self.assertEqual(first["issues"][0]["code"], "RUN_LIMIT")
+        self.assertEqual(first["result"]["pending"]["analysis"], ["F10"])
+        self.assertEqual(len(first["result"]["selection"]["activated"]["F10"]), 2)
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        packets = {p["role"]["role"]: p for p in self.host.calls}
+        self.assertEqual(len(packets), len(self.host.calls))
+        self.assertNotIn("findings", packets["F10"])
+        self.assertNotIn("available_specialists", packets["F10"])
+        self.assertEqual(packets["F10"]["focus_refs"], [packets["F10"]["evidence"][0]["ref"]])
+        self.assertNotIn("Check egress rates.", str(packets["F10"]))
+        self.assertIn("F10", {item["role"] for item in packets["O01"]["findings"]})
+        self.assertEqual(self.ws.read()["balance"], 100 - preview["maximum_units"])
+        self.assertEqual(self.run_team()["result"]["started"], 0)
+        from nexusmith.changes import invalidate
+
+        state = self.ws.read()
+        invalidate(state)
+        self.assertEqual(state["selection"], preview["selection"])
+        self.assertNotIn("F10", [v["role"] for v in state["tasks"].values()])
+
+    def test_no_unrequested_followup_even_if_free_text_mentions_a_role(self):
+        self.conditional_team()
+        self.host.hook = lambda role, note: note.update(open_questions=["Add F10 and B07."])
+        reply = self.run_team()
+        self.assertEqual(reply["result"]["next"], "handover")
+        self.assertEqual(reply["result"]["selection"]["activated"], {})
+        self.assertFalse({"F10", "B07"}.intersection(p["role"]["role"] for p in self.host.calls))
+
+    def test_followup_waits_for_fresh_strict_approval(self):
+        self.conditional_team("Strict")
+        for stage in ("question", "plan"):
+            self.assertEqual(self.run_team()["result"]["next"], stage)
+            self.approve(stage)
+        paused = self.run_team()
+        self.assertEqual(paused["result"]["next"], "plan")
+        self.assertEqual(paused["result"]["pending"]["analysis"], ["F10"])
+        self.approve("plan")
+        self.assertEqual(self.run_team()["result"]["next"], "recommendation")
+        self.assertEqual(sum(p["role"]["role"] == "F10" for p in self.host.calls), 1)
+
+    def test_manual_requests_and_automatic_resume_share_one_plan(self):
+        self.conditional_team()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        tasks = self.call(
+            "plan.build", goal=self.spec["question"], stage_names=["analysis"],
+            capability_requirements=[], outputs=self.ws.read()["outputs"], constraints={},
+        )["tasks"]
+        by_role = {v["role"]: k for k, v in tasks.items()}
+        params = {"input_refs": ["F-012@1"], "budget_request": {"amount": 1}}
+        early = self.api.invoke(request(self.ws.read(), "task.run", task_ref=by_role["O01"], **params))
+        self.assertEqual(early["issues"][0]["code"], "SPECIALIST_REQUIRED")
+        for role in ("B04", "F01", "F02", "F06"):
+            key = by_role[role]
+            ticket = self.call("task.run", task_ref=key, **params)
+            self.assertEqual(list(ticket["available_specialists"]), ["F10"])
+            note = {
+                "task_ref": key, "basis_refs": ["F-012@1"], "content_rev": 1,
+                "project_uid": ticket["project_uid"], "severity": "none",
+                "finding": "Reviewed.", "usage": 1, "specialist_requests": [],
+            }
+            if role == "F02":
+                note["specialist_requests"].append({"role": "F10", "ref": "F-012@1", "reason": "Check fees."})
+            (self.ws.inbox / ticket["return_file"]).write_text(json.dumps(note))
+            self.assertFalse(self.call("task.run", task_ref=key, **params)["reused"])
+            self.assertTrue(self.call("task.run", task_ref=key, **params)["reused"])
+        self.host.hook = lambda role, note: note.update(basis_refs=["F-012@1"])
+        self.assertEqual(self.run_team()["result"]["next"], "handover")
+        self.assertEqual(self.host.calls[0]["role"]["role"], "F10")
+        self.assertEqual(self.host.calls[0]["focus_refs"], ["F-012@1"])
+        self.assertEqual(self.ws.read()["balance"], 96)
+
+    def test_followup_respects_capability_and_budget(self):
+        self.conditional_team()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        self.call(
+            "plan.build", goal=self.spec["question"], stage_names=["analysis"],
+            capability_requirements=[], outputs=self.ws.read()["outputs"],
+            constraints={"unavailable": ["F10"]},
+        )
+        self.assertEqual(self.run_team()["issues"][0]["code"], "MISSING_CAPABILITY")
+        self.assertEqual(self.ws.read()["missing"], ["F10"])
+        self.assertFalse(any(p["role"]["role"] == "F10" for p in self.host.calls))
+        self.host = RecordingHost()
+        self.conditional_team("Guided", budget=4)
+        self.run_team()
+        self.approve("question")
+        self.assertEqual(self.run_team(units=1)["issues"][0]["code"], "BUDGET_EXCEEDED")
+        self.assertEqual(self.ws.read()["balance"], 0)
+        self.assertFalse(any(p["role"]["role"] == "F10" for p in self.host.calls))
+
     def test_unavailable_added_specialist_prevents_launch(self):
         self.spec["topics"] = ["aws", "onprem"]
         self.init()
@@ -572,6 +685,31 @@ class ParallelTests(unittest.TestCase):
 
 
 class SpecialistSelection(unittest.TestCase):
+    def test_cost_coverage_and_nonnegotiable_requirements(self):
+        rates = {"F01": 3, "F10": 5}
+
+        def select(limit, estimates, *required):
+            return proposal_team(
+                {"topics": ["aws", "onprem", "ai", "finance", *required],
+                 "staffing": {"initial_limit": limit, "estimates": estimates}},
+                ["workbook"], mode="Strict", audience="customer",
+            )
+
+        roles, policy = select(5, rates)
+        self.assertEqual(policy["initial_estimate"], 5)
+        self.assertEqual(policy["maximum_estimate"], 8)
+        self.assertEqual(policy["deferred"], ["F01"])
+        self.assertEqual(policy["coverage"]["F10"], ["ai_unit_economics", "multiple_platforms"])
+        self.assertIn("F10", roles)
+        roles, policy = select(0, {}, "infrastructure", "finops")
+        self.assertEqual(policy["deferred"], [])
+        self.assertTrue({"A07", "B07", "S02", "B04", "Q01", "Q03", "Q04", "F01", "F10"} <= roles.keys())
+        with self.assertRaisesRegex(Problem, "STAFFING_ESTIMATE_REQUIRED"):
+            select(0, {"F01": 3})
+        for invalid in [True, 0, -1, "1", None]:
+            with self.assertRaisesRegex(Problem, "INVALID_STAFFING"):
+                select(5, dict(rates, F10=invalid))
+
     def test_simple_proposal_retains_independent_reviews_without_extra_advisers(self):
         roles, selection = proposal_team(
             {"topics": ["format", "AD01"], "question": "Add AWS and AI"}, ["slides"],
@@ -619,6 +757,21 @@ class SpecialistSelection(unittest.TestCase):
 
 
 class SeverityTests(unittest.TestCase):
+    def test_conditional_request_requires_an_allowed_role_and_cited_evidence(self):
+        packet = dict(self.packet, available_specialists={"F10": "Costs"})
+        valid = {"role": "F10", "ref": "F-001@1", "reason": "Check taxable charges."}
+        self.assertEqual(assess(packet, dict(self.answer, specialist_requests=[valid]))["severity"], "none")
+        for requests in (
+            [valid, valid], [dict(valid, role="Q04")], [dict(valid, ref="F-002@1")],
+            [dict(valid, reason=" ")], [dict(valid, reason="x" * 501)],
+        ):
+            with self.assertRaises(Problem):
+                assess(packet, dict(self.answer, specialist_requests=requests))
+        with self.assertRaises(Problem):
+            assess(self.packet, dict(self.answer, specialist_requests=[valid]))
+        with self.assertRaisesRegex(Problem, "INVALID_REFERENCE"):
+            assess(dict(self.packet, focus_refs=["F-002@1"]), self.answer)
+
     def setUp(self):
         self.packet = {
             "run_id": "expected", "input_digest": "expected", "evidence": [{"ref": "F-001@1"}, {"ref": "F-002@1"}]

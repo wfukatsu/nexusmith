@@ -44,6 +44,29 @@ nexusmith parallel "$work/project" --host codex --dry-run
 
 `pending_runs` は未提出の担当数、`required_units` はその数に `--units-per-run` を掛けた値です。再試行は含みません。単位はローカルの予算枠です。各役の起動には従来の権限・上限・承認が適用され、必須担当が不足した場合は停止します。再開時は保存済みの編成を使います。旧版で作った計画では選定理由が `null` になります。
 
+### 追加の助言に使う費用を調整する
+
+初回に呼ぶ助言役を絞る場合は案件 JSON の最上位に `staffing` を加えます。次の例は入力の一部です。省略すると従来の `proposal@1` を使います。
+
+```json
+{
+  "topics": ["aws", "onprem", "finance"],
+  "staffing": {"initial_limit": 4, "estimates": {"F01": 4, "F10": 7}}
+}
+```
+
+`proposal@2` は、明示指定のない基盤戦略 F01 と FinOps F10 が条件から追加されるときだけ、最初に呼ぶかどうかを選びます。成果物の必須担当、明示した役、データ移行、法務・安全、反証・独立検証を削りません。`initial_limit` は追加助言だけに使う初回の目安で、0以上の整数です。`estimates` は同じ単位の正の整数で与えます。対象役の見積が欠けると `STAFFING_ESTIMATE_REQUIRED` で停止します。金額や品質をモデルが予測する機能はありません。
+
+上限内で担当できる「役と条件」の組数を最大にし、同数なら見積合計が小さい順、さらに同じなら役 ID 順に選びます。例では F01 が初回、F10 が必要時のみです。`selection.coverage` で対象条件、`initial_estimate` と `maximum_estimate` で追加助言の初回と全候補の見積合計を確認できます。これらの見積は実行予算と別に管理します。`parallel --dry-run` の `conditional_runs` は追加の可能性がある回数、`maximum_units` はその分も含む未実行分の予算枠です。
+
+初回の分析役は `available_specialists` の候補から、判断に影響する未解決事項がある役だけを `specialist_requests` に記録します。手動の `task.run` でも候補があるときはこの欄が必要です。依頼がなければ空配列を返します。
+
+```json
+{"specialist_requests": [{"role": "F10", "ref": "F-012@1", "reason": "Clarify conflicting export charges."}]}
+```
+
+参照は回答の `basis_refs` に含めます。初回分析がすべてそろった時点で、同じ役への依頼をまとめて1回だけ追加します。`selection.deferred` は当初の候補、`selection.activated` は採用した依頼と理由です。追加役は `focus_refs` の原典をすべて調べて引用します。他の分析役の結論や依頼理由は渡しません。追加役からの再増員はできません。Strict は変更後の計画を再承認するまで停止します。必要な権限・予算・担当が確保できない場合は統合に進みません。原典の訂正で分析が無効になったら追加の依頼も取り消し、新しい根拠で再判定します。
+
 ### 修正と再検証
 
 `nexusmith status "$work/project"` の `objections` で指摘の履歴を確認します。数値は従来の `preview`、文章は `revise` を使います。文章の変更案は `title`、`flow`、`pass`、`fail`、`alternative`、`challenge`、`next` のうち変更対象だけを記載した JSON です。
@@ -331,7 +354,7 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 
 ## P2　専門家の評価と架空案件の測定（N22・N26）
 
-改訂した28役のうち A03・A06・AD02・B04・B07・I01・I06 は第3版、残り21役は第2版です。データ分析 D04 と DevSecOps S06 は従来の第2版を維持しています。財務では総保有費用と増分、空いた時間と実際に減る支出、再試行と課金の単位を区別します。IT 戦略と資産計画では、本番の書き込みを始める前に重複防止の独立試験を求めます。改訂前に `nexusmith roles --guides` の出力を保存し、[旧版の採点手順](quality.md)で比較してください。旧版の採点を新版に引き継ぐことはできません。
+最新版は `nexusmith roles --guides` で確認します。今回改訂した11役では、財務 B04 が第6版、営業 B03 が第5版、A06・I01 が第4版、AD01・AD07・AD08・B01・F02・Q02・T05 が第3版です。成功時だけの見積から、再試行成功時の課金や追加料金を断定しません。財務は初期投資を引く前の累計キャッシュフローと純利益を区別します。改訂前に手順を保存し、[旧版の採点手順](quality.md)で比較してください。旧版の採点を新版に引き継ぐことはできません。
 
 `benchmark-suite --host codex --model MODEL --jobs 2 --max-runs 4 --out NEW_DIR` は架空課題を1役1セッションで評価します。既定の計画は全83役を1回ずつです。`--roles A01 B07`、`--repeat 2` で限定できます。同じ引数に `--resume` を追加すると保存済みの回答を再利用し、指定した回数を上限に残りを実行します。再開のたびに上限を適用し、失敗した試行も課金の可能性があります。
 

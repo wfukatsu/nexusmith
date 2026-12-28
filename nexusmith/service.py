@@ -14,7 +14,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from . import assurance, handover
+from . import assurance, handover, staffing
 from .brief import (
     Problem,
     compute,
@@ -263,7 +263,10 @@ def plan(s, r):
         s["brief"], r["outputs"], requirements=r["capability_requirements"],
         mode=s["mode"], audience=s["audience"],
     )
-    missing = sorted(set(r["constraints"].get("unavailable", [])) & assignments.keys())
+    unavailable = set(r["constraints"].get("unavailable", []))
+    missing = sorted(unavailable & assignments.keys())
+    if unavailable.intersection(selection.get("deferred", [])):
+        selection["unavailable"] = sorted(unavailable.intersection(selection["deferred"]))
     s["tasks"] = {
         f"TSK-{i:03}@{s['workflow_count']}": dict(role=role, **details)
         for i, (role, details) in enumerate(assignments.items(), 1)
@@ -279,6 +282,8 @@ def plan(s, r):
 def register_note(s, key, note):
     """Commit a validated manual or host result exactly once in this transaction."""
     require(key not in s["submissions"], "ALREADY_SUBMITTED", key, "conflict")
+    if "specialist_requests" in note:
+        staffing.check_requests(staffing.candidates(s, s["tasks"][key]["role"]), note)
     if s["tasks"][key]["role"] == "B07":
         from .playbooks import validate_referral
 
@@ -286,6 +291,7 @@ def register_note(s, key, note):
     s["run_count"] = s.get("run_count", len(s["submissions"])) + 1
     note.update(role=s["tasks"][key]["role"], run_ref=f"RUN-{s['run_count']:03}@{s['workflow_count']}")
     s["submissions"][key] = note
+    staffing.extend(s)
     if note["severity"] in ("major", "critical"):
         for issue in blocking_issues(s):
             if issue["task_ref"] == key:
@@ -318,6 +324,14 @@ def task(workspace, s, r):
     refs = set(r["input_refs"])
     require(refs and refs <= {v["ref"] for v in report["rows"].values()}, "INVALID_REFERENCE")
     ticket = s["tasks"][key]
+    options = staffing.candidates(s, ticket["role"])
+    focus = staffing.focus_refs(s, ticket["role"])
+    require(set(focus) <= refs, "INVALID_REFERENCE")
+    if (s.get("selection") or {}).get("deferred"):
+        from .specialists import stage
+
+        if stage(ticket["role"]) != "analysis":
+            require(not staffing.pending_analysis(s), "SPECIALIST_REQUIRED")
     if ticket["role"] in ("Q03", "Q04"):
         require_verified_draft(workspace, s)
     suffix = "-" + s["bundle"]["directory"] if ticket["role"] in ("Q03", "Q04") else ""
@@ -326,6 +340,8 @@ def task(workspace, s, r):
         return {
             "task": ticket,
             "guide": playbook(ticket["role"]),
+            **({"available_specialists": options} if options else {}),
+            **({"focus_refs": focus} if focus else {}),
             "return_file": filename,
             "content_rev": s["content_rev"],
             "project_uid": s["project_uid"],
@@ -337,12 +353,14 @@ def task(workspace, s, r):
         note.keys()
         == {"task_ref", "basis_refs", "finding", "severity", "usage", "project_uid", "content_rev"}
         | ({"counsel"} if ticket["role"] == "B07" else set())
+        | ({"specialist_requests"} if options else set())
         and note["task_ref"] == key
         and note["project_uid"] == s["project_uid"]
         and note["content_rev"] == s["content_rev"]
         and phrase(note["finding"], 4000)
         and note["basis_refs"]
         and set(note["basis_refs"]) <= refs
+        and set(focus) <= set(note["basis_refs"])
         and note["severity"] in {"none", "minor", "major", "critical"}
         and type(note["usage"]) is int
         and 0 <= note["usage"] <= budget["amount"]
@@ -763,6 +781,7 @@ class Service:
             ref = f"DEC-{len(s['decisions']) + 1:03}@1"
             s["decisions"].append({"ref": ref, "decision": r, "actor": os.getuid()})
             s["content_rev"] += 1
+            staffing.reset(s)
             s.update(confirmations={}, package=None, review=None, executions={}, submissions={})
             return {"decision_ref": ref}, True
         if a == Action.PRODUCE:

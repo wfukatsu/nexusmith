@@ -123,6 +123,12 @@ def inputs(state, task_ref, report, files=None):
     }
     if spec.get("roadmap"):
         packet["roadmap"] = spec["roadmap"]
+    from .staffing import candidates, focus_refs
+
+    if options := candidates(state, ticket["role"]):
+        packet["available_specialists"] = options
+    if focus := focus_refs(state, ticket["role"]):
+        packet["focus_refs"] = focus
     if "strategy_comparison" in report:
         packet["strategy_comparison"] = report["strategy_comparison"]
     if phase in ("synthesis", "challenge") and state.get("dissent"):
@@ -240,6 +246,18 @@ def output_schema(packet, *, enumerate_refs=False):
         fields["counsel"] = {
             "type": "object", "properties": referral, "required": list(referral), "additionalProperties": False
         }
+    if options := packet.get("available_specialists"):
+        fields["specialist_requests"] = {
+            "type": "array",
+            "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["role", "ref", "reason"],
+                "properties": {
+                    "role": {"type": "string", "enum": sorted(options)},
+                    "ref": reference, "reason": {"type": "string"},
+                },
+            },
+        }
     return {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
 
 
@@ -253,6 +271,11 @@ def validated(packet, output):
         "INVALID_REFERENCE",
     )
     require(phrase(output["finding"], 4000), "INVALID_SPECIALIST_RESULT")
+    require(set(packet.get("focus_refs", [])) <= set(refs), "INVALID_REFERENCE")
+    if packet.get("available_specialists"):
+        from .staffing import check_requests
+
+        check_requests(packet["available_specialists"], output)
     if packet.get("role", {}).get("role") == "B07":
         from .playbooks import validate_referral
 
@@ -464,6 +487,14 @@ class Host:
 
     def run(self, packet, cancelled):
         instructions = [SYSTEM, DIRECTIONS[packet["stage"]]]
+        if packet.get("focus_refs"):
+            instructions.append("Independently assess every focus_ref and include all of them in basis_refs.")
+        if packet.get("available_specialists"):
+            instructions.append(
+                "Return an empty specialist_requests list unless a material unresolved issue needs "
+                "an available specialist. For each needed role cite a ref in basis_refs and explain "
+                "the decision impact. Do not request a role just because it is available."
+            )
         if packet.get("recheck"):
             instructions.append(
                 "Recheck each previous objection against this revision. Retain any unresolved defect in concerns. Explain your conclusion for each objection in finding."

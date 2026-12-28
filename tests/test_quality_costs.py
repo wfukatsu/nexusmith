@@ -38,12 +38,34 @@ class EvidenceGuides(unittest.TestCase):
             with self.subTest(role=role):
                 guide, prompt = assignment(role)
                 self.assertEqual(guide, guides[role])
-                third = {"A03", "A06", "AD02", "B04", "B07", "I01", "I06"}
-                self.assertEqual(guide["id"], role + ("@3" if role in third else "@2"))
+                third = {"A03", "AD01", "AD02", "AD07", "AD08", "B01", "B07", "F02", "I06", "Q02", "T05"}
+                versions = {"A06": 4, "B03": 5, "I01": 4, "B04": 6}
+                expected_version = versions.get(role, 3 if role in third else 2)
+                self.assertEqual(guide["id"], f"{role}@{expected_version}")
                 self.assertIn(check, guide["check"])
                 self.assertIn(check, prompt)
         self.assertIn("counsel", guides["B07"]["referral"])
         self.assertEqual(guides["A01"]["id"], "A01@1")
+
+    def test_investment_milestones_do_not_assume_retry_pricing(self):
+        guide, prompt = assignment("I01")
+        self.assertEqual(guide["id"], "I01@4")
+        for rule in ("retry may qualify", "attempt charges as unknown", "cost owner at each milestone"):
+            self.assertIn(rule, prompt)
+
+    def test_disputed_claims_require_bounded_evidence(self):
+        for role in ("A06", "AD07", "B01", "B03", "B04", "F02", "Q02", "T05"):
+            self.assertIn("sample membership", assignment(role)[1])
+        for role in ("Q02", "AD08", "B03", "B04"):
+            self.assertIn("remediation unknown", assignment(role)[1])
+        for role, check in {
+            "AD01": "decision authority separately",
+            "B03": "as hypotheses unless confirmed",
+            "B04": "multiple events per request",
+        }.items():
+            self.assertIn(check, assignment(role)[1])
+        self.assertIn("nonnegative volumes", assignment("B04")[1])
+        self.assertIn("(C - I) / I", assignment("B04")[1])
 
     def test_live_entry_requires_prevention_before_any_side_effect(self):
         for role in ("I01", "I06"):
@@ -132,7 +154,12 @@ class BenchmarkCosts(unittest.TestCase):
         sheet = decode((pack / "ratings.json").read_bytes())
         self.assertEqual(list(sheet), ["old"])
         self.assertEqual(sheet["old"]["answer_digest"], digest(self.old))
-        self.assertEqual(decode((pack / "answers.json").read_bytes())["answers"]["old"]["answer"], ANSWER)
+        packet = decode((pack / "answers.json").read_bytes())
+        self.assertEqual(packet["answers"]["old"]["answer"], ANSWER)
+        self.assertEqual(list(packet["guides"]), ["B04"])
+        self.assertEqual(packet["guides"]["B04"]["check"], archived["check"])
+        self.assertEqual(packet["guides"]["B04"]["procedure"], archived["procedure"])
+        self.assertNotIn("model", packet["guides"]["B04"])
         page = (pack / "review.html").read_text()
         self.assertIn(archived["check"], page)
         self.assertNotIn('"model":', page)
