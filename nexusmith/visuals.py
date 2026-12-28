@@ -53,6 +53,10 @@ def difference(report):
         tests = report["criteria"]
         selected = next((key for key, status in tests.items() if status == "fail"), next(iter(tests)))
         left, right = rows[selected]["inputs"]
+    return _gap(rows, left, right)
+
+
+def _gap(rows, left, right):
     a, b = rows[left], rows[right]
     if (a["unit"], a["tax"]) != (b["unit"], b["tax"]) or None in (a["exact"], b["exact"]):
         return None
@@ -62,6 +66,23 @@ def difference(report):
                   or display(amount(a), a["unit"]) == display(amount(b), b["unit"])):
         return None
     return (left, right), display(value, a["unit"]), f"{a['label']} − {b['label']}", TAX[a["tax"]]
+
+
+def criterion_gap(rows, key):
+    """Compare each test with its own target, independent of offer ranking."""
+    left, right = rows[key]["inputs"]
+    gap = _gap(rows, left, right)
+    if not gap:
+        return "Unverified" if rows[key]["exact"] is None else "See comparison"
+    a, b = rows[left], rows[right]
+    if amount(a) == amount(b):
+        return "At target"
+    value = gap[1].removeprefix("-")
+    if value == "1 units":
+        value = "1 unit"
+    if a["unit"] in RATIO_UNITS:
+        value = value.removesuffix("%") + " pp"
+    return value + (" above" if amount(a) > amount(b) else " below")
 
 
 def _difference_labels(report, keys, value):
@@ -107,7 +128,7 @@ def chart(rows, metrics):
     return "comparison"
 
 
-def illustrate(spec, report, section, content, prefix, box, label, accent):
+def illustrate(spec, report, section, content, prefix, box, label, accent, *, prior_design=False):
     """Use native objects throughout. No embedded files, externally sourced icons or bitmaps."""
     if spec.get("profile") == "technical":
         return False
@@ -116,8 +137,9 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
     criteria = list(report["criteria"])
     basis = criteria + (metrics if report.get("comparison") else [])
 
-    def mark(key, kind, sources, x, y, w, h, color, shape=MSO_SHAPE.RECTANGLE, text=None, size=14):
-        name = "visual." + prefix + key
+    def mark(key, kind, sources, x, y, w, h, color, shape=MSO_SHAPE.RECTANGLE, text=None, size=14,
+             steps=()):
+        name = "flow" if key == "flow" else "visual." + prefix + key
         if text is None:
             obj = box(name, x, y, w, h, color, shape)
         else:
@@ -128,6 +150,8 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
             "rights": "Original shapes; no external assets",
             "basis": [{k: rows[i][k] for k in ("ref", "unit", "tax", "exact")} for i in sources],
         }
+        if steps:
+            metadata["flow_indices"] = list(steps)
         obj._element.nvSpPr.cNvPr.set("descr", json.dumps(metadata, sort_keys=True))
 
     if section == "Strategy comparison":
@@ -160,14 +184,19 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
         if delta:
             keys, value, _, tax = delta
             headline, caption = _difference_labels(report, keys, value)
-            mark("difference", "difference", keys, 8.19, 2.28, 4.36, .82, accent, text=headline,
+            tint = "AA3B21" if not prior_design and report["verdict"] == "fail" else accent
+            mark("difference", "difference", keys, 8.19, 2.28, 4.36, .82, tint, text=headline,
                  size=24 if width(headline) <= 18 else 18 if width(headline) <= 28 else 15)
             mark("operands", "difference", keys, 8.19, 3.17, 4.36, 1.03, INK, text=caption,
                  size=14 if max(map(width, caption.splitlines())) <= 36 else 11)
             if tax:
                 mark("tax", "difference", keys, 8.19, 4.30, 4.36, .43, accent, text=tax)
-        else:
+        elif prior_design:
             mark("decision", "decision", basis, 9.32, 2.47, 1.9, 1.9, accent, MSO_SHAPE.DIAMOND)
+        else:
+            mark("decision", "decision", basis, 8.19, 2.57, 4.36, 1.5, accent,
+                 text={"unknown": "Decision pending", "pass": "Criteria met",
+                       "fail": "Criteria not met"}[report["verdict"]], size=24)
         return True
 
     if section == "Key estimates":
@@ -195,11 +224,15 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
                     # A separate scale for each metric keeps unlike units out of the same chart.
                     for test in criteria:
                         actual, limit = rows[test]["inputs"]
-                        if (actual != key or rows[test]["op"] not in ("lt", "le")
+                        supported = ("lt", "le") if prior_design else ("lt", "le", "gt", "ge")
+                        if (actual != key or rows[test]["op"] not in supported
                                 or None in (rows[key]["exact"], rows[limit]["exact"])
+                                or (not prior_design and rows[key]["unit"] != rows[limit]["unit"])
                                 or amount(rows[key]) < 0 or amount(rows[limit]) <= 0):
                             continue
                         refs = [key, limit, test]
+                        if not prior_design and report["criteria"][test] == "fail" and not chosen:
+                            emphasis = "AA3B21"
                         factor = 3.32 / max(float(amount(rows[key])), float(amount(rows[limit])))
                         mark(key+".rail", "threshold", refs, x+.22, 4.55, 3.32, .20, "C5DBDA")
                         mark(key+".actual", "threshold", refs, x+.22, 4.55,
@@ -209,7 +242,8 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
                         mark(key+".limit-label", "threshold", refs, x+.22, 5.02, 3.37, .58, fg,
                              text=rows[limit]["label"]+" · "+rows[limit]["display"], size=11)
                         break
-                label(key, value, x+.22, 3.37, 3.38, .75, 20 if width(value) < 19 else 13, emphasis, True)
+                size = 26 if width(value) <= 13 else 20 if width(value) < 19 else 13
+                label(key, value, x+.22, 3.37, 3.38, .75, size, MINT if chosen else INK, True)
                 continue
             y = 2.1 + i * 1.51
             box(prefix + key + ".panel", .75, y, 11.82, 1.34, INK if chosen else PALE)
@@ -235,6 +269,16 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
         for i, (key, title, body) in enumerate(content):
             y = 2.1 + i * 1.51
             if section == "Decision criteria":
+                if not prior_design:
+                    color = {"pass": accent, "fail": "AA3B21", "unknown": "80530B"}[report["criteria"][key]]
+                    box(prefix + key + ".panel", .75, y, 11.82, 1.34, PALE)
+                    box(prefix + key + ".divider", 9.23, y+.22, .02, .9, "C3D8D8")
+                    label(key+".title", title, 1, y+.07, 8.03, .45, 16 if width(title) < 55 else 13, INK, True)
+                    label(key, body, 1, y+.53, 8.03, .73, 14 if width(body) < 88 else 11, INK)
+                    text = criterion_gap(rows, key)
+                    mark(key, "decision", [key, *rows[key]["inputs"]], 9.5, y+.1, 2.9, 1.14, color,
+                         text=text, size=19 if width(text) <= 16 else 14 if width(text) <= 30 else 11)
+                    continue
                 kind, source, shape = "decision", [key, *rows[key]["inputs"]], MSO_SHAPE.DIAMOND
                 color = accent if report["criteria"][key] == "pass" else "B55231"
             else:
@@ -254,7 +298,20 @@ def illustrate(spec, report, section, content, prefix, box, label, accent):
         mark("response", "action", basis, 6.41, 3.28, .49, .48, accent, MSO_SHAPE.RIGHT_ARROW)
         key, title, body = content[2]
         label(key+".title", title, .75, 5.24, 11.82, .38, 14, accent, True)
-        label(key, body, .75, 5.7, 11.82, .91, 19 if width(body) < 77 else 13, INK, True)
+        if prior_design:
+            label(key, body, .75, 5.7, 11.82, .91, 19 if width(body) < 77 else 13, INK, True)
+            return True
+        steps = spec["flow"]
+        stride = 12.22 / len(steps)
+        for i, step in enumerate(steps):
+            x = .75 + i * stride
+            if i:
+                mark(f"arrow-{i}", "link", [], x-.32, 6.06, .24, .26, accent,
+                     MSO_SHAPE.RIGHT_ARROW, steps=(i-1, i))
+            box(prefix+f"step-{i}.panel", x, 5.71, stride-.4, .99, PALE)
+            size = 15 if width(step) < 10 * (stride-.6) else 12 if width(step) < 20 * (stride-.6) else 10
+            mark(f"step-{i}" if i else "flow", "step", [], x+.11, 5.73, stride-.62, .95,
+                 INK, text=step, size=size, steps=(i,))
         return True
     return False
 
@@ -263,7 +320,9 @@ def graphics(deck):
     items = {}
     for number, slide in enumerate(deck.slides, 1):
         for shape in slide.shapes:
-            if shape.name.startswith("visual."):
+            if shape.name.startswith("visual.") or (
+                shape.name == "flow" and shape._element.nvSpPr.cNvPr.get("descr")
+            ):
                 require(shape.name not in items, "AMBIGUOUS_ELEMENT", shape.name)
                 items[shape.name] = (number, shape)
     return items

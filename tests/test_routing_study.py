@@ -6,7 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from nexusmith.brief import Problem, decode, encoded, proposal_team
+from nexusmith.brief import Problem, compute, decode, encoded, proposal_team
+from tests.advice_study import exact
 from tests.routing_cases import intake, selection
 from tests.routing_study import ARMS, analyze, exercise, protocol, request
 from tests.test_decision_reconciliation import independent
@@ -66,6 +67,113 @@ class RoutingStudy(unittest.TestCase):
                     result = independent(field, rows)
                 self.assertEqual(item["value"], result)
 
+    @patch("tests.routing_study.Host")
+    def test_stress_inputs_route_only_affected_topics(self, host):
+        baseline = protocol(portfolio=True)
+        plan = protocol(sensitivity=True)
+        expected = {"dispatch": ["F10"], "returns": ["D04"], "warranty": ["D04", "F10"]}
+        self.assertEqual(plan["cases"].keys(), expected.keys())
+        for name, extra in expected.items():
+            self.assertEqual(plan["cases"][name], baseline["cases"][name])
+            self.assertEqual(plan["panels"][name]["first"], baseline["panels"][name]["first"])
+            self.assertEqual(plan["panels"][name]["follow"], extra)
+            self.assertEqual(plan["panels"][name]["factors"], ["decision_reversal"])
+        with self.assertRaisesRegex(Problem, "CONFLICTING_STUDIES"):
+            protocol(portfolio=True, sensitivity=True)
+        host.assert_not_called()
+
+    def test_reference_order_does_not_depend_on_the_number_of_digits(self):
+        expected = protocol(portfolio=True)["cases"]["exchange"]["key"]["capacity"]
+        self.assertEqual(expected["refs"], ["F9", "F10"])
+        for refs in [["F9", "F10"], ["F10", "F9"]]:
+            self.assertTrue(exact(dict(expected, refs=refs, detail="Checked"), expected))
+        for refs in [["F9"], ["F10", "F10"], ["F9", "F10", "F9"], ["F9", "F11"]]:
+            self.assertFalse(exact(dict(expected, refs=refs, detail="Checked"), expected))
+
+    def test_alternatives_use_exact_operands_and_never_override_the_decision(self):
+        from tests.business_cases import planning_input
+
+        spec = planning_input("exchange", sensitivity=True)
+        nodes = spec["nodes"]
+
+        def plan():
+            return proposal_team(spec, [], mode="Auto", audience="internal")[1]
+
+        self.assertEqual(plan()["sensitivity_alerts"], {})
+        self.assertEqual(plan()["required_followup"], [])
+        for op, value, reversal in [
+            ("le", "5100", False), ("le", "5100.0001", True), ("lt", "5100", True),
+            ("ge", "5100", True), ("gt", "5100", False), ("eq", "5100", True),
+        ]:
+            nodes["CR-001"]["op"] = op
+            nodes["AS-001"]["value"] = value
+            self.assertEqual(plan()["required_followup"], ["F10"] if reversal else [])
+            self.assertEqual(compute(spec)["criteria"]["CR-001"], "pass" if op in ("le", "lt") else "fail")
+        nodes["AS-001"]["value"] = None
+        self.assertEqual(plan()["sensitivity_alerts"], {"CR-001": {"AS-001": "uncertain_alternative"}})
+        self.assertEqual(plan()["required_followup"], ["F10"])
+        self.assertEqual(proposal_team(spec, [], mode="Strict", audience="internal")[1]["required_followup"],
+                         ["D04", "F10"])
+
+    def test_sensitivity_requires_explicit_comparable_sources(self):
+        from tests.business_cases import planning_input
+
+        spec = planning_input("dispatch", sensitivity=True)
+        for invalid in (None, {}, {"CR-099": ["AS-001"]}, {"CR-001": []}, {"CR-001": "AS-001"},
+                        {"CR-001": ["AS-001"] * 2}, {"CR-001": ["CR-002"]}, {"CR-001": ["F-099"]}):
+            with self.assertRaisesRegex(Problem, "INVALID_SENSITIVITY"):
+                compute(dict(spec, staffing=dict(spec["staffing"], sensitivity=invalid)))
+        for key in ("F-001", "F-002", "F-003"):
+            with self.assertRaisesRegex(Problem, "INCOMPARABLE_SENSITIVITY"):
+                compute(dict(spec, staffing=dict(spec["staffing"], sensitivity={"CR-001": [key]})))
+        for field, value in (("scope", "customer"), ("tax", "including"), ("unit", "USD")):
+            nodes = dict(spec["nodes"])
+            nodes["AS-001"] = dict(nodes["AS-001"], **{field: value})
+            with self.assertRaisesRegex(Problem, "INCOMPARABLE_SENSITIVITY"):
+                compute(dict(spec, nodes=nodes))
+
+    @patch("tests.routing_study.Host")
+    def test_portfolio_has_mixed_gates_and_no_decision_leakage(self, host):
+        plan = protocol(portfolio=True)
+        expected = {
+            "exchange": ([320, 0, 0, 9000, 90, 5086], "adopt"),
+            "dispatch": ([319, 0, 0, 9333, 91, 5187], "reject"),
+            "returns": ([318, 1, 1, 9000, 92, 5299], "reject"),
+            "warranty": ([317, None, 0, 9000, 93, 5419], "hold"),
+            "renewal": ([170], "adopt"),
+            "storage": ([260], "reject"),
+        }
+        self.assertEqual(plan["cases"].keys(), expected.keys())
+        for name, case in plan["cases"].items():
+            values, result = expected[name]
+            self.assertEqual(case["decision"], result)
+            self.assertEqual([m["value"] for m in case["key"].values()], values)
+            panel = plan["panels"][name]
+            if len(values) == 6:
+                self.assertEqual(panel["adaptive"], ["A02", "B01", "B07", "F01"])
+                fee = case["key"]["charges"]
+                rows = case["facts"][fee["refs"][1]]["data"]
+                self.assertEqual(independent("charges", rows), values[-1])
+            else:
+                self.assertEqual(panel["adaptive"], [])
+            text, schema = request(plan, name, "solo", {})
+            packet = decode(text.splitlines()[-1].encode())
+            self.assertEqual(set(packet), {"facts", "assignment", "guide"})
+            self.assertEqual(set(schema["properties"]), {"decision", *case["key"]})
+
+        host.return_value.structured.side_effect = lambda text, *_: replay(plan, text)
+        exercise(self.out, live=True, portfolio=True)
+        result = analyze(self.out, check=True, portfolio=True)
+        self.assertEqual(result["all"]["unique"]["attempts"], 88)
+        self.assertEqual(result["by_complexity"]["basic"]["paired"], 4)
+        complex_cases = result["by_complexity"]["cross_functional"]
+        self.assertEqual(complex_cases["paired"], 8)
+        self.assertEqual(complex_cases["arms"]["fixed"]["notes"], 48)
+        self.assertEqual(complex_cases["arms"]["adaptive"]["notes"], 32)
+        self.assertEqual(complex_cases["arms"]["adaptive"]["exact"], 8)
+        self.assertEqual(complex_cases["arms"]["fixed"]["exact_notes"], 48)
+        with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+            analyze(self.out, check=True)
     def test_all_arms_and_reviewers_get_the_same_records(self):
         for name, case in self.plan["cases"].items():
             panel = self.plan["panels"][name]

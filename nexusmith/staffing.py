@@ -1,9 +1,11 @@
 """Opt-in estimates for supplemental advice. Execution quotas remain authoritative."""
 
 import re
+from fractions import Fraction
 from itertools import combinations
 
 from .brief import ROSTER, phrase, require
+from .ledger import BINARY
 
 INFRASTRUCTURE = {
     "F01": "cross-platform architecture",
@@ -37,7 +39,7 @@ REVIEWERS = {
 PAIRED_TOPICS = {
     "multiple_platforms", "ai_experiment", "platform_cutover", "service_economics"
 }
-ADAPTIVE_POLICIES = {"proposal@6", "proposal@7"}
+ADAPTIVE_POLICIES = {"proposal@6", "proposal@7", "proposal@8"}
 
 
 def supplemental_signals(requested, platforms, roadmap):
@@ -61,7 +63,7 @@ def supplemental_signals(requested, platforms, roadmap):
 def validate(policy, nodes=None):
     require(
         isinstance(policy, dict)
-        and policy.keys() - {"extended", "minimal", "evidence", "adaptive", "criterion_topics"}
+        and policy.keys() - {"extended", "minimal", "evidence", "adaptive", "criterion_topics", "sensitivity"}
         == {"initial_limit", "estimates"}
         and type(policy.get("extended", False)) is bool
         and type(policy.get("minimal", False)) is bool
@@ -96,6 +98,27 @@ def validate(policy, nodes=None):
             ),
             "INVALID_CRITERION_TOPICS",
         )
+    if "sensitivity" in policy:
+        variations = policy["sensitivity"]
+        require(
+            isinstance(variations, dict)
+            and variations
+            and variations.keys() <= policy.get("criterion_topics", {}).keys(),
+            "INVALID_SENSITIVITY",
+        )
+        for key, refs in variations.items():
+            require(
+                isinstance(refs, list)
+                and 1 <= len(refs) <= 20
+                and all(
+                    isinstance(ref, str)
+                    and re.fullmatch(r"(F|AS)-[0-9]{3,6}", ref)
+                    and ref in nodes
+                    for ref in refs
+                )
+                and len(set(refs)) == len(refs),
+                "INVALID_SENSITIVITY", key,
+            )
     if "evidence" in policy:
         evidence = policy["evidence"]
         require(
@@ -223,22 +246,53 @@ def _factors(rows, criteria, mode, customer):
     return factors
 
 
+def sensitivity_alerts(variations, rows):
+    """Check alternative observations without replacing the authoritative values."""
+    alerts = {}
+    for key, refs in sorted(variations.items()):
+        rule = rows[key]
+        original, limit = rule["inputs"]
+        bound = rows[limit]["exact"]
+        for ref in sorted(refs):
+            other = rows[ref]
+            require(
+                ref not in rule["inputs"]
+                and all(other[k] == rows[original][k] for k in ("unit", "tax", "scope")),
+                "INCOMPARABLE_SENSITIVITY", key,
+            )
+            if None in (rule["exact"], other["exact"], bound):
+                reason = "uncertain_alternative"
+            else:
+                alternative = BINARY["CR"][rule["op"]](Fraction(other["exact"]), Fraction(bound))
+                if alternative == rule["exact"]:
+                    continue
+                reason = "decision_reversal"
+            alerts.setdefault(key, {})[ref] = reason
+    return alerts
+
+
 def _assessment(spec, mode, audience):
     from .brief import compute
 
     rows = compute(spec)["rows"]
     criteria = [key for key in rows if key.startswith("CR-")]
     customer = audience == "customer" or spec.get("scope") == "customer"
-    factors = _factors(rows, criteria, mode, customer)
+    alerts = sensitivity_alerts(spec.get("staffing", {}).get("sensitivity", {}), rows)
+
+    def reasons(keys):
+        extra = {reason for k in keys for reason in alerts.get(k, {}).values()}
+        return _factors(rows, keys, mode, customer) + sorted(extra)
+
+    factors = reasons(criteria)
     mapping = spec.get("staffing", {}).get("criterion_topics", {})
     scoped = {}
     for topic in sorted({name for names in mapping.values() for name in names}):
         # An unassigned criterion continues to affect every topic. Complexity
         # remains global even when the calculations span different decisions.
         relevant = [k for k in criteria if k not in mapping or topic in mapping[k]]
-        local = _factors(rows, relevant, mode, customer)
+        local = reasons(relevant)
         scoped[topic] = [f for f in factors if f == "multiple_calculations" or f in local]
-    return factors, scoped
+    return factors, scoped, alerts
 
 
 def decision_factors(spec, mode, audience):
@@ -248,7 +302,7 @@ def decision_factors(spec, mode, audience):
 
 def adapt(policy, spec, mode, audience):
     """Reserve complementary reviewers for exposed decisions without enlarging wave one."""
-    factors, scoped = _assessment(spec, mode, audience)
+    factors, scoped, alerts = _assessment(spec, mode, audience)
     deferred = set(policy["deferred"])
     reserved = deferred.intersection(policy.get("evidence_reviews", {}))
     # Only broaden topics where the proposal already defines complementary expertise.
@@ -263,8 +317,21 @@ def adapt(policy, spec, mode, audience):
             topic: scoped.get(topic, factors)
             for topic in sorted(PAIRED_TOPICS.intersection(policy["initial_reviewers"]))
         }
+    version = "proposal@7" if scoped else "proposal@6"
+    if "sensitivity" in spec["staffing"]:
+        version = "proposal@8"
+        policy["sensitivity_alerts"] = alerts
+        policy["sensitivity_reviews"] = {}
+        for key, variants in alerts.items():
+            refs = {*spec["nodes"][key]["inputs"], *variants}
+            for topic in spec["staffing"]["criterion_topics"][key]:
+                reviewers = set(policy["initial_reviewers"][topic])
+                reviewers.update(r for r, topics in policy["coverage"].items() if topic in topics)
+                for role in sorted(reviewers):
+                    old = policy["sensitivity_reviews"].get(role, [])
+                    policy["sensitivity_reviews"][role] = sorted(refs.union(old))
     policy.update(
-        policy="proposal@7" if scoped else "proposal@6",
+        policy=version,
         decision_factors=factors,
         additional_reviews={r: sorted(topics) for r, topics in extra.items()},
         required_followup=sorted(reserved | extra.keys()),
@@ -287,7 +354,8 @@ def candidates(state, role):
 def focus_refs(state, role):
     """Bind intake evidence to the current revision and preserve peer requests."""
     policy = state.get("selection") or {}
-    assigned = policy.get("evidence_reviews", {}).get(role, [])
+    assigned = set(policy.get("evidence_reviews", {}).get(role, []))
+    assigned.update(policy.get("sensitivity_reviews", {}).get(role, []))
     refs = {f"{key}@{state['versions'][key]}" for key in assigned}
     return sorted(refs | {r["ref"] for r in policy.get("activated", {}).get(role, []) if "ref" in r})
 

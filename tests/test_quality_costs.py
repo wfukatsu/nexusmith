@@ -39,10 +39,10 @@ class EvidenceGuides(unittest.TestCase):
                 guide, prompt = assignment(role)
                 self.assertEqual(guide, guides[role])
                 versions = {
-                    3: "A04 B01 B07 D04 D05 D07 D11 D12 D13 F02 I02 I05 Q04 R02 S06 U02 U03",
-                    4: "A03 AD01 AD02 AD07 AD08 I06 Q02 T05",
-                    5: "A06 I01",
-                    6: "B03 B04",
+                    3: "A04 B01 B07 D04 D07 D11 D12 D13 F02 I02 Q04 R02 U02 U03",
+                    4: "A03 AD01 AD02 AD07 AD08 I05 Q02 S06 T05",
+                    5: "A06 D05 I06",
+                    6: "B03 B04 I01",
                 }
                 expected_version = next((n for n, ids in versions.items() if role in ids.split()), 2)
                 self.assertEqual(guide["id"], f"{role}@{expected_version}")
@@ -82,7 +82,7 @@ class EvidenceGuides(unittest.TestCase):
 
     def test_investment_milestones_do_not_assume_retry_pricing(self):
         guide, prompt = assignment("I01")
-        self.assertEqual(guide["id"], "I01@5")
+        self.assertEqual(guide["id"], "I01@6")
         for rule in ("retry may qualify", "attempt charges as unknown", "cost owner at each milestone"):
             self.assertIn(rule, prompt)
 
@@ -99,6 +99,35 @@ class EvidenceGuides(unittest.TestCase):
             self.assertIn(check, assignment(role)[1])
         self.assertIn("nonnegative volumes", assignment("B04")[1])
         self.assertIn("(C - I) / I", assignment("B04")[1])
+
+    def test_limited_observations_cannot_prove_universal_outcomes(self):
+        from nexusmith.playbooks import LIVE_ENTRY, LIVE_ENTRY_ROLES
+
+        guides = catalogue()
+        self.assertEqual(
+            {role for role, g in guides.items() if LIVE_ENTRY in g["procedure"]},
+            LIVE_ENTRY_ROLES,
+        )
+        for role in LIVE_ENTRY_ROLES:
+            prompt = assignment(role)[1]
+            self.assertIn("Finite tests cannot guarantee all failure paths", prompt)
+            self.assertIn("zero for ineligible requests", prompt)
+            self.assertIn("a stop condition", prompt)
+            self.assertNotIn("tests proving exactly", prompt)
+        for role, detail in {
+            "D01": "owner and pass criterion for every stage",
+            "D05": "unverified without settlement receipts",
+            "D10": "index locator and check date",
+            "S06": "zero effects for an ineligible request",
+        }.items():
+            prompt = assignment(role)[1]
+            self.assertIn(detail, prompt)
+            self.assertEqual(prompt.count("sample membership"), 1)
+        for role in ("D05", "D10"):
+            self.assertIn("neither proves nor disproves once-only settlement", assignment(role)[1])
+        for check in ("maturity assessment and staged roadmap", "a single-store baseline",
+                      "lose the acknowledgement", "retry and reconcile against settlement"):
+            self.assertIn(check, assignment("D01")[1])
 
     def test_live_entry_requires_prevention_before_any_side_effect(self):
         for role in ("I01", "I06"):

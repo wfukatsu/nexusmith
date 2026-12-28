@@ -32,7 +32,12 @@ LEAD = obj(
 )
 
 
-def protocol(*, scoped=False):
+def protocol(*, scoped=False, portfolio=False, sensitivity=False):
+    if portfolio or sensitivity:
+        from tests import business_cases
+
+        require(not scoped and not (portfolio and sensitivity), "CONFLICTING_STUDIES")
+        return business_cases.protocol(sensitivity=sensitivity)
     test_cases = cases()
     if scoped:
         # Recheck only the three preselected single-topic exposures. The fixed
@@ -73,14 +78,18 @@ def request(plan, name, label, rows):
                 for field, role in case["roles"].items()
                 if role in panel
             }
-        schema = LEAD
+        schema = (
+            plan["lead_schemas"][name]
+            if "lead_schemas" in plan
+            else plan["lead_schema"]
+        )
     else:
         (measure,) = [k for k, v in case["roles"].items() if label == v]
         payload.update(
             assignment="reviewer", guide=plan["guides"][label], measure=measure
         )
-        schema = ADVICE
-    return RULE + "\n" + encoded(payload).decode(), schema
+        schema = plan["advice_schema"]
+    return plan["instruction"] + "\n" + encoded(payload).decode(), schema
 
 
 def launch(plan, name, label, rows, host, folder):
@@ -201,8 +210,8 @@ def statistics(plan, groups):
     return out
 
 
-def analyze(out, *, check, scoped=False):
-    plan = protocol(scoped=scoped)
+def analyze(out, *, check, scoped=False, portfolio=False, sensitivity=False):
+    plan = protocol(scoped=scoped, portfolio=portfolio, sensitivity=sensitivity)
     require(
         digest(plan) == digest(decode((out / "protocol.json").read_bytes())),
         "STUDY_PROTOCOL_CHANGED",
@@ -222,6 +231,15 @@ def analyze(out, *, check, scoped=False):
             for h in MODELS
         },
     }
+    if portfolio:
+        from tests.business_cases import SIMPLE
+
+        result["by_complexity"] = {
+            key: statistics(
+                plan, {k: v for k, v in groups.items() if (k[0] in SIMPLE) == simple}
+            )
+            for key, simple in (("basic", True), ("cross_functional", False))
+        }
     dest = out / "summary.json"
     if check:
         require(
@@ -233,12 +251,12 @@ def analyze(out, *, check, scoped=False):
     return result
 
 
-def exercise(out, *, live=False, scoped=False):
+def exercise(out, *, live=False, scoped=False, portfolio=False, sensitivity=False):
     require(live, "LIVE_OPT_IN_REQUIRED")
     require(
         not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied"
     )
-    plan = protocol(scoped=scoped)
+    plan = protocol(scoped=scoped, portfolio=portfolio, sensitivity=sensitivity)
     for h, m in MODELS.items():
         Host(h, m).check()
     out.mkdir(mode=0o700, exist_ok=False)
@@ -250,7 +268,7 @@ def exercise(out, *, live=False, scoped=False):
             ]
             for j in jobs:
                 j.result()
-    analyze(out, check=False, scoped=scoped)
+    analyze(out, check=False, scoped=scoped, portfolio=portfolio, sensitivity=sensitivity)
 
 
 if __name__ == "__main__":
@@ -259,16 +277,26 @@ if __name__ == "__main__":
     location.add_argument("--out", type=Path)
     location.add_argument("--check", type=Path)
     parser.add_argument("--live", action="store_true")
-    parser.add_argument(
+    study = parser.add_mutually_exclusive_group()
+    study.add_argument(
+        "--sensitivity", action="store_true", help="Test alternative intake values on three decisions"
+    )
+    study.add_argument(
+        "--portfolio",
+        action="store_true",
+        help="Evaluate simple and cross-functional cases",
+    )
+    study.add_argument(
         "--scoped", action="store_true", help="Repeat the three single-topic cases"
     )
     args = parser.parse_args()
     os.umask(0o077)
     if bool(args.out) != args.live:
         parser.error("--live and --out are required together")
+    flags = {"scoped": args.scoped, "portfolio": args.portfolio, "sensitivity": args.sensitivity}
     if args.out:
-        exercise(args.out, live=True, scoped=args.scoped)
-    result = analyze(args.out or args.check, check=True, scoped=args.scoped)
+        exercise(args.out, live=True, **flags)
+    result = analyze(args.out or args.check, check=True, **flags)
     print(encoded(result).decode())
     summary = result["all"]
     if summary["planned"] != summary["paired"] or summary["unique"]["missing_usage"]:

@@ -31,6 +31,7 @@ from .visuals import illustrate, selected_strategy, width
 
 INK, TEAL, PALE, WHITE = "102B40", "007A70", "EDF5F4", "FFFFFF"
 FONT = "Yu Gothic"
+LATIN = "Arial"
 FILES = {
     "slides": "proposal.pptx",
     "document": "proposal.docx",
@@ -230,7 +231,7 @@ def pages(spec, report):
     )
 
 
-def deck(path, spec, report, *, visual=True):
+def deck(path, spec, report, *, visual=True, prior_design=False):
     accent = report.get("template", {}).get("accent", TEAL)
     book = Presentation()
     book.slide_width, book.slide_height = Inches(13.333), Inches(7.5)
@@ -242,6 +243,8 @@ def deck(path, spec, report, *, visual=True):
         shape.fill.fore_color.rgb = RGBColor.from_string(bg)
         shape.line.fill.background()
         shape.shadow.inherit = False
+        for effect in shape._element.xpath("./p:style/a:effectRef"):
+            effect.set("idx", "0")
         return shape
 
     def label(key, text, x, y, w, h, size, color=INK, bold=False):
@@ -255,20 +258,23 @@ def deck(path, spec, report, *, visual=True):
         para = frame.paragraphs[0]
         para.line_spacing = 1.1
         para.text = text
-        para.font.name, para.font.size, para.font.bold = FONT, Pt(size), bold
+        para.font.name = FONT if any(ord(c) >= 0x2E80 for c in text) else LATIN
+        para.font.size, para.font.bold = Pt(size), bold
         para.font.color.rgb = RGBColor.from_string(color)
         return shape
 
     for number, (section, title, content) in enumerate(pages(spec, report), 1):
         slide = book.slides.add_slide(book.slide_layouts[6])
         prefix = f"page-{number}."
-        box(prefix + "accent", 0, 0, 13.333, 0.09, accent)
+        box(prefix + "accent", .75, .37, .08, .45, accent)
+        box(prefix + "rule", .75, 6.85, 11.82, .012, "C3D8D8")
         label(
-            prefix + "section", f"{number:02d}     /     {section}", 0.76, 0.4, 10, 0.36, 14, accent, True
+            prefix + "section", f"{number:02d}     /     {section}", 1, 0.4, 9.6, 0.36, 14, accent, True
         )
         title_size = 29 if width(title) <= 48 else 21 if width(title) <= 90 else 14
         label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, title_size, INK, True)
-        if visual and illustrate(spec, report, section, content, prefix, box, label, accent):
+        if visual and illustrate(spec, report, section, content, prefix, box, label, accent,
+                                 prior_design=prior_design):
             content = []
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51
@@ -316,12 +322,26 @@ def deck(path, spec, report, *, visual=True):
     return book
 
 
+def style_table(table):
+    for index, row in enumerate(table.rows):
+        for cell in row.cells:
+            fill = OxmlElement("w:shd")
+            fill.set(qn("w:fill"), INK if not index else PALE if index % 2 else WHITE)
+            cell._tc.get_or_add_tcPr().append(fill)
+            paragraph = cell.paragraphs[0]
+            paragraph.paragraph_format.space_before = WordPt(3)
+            paragraph.paragraph_format.space_after = WordPt(3)
+            for run in paragraph.runs:
+                run.font.color.rgb = WordColor.from_string(INK if index else WHITE)
+                run.bold = not index
+
+
 def document(path, spec, report):
     accent = report.get("template", {}).get("accent", TEAL)
     doc = Document()
     for name in ("Normal", "Title", "Heading 1"):
         style = doc.styles[name]
-        style.font.name = FONT
+        style.font.name = LATIN
         style.font.color.rgb = WordColor.from_string(accent if name == "Heading 1" else INK)
         style.element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), FONT)
     doc.styles["Normal"].font.size = WordPt(10.5)
@@ -334,7 +354,9 @@ def document(path, spec, report):
     for _, title, body in derivations(spec, report):
         doc.add_paragraph(title + "\n" + body)
     doc.add_heading("Recommendation", 1)
-    doc.add_paragraph(report["recommendation"])
+    recommendation = doc.add_paragraph(report["recommendation"])
+    recommendation.runs[0].bold = True
+    recommendation.runs[0].font.size = WordPt(13)
     doc.add_paragraph("Alternative — " + spec["alternative"])
     doc.add_heading("Estimates and decision criteria", 1)
     table = doc.add_table(rows=0, cols=3)
@@ -351,8 +373,10 @@ def document(path, spec, report):
             props.append(OxmlElement("w:tblHeader"))
         for cell, value in zip(row.cells, fields):
             cell.text = value
-    for _, title, body in criteria(report):
-        doc.add_paragraph(title + "\n" + body)
+    for index, (_, title, body) in enumerate(criteria(report)):
+        paragraph = doc.add_paragraph(title + "\n" + body)
+        paragraph.paragraph_format.keep_together = True
+        paragraph.paragraph_format.space_before = WordPt(6 if index else 12)
     if report.get("comparison"):
         doc.add_heading("Option comparison — " + comparison_caption(spec), 1)
         for _, title, body in option_rows(report):
@@ -381,6 +405,8 @@ def document(path, spec, report):
         paragraph = doc.add_paragraph(text)
         paragraph.paragraph_format.keep_together = True
         paragraph.paragraph_format.keep_with_next = index < 2
+    for table in doc.tables:
+        style_table(table)
     doc.sections[0].footer.paragraphs[0].text = "nexusmith    /    For discussion"
     doc.save(path)
 
@@ -408,6 +434,14 @@ def workbook(path, report):
             header,
         )
         cells = {}
+        flags = [
+            (condition, book.add_format({"bg_color": bg, "font_color": fg, "bold": True}))
+            for condition, bg, fg in (
+                ("N({0})=1", "#DFF3EA", "#006050"),
+                ("AND(NOT(ISTEXT({0})),NOT(ISBLANK({0})),N({0})=0)", "#FCEAE3", "#96391F"),
+                ('{0}="Unverified"', "#FFF3D8", "#754900"),
+            )
+        ]
         for i, (key, node) in enumerate(report["rows"].items(), 1):
             cells[key] = f"C{i + 1}"
             source = node.get("source", ", ".join(node["basis_refs"]))
@@ -429,6 +463,12 @@ def workbook(path, report):
                 }
             )
             sheet.write_string(i, 0, node["ref"], base)
+            if key.startswith("CR-"):
+                for condition, highlight in flags:
+                    sheet.conditional_format(i, 2, i, 2, {
+                        "type": "formula", "criteria": "=" + condition.format(cells[key]),
+                        "format": highlight,
+                    })
             sheet.write_string(i, 1, node["label"], book.add_format({**style, "text_wrap": True}))
             if node["exact"] is None:
                 sheet.write_string(i, 2, "Unverified", base)

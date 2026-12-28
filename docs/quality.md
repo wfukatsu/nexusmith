@@ -145,6 +145,22 @@ python -m tests.role_recheck "$private_dir/baseline.json" "$private_dir/candidat
 
 このコマンドは保存済みの記録だけを読みます。手順や回答の指紋、採点者の組合せが一致しない場合、試行 ID の重複や未採点がある場合は集計を止めます。`review` は、今回の重大な見落としの指摘、双方の不合格、合否の相違、または採点項目の平均低下があった役とホストです。対象役を絞るための参考情報なので、実際の退行や人による合否の確定には使えません。
 
+対象を限定する場合は `--roles D01 D05 D10` のように対象役を明示し、各回ともその集合だけを収めた試行と採点票を用意します。両ホストの回答がそろわない場合や重複した役は受け付けません。結果の `evaluated_roles` が対象役数です。`all_roles` が偽の場合は対象を絞った評価であることを明記してください。
+
+### 複数の分野を横断する編成の比較
+
+開発用の `tests.routing_study` では、単純な請求照合2件と、費用・現金支出・利用許諾・重複決済・検証率・障害時の容量を照合する4件を `--portfolio` で実行します。`--sensitivity` はこのうち3件で別見積・検証率の仮定から補足確認を予約します。判定、各値、合否、引用IDの集合を照合します。IDの順序は問いません。引用の重複や欠落は誤りです。
+
+```sh
+umask 077
+python -m tests.routing_study --portfolio --live --out "$private_dir/portfolio"
+python -m tests.routing_study --portfolio --check "$private_dir/portfolio"
+python -m tests.routing_study --sensitivity --live --out "$private_dir/stress"
+python -m tests.routing_study --sensitivity --check "$private_dir/stress"
+```
+
+`--live` は両ホストに架空の資料を送信し、利用料金が発生し得ます。`--check` は保存済み試行を照合します。初回の見積と確認済み資料を分離し、編成決定には初回の情報だけを使います。比較対象は正解を定義した助言と統括に限ります。固定編成と自律編成は共通する助言を共有するため、実際の試行総数には `unique` を使います。全文の妥当性や最終承認は別に確認してください。
+
 ## API 料金の試算を別に表示する
 
 試行ごとの参考額を1つの非公開 JSON にまとめ、`--estimates` で指定します。次は架空の例です。

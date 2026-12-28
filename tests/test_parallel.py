@@ -117,7 +117,7 @@ class ParallelTests(unittest.TestCase):
         self.spec = decode((ROOT / "examples/maintenance.json").read_bytes())
         self.spec["topics"] = ["finance", "scalar"]
 
-    def init(self, mode="Auto", budget=0):
+    def init(self, mode="Auto", budget=0, outputs=None):
         self.ws = Workspace(self.root / mode)
         self.api = Service(self.ws, confirm=lambda *_: True)
         data = {
@@ -136,7 +136,7 @@ class ParallelTests(unittest.TestCase):
                     "audience": "internal",
                     "deadline": "unspecified",
                     "budget": {"limit": budget},
-                    "required_outputs": ["workbook", "slides", "document", "diagram"],
+                    "required_outputs": outputs or ["workbook", "slides", "document", "diagram"],
                 },
             },
         }
@@ -696,6 +696,52 @@ class ParallelTests(unittest.TestCase):
 
     def run_team_preview(self):
         return Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+
+    def test_direct_check_keeps_independent_challenge_and_verification(self):
+        from tests.business_cases import planning_input
+
+        self.spec = planning_input("renewal")
+        self.init(budget=100, outputs=["slides"])
+        plan = self.run_team_preview()
+        self.assertEqual(plan["analysis_route"], {"route": "lead_only", "advisers": [], "reasons": []})
+        self.assertEqual(plan["stages"]["challenge"], ["Q01"])
+        self.assertIn("Q04", plan["stages"]["verification"])
+        self.spec["nodes"]["F-001"]["value"] = "200"
+        self.init("Strict", budget=100, outputs=["slides"])
+        route = self.run_team_preview()["analysis_route"]
+        self.assertEqual(route["route"], "review_scope")
+        self.assertEqual(route["reasons"], ["at_threshold", "strict_review"])
+        self.assertFalse(self.host.calls)
+
+    def test_sensitivity_requires_current_evidence_and_replans_after_correction(self):
+        from nexusmith.changes import invalidate
+        from tests.routing_cases import intake
+
+        self.spec = intake("studio", scoped=True)
+        nodes = self.spec["nodes"]
+        nodes["AS-001"] = dict(nodes["F-001"], value="9999", label="Higher quote")
+        self.spec["staffing"]["sensitivity"] = {"CR-001": ["AS-001"]}
+        self.init(budget=100)
+        plan = self.run_team_preview()
+        self.assertEqual(plan["analysis_route"]["route"], "specialists")
+        self.assertIn("F10", plan["analysis_route"]["advisers"])
+        self.assertEqual(plan["required_followup"], ["F10"])
+        self.assertEqual(plan["selection"]["policy"], "proposal@8")
+        refs = ["AS-001@1", "F-001@1", "F-002@1"]
+        self.host.hook = lambda role, note: (
+            note.update(basis_refs=refs) if role in ("F01", "F10") else None
+        )
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        for role in ("F01", "F10"):
+            (packet,) = [p for p in self.host.calls if p["role"]["role"] == role]
+            self.assertEqual(packet["focus_refs"], refs)
+        self.assertEqual(self.run_team_preview()["analysis_route"], plan["analysis_route"])
+        state = self.ws.read()
+        state["brief"]["nodes"]["AS-001"]["value"] = nodes["F-002"]["value"]
+        invalidate(state)
+        self.assertFalse(state["selection"]["required_followup"])
+        self.assertFalse(state["selection"]["sensitivity_reviews"])
+        self.assertNotIn("F10", [task["role"] for task in state["tasks"].values()])
 
     def test_scoped_review_tracks_local_reasons_and_replans_after_corrections(self):
         from nexusmith.changes import invalidate

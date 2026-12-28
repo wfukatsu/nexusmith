@@ -21,7 +21,7 @@ from nexusmith.playbooks import catalogue
 from tests.transition_study import MODELS
 
 
-def align(baseline, candidate, *, baseline_guides=None):
+def align(baseline, candidate, *, baseline_guides=None, roles=None):
     """Require both hosts, the current candidate and a verifiable prompt for each side."""
     current = catalogue()
     if baseline_guides is None:
@@ -54,7 +54,15 @@ def align(baseline, candidate, *, baseline_guides=None):
             ),
             "INVALID_HISTORICAL_GUIDES",
         )
-    expected = {(role, host) for role in current for host in MODELS}
+    selected = list(current) if roles is None else roles
+    require(
+        isinstance(selected, list)
+        and selected
+        and all(isinstance(r, str) and r in current for r in selected)
+        and len(set(selected)) == len(selected),
+        "INVALID_ROLE_SELECTION",
+    )
+    expected = {(role, host) for role in selected for host in MODELS}
     records = {}
     sides = []
     for trials, guides in ((baseline, baseline_guides), (candidate, current)):
@@ -128,9 +136,12 @@ def classify(rows, trial):
     }
 
 
-def summarize(baseline, candidate, ratings, *, baseline_guides=None):
+def summarize(baseline, candidate, ratings, *, baseline_guides=None, roles=None):
     """Return role and host counts only. Never promote a machine judgment to a human grade."""
-    records, matches = align(baseline, candidate, baseline_guides=baseline_guides)
+    records, matches = align(
+        baseline, candidate, baseline_guides=baseline_guides, roles=roles
+    )
+    selected = {role for role, _ in matches}
     require(records.keys() == ratings.keys(), "UNMATCHED_GRADES")
     identities = None
     marks = {}
@@ -161,7 +172,7 @@ def summarize(baseline, candidate, ratings, *, baseline_guides=None):
                     for t in trials
                     if t["role"] == role
                 )
-                for role in catalogue()
+                for role in selected
             ),
         }
     transitions = Counter()
@@ -183,6 +194,8 @@ def summarize(baseline, candidate, ratings, *, baseline_guides=None):
             reasons.update(flags)
     return {
         "fictional": True,
+        "evaluated_roles": len(selected),
+        "all_roles": selected == catalogue().keys(),
         "human_reviews": 0,
         "human_regression": "unrated",
         "pairs": len(matches),
@@ -209,6 +222,9 @@ def main():
         help="Frozen catalogue for a revision comparison",
     )
     parser.add_argument("--ai-ratings", type=Path, action="append", required=True)
+    parser.add_argument(
+        "--roles", nargs="+", help="Exact subset to require on both hosts for a focused review"
+    )
     args = parser.parse_args()
     archive = None
     if args.baseline_guides:
@@ -219,6 +235,7 @@ def main():
         decode(args.candidate.read_bytes())["benchmark_trials"],
         ai_reviews(args.ai_ratings),
         baseline_guides=archive,
+        roles=args.roles,
     )
     print(encoded(result).decode())
 

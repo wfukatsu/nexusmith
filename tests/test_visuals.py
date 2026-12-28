@@ -5,6 +5,7 @@ import unittest
 from copy import deepcopy
 from io import BytesIO
 
+from openpyxl import load_workbook
 from pptx import Presentation
 from pptx.util import Inches
 
@@ -12,7 +13,7 @@ from nexusmith.brief import ROOT, Problem, compute, decode
 from nexusmith.inspection import inspect
 from nexusmith.refresh import office_text
 from nexusmith.render import deck, render
-from nexusmith.visuals import chart, difference, graphics
+from nexusmith.visuals import chart, criterion_gap, difference, graphics
 
 
 def save(book):
@@ -65,6 +66,57 @@ class ExecutiveGraphics(unittest.TestCase):
         self.files[self.name] = old.getvalue()
         self.assertFalse(inspect(self.files, self.spec, self.report, 1, prior_visual=True))
         self.assertEqual(inspect(self.files, self.spec, self.report, 1)[0]["code"], "VISUAL_MISMATCH")
+
+    def test_prior_graphics_are_still_checked_against_their_own_design(self):
+        book = deck(None, self.spec, self.report, prior_design=True)
+        self.files[self.name] = save(book)
+        self.assertFalse(inspect(self.files, self.spec, self.report, 1, prior_design=True))
+        self.assertEqual(inspect(self.files, self.spec, self.report, 1)[0]["code"], "VISUAL_MISMATCH")
+        graphics(book)["visual.page-3.CR-001"][1].left += Inches(.1)
+        self.files[self.name] = save(book)
+        issues = inspect(self.files, self.spec, self.report, 1, prior_design=True)
+        self.assertEqual(issues[0]["code"], "VISUAL_MISMATCH")
+
+    def test_editable_process_steps_and_direction_are_verified(self):
+        book = Presentation(BytesIO(self.files[self.name]))
+        marks = graphics(book)
+        self.assertEqual(marks["flow"][1].text, self.spec["flow"][0])
+        arrow = marks["visual.page-7.arrow-1"][1]
+        self.assertLess(marks["flow"][1].left, arrow.left)
+        self.assertLess(arrow.left, marks["visual.page-7.step-1"][1].left)
+        arrow.rotation = 180
+        self.files[self.name] = save(book)
+        self.assertEqual(inspect(self.files, self.spec, self.report, 1)[0]["code"], "VISUAL_MISMATCH")
+
+    def test_minimum_and_maximum_targets_show_direction_and_use_live_formulas(self):
+        self.spec["nodes"]["CR-001"]["op"] = "ge"
+        report = compute(self.spec)
+        files = render(self.spec, report, 1)
+        marks = graphics(Presentation(BytesIO(files[self.name])))
+        self.assertIn("visual.page-2.E-001.limit", marks)
+        for key in report["criteria"]:
+            shape = marks["visual.page-3." + key][1]
+            self.assertEqual(shape.text, criterion_gap(report["rows"], key))
+            self.assertIn("months", shape.text)
+        sheet = load_workbook(BytesIO(files["estimate.xlsx"]))["Cost"]
+        self.assertEqual(len(sheet.conditional_formatting), len(report["criteria"]))
+        for block in sheet.conditional_formatting:
+            address = str(block.sqref)
+            self.assertTrue(sheet[address].value.startswith("="))
+            rules = sheet.conditional_formatting[block]
+            self.assertEqual(len(rules), 3)
+            self.assertTrue(all(address in rule.formula[0] for rule in rules))
+
+    def test_gap_does_not_turn_rounding_or_missing_data_into_equality(self):
+        rows = self.report["rows"]
+        a, b = [rows[k] for k in rows["CR-001"]["inputs"]]
+        for value, expected in [("1", "At target"), ("1.000001", "See comparison"),
+                                ("1.02", "2.00 pp above"), ("0.98", "2.00 pp below"),
+                                (None, "Unverified")]:
+            a.update(unit="ratio", exact=value)
+            b.update(unit="ratio", exact="1")
+            rows["CR-001"]["exact"] = None if value is None else True
+            self.assertEqual(criterion_gap(rows, "CR-001"), expected)
 
     def test_no_mixed_comparison_or_invented_timeline(self):
         keys = ["F-001", "F-002", "CALC-001"]

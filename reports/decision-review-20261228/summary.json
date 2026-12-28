@@ -1,0 +1,482 @@
+{
+  "date": "2026-12-28",
+  "fictional": true,
+  "models": {
+    "codex": "gpt-6.2-astra",
+    "claude": "sonnet"
+  },
+  "human_reviews": 0,
+  "specialist_reviews": {
+    "focused": {
+      "all_roles": false,
+      "assessments": 80,
+      "baseline": {
+        "both_fail": 1,
+        "both_hosts_pass": 5,
+        "both_pass": 15,
+        "critical": 1,
+        "split": 4
+      },
+      "candidate": {
+        "both_fail": 1,
+        "both_hosts_pass": 7,
+        "both_pass": 17,
+        "critical": 0,
+        "split": 2
+      },
+      "counts": {
+        "both_fail": 1,
+        "lower_accuracy": 2,
+        "lower_challenge": 1,
+        "lower_evidence": 1,
+        "lower_scope": 3,
+        "split": 2
+      },
+      "evaluated_roles": 10,
+      "fictional": true,
+      "human_regression": "unrated",
+      "human_reviews": 0,
+      "pairs": 20,
+      "review_pairs": 5,
+      "review_roles": 4,
+      "revised_pairs": 20,
+      "transitions": {
+        "both_fail_to_both_pass": 1,
+        "both_pass_to_both_fail": 1,
+        "both_pass_to_both_pass": 13,
+        "both_pass_to_split": 1,
+        "split_to_both_pass": 3,
+        "split_to_split": 1
+      },
+      "grading": {
+        "attempts": 8,
+        "errors": 0,
+        "missing_usage": 0,
+        "tokens": 248024,
+        "worker_ms": 241510,
+        "invoice_yen": null
+      },
+      "generation": {
+        "attempts": 20,
+        "errors": 0,
+        "missing_usage": 0,
+        "tokens": 262354,
+        "worker_ms": 347223,
+        "invoice_yen": null
+      },
+      "original_priority_subset": {
+        "both_fail": 1,
+        "split": 2,
+        "both_pass": 2
+      }
+    },
+    "followup": {
+      "all_roles": false,
+      "assessments": 24,
+      "baseline": {
+        "both_fail": 1,
+        "both_hosts_pass": 0,
+        "both_pass": 3,
+        "critical": 1,
+        "split": 2
+      },
+      "candidate": {
+        "both_fail": 0,
+        "both_hosts_pass": 3,
+        "both_pass": 6,
+        "critical": 0,
+        "split": 0
+      },
+      "counts": {
+        "lower_scope": 1
+      },
+      "evaluated_roles": 3,
+      "fictional": true,
+      "human_regression": "unrated",
+      "human_reviews": 0,
+      "pairs": 6,
+      "review_pairs": 1,
+      "review_roles": 1,
+      "revised_pairs": 6,
+      "transitions": {
+        "both_fail_to_both_pass": 1,
+        "both_pass_to_both_pass": 3,
+        "split_to_both_pass": 2
+      },
+      "grading": {
+        "attempts": 8,
+        "errors": 0,
+        "missing_usage": 0,
+        "tokens": 155687,
+        "worker_ms": 118342,
+        "invoice_yen": null
+      },
+      "generation": {
+        "attempts": 6,
+        "errors": 0,
+        "missing_usage": 0,
+        "tokens": 83150,
+        "worker_ms": 125361,
+        "invoice_yen": null
+      },
+      "original_priority_subset": {
+        "both_pass": 3
+      }
+    }
+  },
+  "portfolio": {
+    "all": {
+      "arms": {
+        "adaptive": {
+          "attempts": 44,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 32,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 32,
+          "repairs_vs_solo": 0,
+          "tokens": 568122,
+          "worker_ms": 352941
+        },
+        "fixed": {
+          "attempts": 64,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 52,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 52,
+          "repairs_vs_solo": 0,
+          "tokens": 820971,
+          "worker_ms": 479277
+        },
+        "solo": {
+          "attempts": 12,
+          "correct": 12,
+          "errors": 0,
+          "exact": 11,
+          "exact_notes": 0,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 0,
+          "repairs_vs_solo": 0,
+          "tokens": 160210,
+          "worker_ms": 147050
+        }
+      },
+      "paired": 12,
+      "planned": 12,
+      "unique": {
+        "attempts": 88,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1144650,
+        "worker_ms": 770831
+      }
+    },
+    "by_complexity": {
+      "basic": {
+        "arms": {
+          "adaptive": {
+            "attempts": 4,
+            "correct": 4,
+            "errors": 0,
+            "exact": 4,
+            "exact_notes": 0,
+            "false_adoptions": 0,
+            "invoice_yen": null,
+            "losses_vs_solo": 0,
+            "missing_usage": 0,
+            "notes": 0,
+            "repairs_vs_solo": 0,
+            "tokens": 46718,
+            "worker_ms": 20777
+          },
+          "fixed": {
+            "attempts": 8,
+            "correct": 4,
+            "errors": 0,
+            "exact": 4,
+            "exact_notes": 4,
+            "false_adoptions": 0,
+            "invoice_yen": null,
+            "losses_vs_solo": 0,
+            "missing_usage": 0,
+            "notes": 4,
+            "repairs_vs_solo": 0,
+            "tokens": 93959,
+            "worker_ms": 49251
+          },
+          "solo": {
+            "attempts": 4,
+            "correct": 4,
+            "errors": 0,
+            "exact": 4,
+            "exact_notes": 0,
+            "false_adoptions": 0,
+            "invoice_yen": null,
+            "losses_vs_solo": 0,
+            "missing_usage": 0,
+            "notes": 0,
+            "repairs_vs_solo": 0,
+            "tokens": 46869,
+            "worker_ms": 24189
+          }
+        },
+        "paired": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 16,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 187546,
+          "worker_ms": 94217
+        }
+      },
+      "cross_functional": {
+        "arms": {
+          "adaptive": {
+            "attempts": 40,
+            "correct": 8,
+            "errors": 0,
+            "exact": 8,
+            "exact_notes": 32,
+            "false_adoptions": 0,
+            "invoice_yen": null,
+            "losses_vs_solo": 0,
+            "missing_usage": 0,
+            "notes": 32,
+            "repairs_vs_solo": 0,
+            "tokens": 521404,
+            "worker_ms": 332164
+          },
+          "fixed": {
+            "attempts": 56,
+            "correct": 8,
+            "errors": 0,
+            "exact": 8,
+            "exact_notes": 48,
+            "false_adoptions": 0,
+            "invoice_yen": null,
+            "losses_vs_solo": 0,
+            "missing_usage": 0,
+            "notes": 48,
+            "repairs_vs_solo": 0,
+            "tokens": 727012,
+            "worker_ms": 430026
+          },
+          "solo": {
+            "attempts": 8,
+            "correct": 8,
+            "errors": 0,
+            "exact": 7,
+            "exact_notes": 0,
+            "false_adoptions": 0,
+            "invoice_yen": null,
+            "losses_vs_solo": 0,
+            "missing_usage": 0,
+            "notes": 0,
+            "repairs_vs_solo": 0,
+            "tokens": 113341,
+            "worker_ms": 122861
+          }
+        },
+        "paired": 8,
+        "planned": 8,
+        "unique": {
+          "attempts": 72,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 957104,
+          "worker_ms": 676614
+        }
+      }
+    },
+    "protocol": "v1:sha256:a6c68e87eb578c69f3668a7fa305b6adb97a4986fd30459a573121d33d2fd97d"
+  },
+  "sensitivity": {
+    "all": {
+      "arms": {
+        "adaptive": {
+          "attempts": 38,
+          "correct": 6,
+          "errors": 0,
+          "exact": 6,
+          "exact_notes": 32,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 32,
+          "repairs_vs_solo": 0,
+          "tokens": 494155,
+          "worker_ms": 316694
+        },
+        "fixed": {
+          "attempts": 42,
+          "correct": 6,
+          "errors": 0,
+          "exact": 6,
+          "exact_notes": 36,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 36,
+          "repairs_vs_solo": 0,
+          "tokens": 545476,
+          "worker_ms": 342022
+        },
+        "solo": {
+          "attempts": 6,
+          "correct": 6,
+          "errors": 0,
+          "exact": 5,
+          "exact_notes": 0,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 0,
+          "repairs_vs_solo": 0,
+          "tokens": 85245,
+          "worker_ms": 91869
+        }
+      },
+      "paired": 6,
+      "planned": 6,
+      "unique": {
+        "attempts": 54,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 719320,
+        "worker_ms": 523648
+      }
+    },
+    "protocol": "v1:sha256:bc58220d07135df4d407aae200973105cdebf7873d28254e4962eb0987b131f5"
+  },
+  "new_calls": {
+    "attempts": 184,
+    "errors": 0,
+    "tokens": 2613185,
+    "missing_usage": 0,
+    "worker_ms": 2126915,
+    "invoice_yen": null,
+    "invoice_matched": 0
+  },
+  "visual_check": {
+    "diagram": {
+      "pages": 1,
+      "issues": 0
+    },
+    "document": {
+      "pages": 2,
+      "issues": 0
+    },
+    "slides": {
+      "pages": 6,
+      "issues": 0
+    },
+    "workbook": {
+      "pages": 1,
+      "issues": 0
+    }
+  },
+  "pillow": {
+    "advisory": "GHSA-rr9w-vmjp-9cg9",
+    "affected": "<= 13.0.0",
+    "first_patch": null,
+    "latest": "13.0.0",
+    "wheel_tags_seen": [
+      "cp311",
+      "cp314"
+    ],
+    "review_required": false,
+    "distribution": "held"
+  },
+  "release": {
+    "3.11": {
+      "python": "3.11.15",
+      "sha256": "951b31b37109fcadcf7b738500592ad9fac344acc20277fdb180361e523fac32",
+      "database": {
+        "version": 2,
+        "updated_at": "2026-12-27T13:24:06.240157011Z"
+      },
+      "tool": "Trivy 0.72.0",
+      "mit_notice_verified": true,
+      "png_round_trip": true,
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "FixedVersion": null,
+          "Severity": "MEDIUM"
+        }
+      ],
+      "distribution": "held",
+      "packages": 18,
+      "use": {
+        "fictional": "allowed",
+        "internal": "held",
+        "customer_trial": "held"
+      },
+      "dry_runs": 16,
+      "verification": {
+        "tests_passed": 560,
+        "check_tests_passed": 12,
+        "operations": 20,
+        "examples": 13,
+        "rendering": true
+      }
+    },
+    "3.14": {
+      "python": "3.14.7",
+      "sha256": "951b31b37109fcadcf7b738500592ad9fac344acc20277fdb180361e523fac32",
+      "database": {
+        "version": 2,
+        "updated_at": "2026-12-27T13:24:06.240157011Z"
+      },
+      "tool": "Trivy 0.72.0",
+      "mit_notice_verified": true,
+      "png_round_trip": true,
+      "findings": [
+        {
+          "VulnerabilityID": "CVE-2026-137940",
+          "PkgName": "pillow",
+          "InstalledVersion": "13.0.0",
+          "FixedVersion": null,
+          "Severity": "MEDIUM"
+        }
+      ],
+      "distribution": "held",
+      "packages": 18,
+      "use": {
+        "fictional": "allowed",
+        "internal": "held",
+        "customer_trial": "held"
+      },
+      "dry_runs": 16,
+      "verification": {
+        "tests_passed": 560,
+        "check_tests_passed": 12,
+        "operations": 20,
+        "examples": 13,
+        "rendering": true
+      }
+    }
+  }
+}

@@ -46,7 +46,7 @@ def office_text(name, baseline, current, fresh):
         require(live[k] in (old[k], v), "MERGE_REQUIRED", name + "#" + k, status="conflict")
     if ppt:
         current, marks = refresh_graphics(baseline, current, fresh)
-        updates = {k: v for k, v in updates.items() if not k.startswith("visual.")}
+        updates = {k: v for k, v in updates.items() if k not in marks and not k.startswith("visual.")}
         return elements(name, current, updates)[1] if updates else current, sorted([*updates, *marks])
     if not updates:
         return current, []
@@ -121,6 +121,8 @@ def update(workspace, state, fresh, report):
     saved = state.get("baseline")
     previous = state.get("bundle")
     require(saved and previous and previous["rev"] < state["content_rev"], "BASELINE_REQUIRED")
+    if previous.get("visuals") is True and saved["spec"].get("profile") != "technical":
+        require(False, "FULL_REBUILD_REQUIRED", "visuals")
     old = compute(saved["spec"], saved["versions"])
     # Text-only merging cannot move slide highlights, replace a diagram or
     # rebind the presentation safely after the decision owner changes options.
