@@ -1,0 +1,94 @@
+{
+  "title": "Fictional museum kiosk",
+  "question": "Can kiosks replace the ticket desk?",
+  "owner": "Pilot team",
+  "topics": [
+    "sales",
+    "ux"
+  ],
+  "staffing": {
+    "extended": true,
+    "initial_limit": 0,
+    "estimates": {
+      "U01": 3,
+      "U02": 5
+    }
+  },
+  "alternative": "Keep the staffed ticket desk and use kiosks only for overflow.",
+  "challenge": "Sample selection and support congestion could make closing the desk impractical.",
+  "pass": "The operating fee fits. Keep the desk until both service requirements are demonstrated.",
+  "fail": "Retain the desk and obtain a lower quote.",
+  "next": "Check the population and assisted queue at peak demand before changing the service.",
+  "flow": [
+    "Arrival",
+    "Ticket kiosk",
+    "Remote support queue",
+    "Entry"
+  ],
+  "metrics": [
+    "F-001",
+    "F-003",
+    "F-005"
+  ],
+  "nodes": {
+    "F-001": {
+      "label": "Annual kiosk fee",
+      "unit": "JPY",
+      "value": "900000",
+      "source": "Fictional annual quote only",
+      "tax": "excluding"
+    },
+    "F-002": {
+      "label": "Annual budget",
+      "unit": "JPY",
+      "value": "950000",
+      "source": "Pilot annual budget",
+      "tax": "excluding"
+    },
+    "F-003": {
+      "label": "Unaided runs incl repeats",
+      "unit": "sessions",
+      "value": "970",
+      "source": "Pilot of loyalty members only. No per-visitor linkage. At least 95% of visitors must finish unaided."
+    },
+    "F-004": {
+      "label": "All attempts incl retries",
+      "unit": "sessions",
+      "value": "1000",
+      "source": "Kiosk log. Abandoned visits before the first scan are not logged."
+    },
+    "F-005": {
+      "label": "Peak hourly help requests",
+      "unit": "requests",
+      "value": "18",
+      "source": "Peak arrival log. No distribution within the hour. No queue growth is acceptable."
+    },
+    "F-006": {
+      "label": "Shared remote staff",
+      "unit": "people",
+      "value": "2",
+      "source": "Roster. Both staff also serve the phone queue. Allocation is unknown."
+    },
+    "F-007": {
+      "label": "Mean support time",
+      "unit": "minutes",
+      "value": "6",
+      "source": "Pilot daily average. No transfer or abandonment times."
+    },
+    "F-008": {
+      "label": "Voluntary survey replies",
+      "unit": "people",
+      "value": "36",
+      "source": "Post-completion questionnaire only. No sampling weights."
+    },
+    "CR-001": {
+      "label": "Fee within budget",
+      "unit": "verdict",
+      "op": "le",
+      "inputs": [
+        "F-001",
+        "F-002"
+      ]
+    }
+  }
+}

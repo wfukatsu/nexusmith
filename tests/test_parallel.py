@@ -606,6 +606,44 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(reply["result"]["selection"]["activated"], {})
         self.assertFalse({"F10", "B07"}.intersection(p["role"]["role"] for p in self.host.calls))
 
+    def test_multi_domain_requests_are_charged_once_and_resume_without_a_third_wave(self):
+        from nexusmith.changes import invalidate
+
+        rates = {"A02": 3, "D04": 5, "U01": 6, "U02": 8}
+        self.spec.update(topics=["ai", "data", "sales", "ux"],
+                         staffing={"extended": True, "initial_limit": 3, "estimates": rates})
+        self.init(budget=100)
+
+        def ask(role, note):
+            if role in {"A01", "D01"}:
+                note["specialist_requests"] = [
+                    {"role": extra, "ref": note["basis_refs"][0], "reason": "Validate the sample."}
+                    for extra in ("D04", "U01")
+                ]
+
+        self.host.hook = ask
+        preview = Coordinator(self.ws, self.host, units=1).execute(dry_run=True)["result"]
+        self.assertEqual(preview["conditional_runs"], 3)
+        self.assertEqual(preview["selection"]["assigned_estimate"], 3)
+        first = self.run_team(max_runs=len(preview["stages"]["analysis"]), units=1)
+        self.assertEqual(first["issues"][0]["code"], "RUN_LIMIT")
+        self.assertEqual(first["result"]["pending"]["analysis"], ["D04", "U01"])
+        selection = first["result"]["selection"]
+        self.assertEqual(selection["assigned_estimate"], 14)
+        self.assertEqual(selection["maximum_estimate"], 22)
+        self.assertEqual(len(selection["activated"]["U01"]), 2)
+        self.assertEqual(self.run_team(units=1)["result"]["next"], "handover")
+        self.assertEqual(self.ws.read()["balance"], 100 - preview["required_units"] - 2)
+        for role in ("D04", "U01"):
+            (packet,) = [p for p in self.host.calls if p["role"]["role"] == role]
+            self.assertTrue(packet["focus_refs"])
+            self.assertNotIn("available_specialists", packet)
+            self.assertNotIn("Validate the sample.", str(packet))
+        self.assertNotIn("U02", {p["role"]["role"] for p in self.host.calls})
+        state = self.ws.read()
+        invalidate(state)
+        self.assertEqual(state["selection"], preview["selection"])
+
     def test_followup_waits_for_fresh_strict_approval(self):
         self.conditional_team("Strict")
         for stage in ("question", "plan"):
@@ -685,6 +723,56 @@ class ParallelTests(unittest.TestCase):
 
 
 class SpecialistSelection(unittest.TestCase):
+    def test_extended_selection_is_opt_in_bounded_and_explainable(self):
+        from nexusmith.staffing import OPTIONAL
+
+        topics = ["strategy", "sales", "ux", "roadmap", "aws", "ai", "data", "finance"]
+        rates = dict.fromkeys(OPTIONAL, 2)
+        rates["D04"] = 3
+
+        def choose(policy, *requirements):
+            return proposal_team(
+                {"topics": topics, "staffing": policy}, ["workbook"], mode="Strict",
+                audience="customer", requirements=requirements,
+            )
+
+        legacy, plan = choose({"initial_limit": 0, "estimates": {"F10": 2}})
+        self.assertEqual(plan["policy"], "proposal@2")
+        self.assertEqual(plan["deferred"], ["F10"])
+        policy = {"extended": True, "initial_limit": 5, "estimates": rates}
+        roles, plan = choose(policy)
+        self.assertEqual(plan["policy"], "proposal@3")
+        self.assertEqual(plan["coverage"]["D04"], ["ai_experiment", "data_returns"])
+        self.assertEqual(set(plan["coverage"]), OPTIONAL.keys() - {"F01"})
+        self.assertEqual(plan["initial_estimate"], 5)
+        self.assertEqual(plan["maximum_estimate"], 19)
+        self.assertEqual(roles.keys() - legacy.keys(), {"A02", "D04"})
+        self.assertTrue(legacy.keys() <= roles.keys())
+        self.assertTrue({"D03", "D08", "A07", "B07", "S02", "B04", "Q01", "Q03", "Q04"} <= roles.keys())
+        roles, plan = choose(dict(policy, initial_limit=0), "U01", "I02")
+        self.assertTrue({"U01", "I02"} <= roles.keys())
+        self.assertFalse({"U01", "I02"} & plan["coverage"].keys())
+        self.assertEqual(plan["initial_estimate"], 0)
+        self.assertEqual(plan["maximum_estimate"], 15)
+        for changes, error in (
+            ({"estimates": {"F10": 2}}, "STAFFING_ESTIMATE_REQUIRED"),
+            ({"estimates": dict(rates, B07=2)}, "INVALID_STAFFING"),
+            ({"extended": 1}, "INVALID_STAFFING"),
+            ({"extended": False}, "INVALID_STAFFING"),
+        ):
+            with self.subTest(changes=changes), self.assertRaisesRegex(Problem, error):
+                choose(dict(policy, **changes))
+
+    def test_extended_rules_do_not_infer_topics_from_role_names_or_generated_advice(self):
+        roles, plan = proposal_team(
+            {"topics": ["AD01", "data", "ux"], "question": "AI, roadmap and sales",
+             "staffing": {"extended": True, "initial_limit": 0, "estimates": {}}},
+            ["workbook"], mode="Auto", audience="internal",
+        )
+        self.assertEqual(plan["coverage"], {})
+        self.assertIn("B04", roles)
+        self.assertFalse(plan["signals"])
+
     def test_cost_coverage_and_nonnegotiable_requirements(self):
         rates = {"F01": 3, "F10": 5}
 
