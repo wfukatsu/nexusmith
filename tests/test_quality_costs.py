@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from nexusmith.brief import Problem, decode, digest, encoded
 from nexusmith.evaluation import CASE, assignment, assignment_prompt
+from nexusmith.playbooks import catalogue
 from nexusmith.specialists import Host
 from tests.test_operations import command
 
@@ -14,6 +15,45 @@ ANSWER = {
     "finding": "Check the baseline.", "refs": ["F-001"], "counterexample": "Retry.",
     "missing": "Fees.", "escalation": "Ask the project owner.",
 }
+
+
+class EvidenceGuides(unittest.TestCase):
+    def test_revised_checks_are_in_both_the_catalogue_and_the_benchmark(self):
+        expected = {
+            "A03": "mandatory boundaries", "A04": "undocumented dataset splits",
+            "A06": "billing scope", "A07": "settlement and recovery",
+            "AD01": "who requested", "AD02": "missing acknowledgement",
+            "AD06": "authorized decision owner", "AD07": "operation IDs",
+            "AD08": "remediation owner", "B01": "demonstrated capacity",
+            "B03": "valid denominator", "B04": "cash spending actually avoided",
+            "B07": "binding promise", "D03": "observed path", "D07": "successful retry pricing",
+            "F02": "stated context", "F10": "actual payouts", "I01": "failed-attempt",
+            "I02": "before live dual operation", "I05": "before any live exposure",
+            "I06": "exactly once", "Q02": "target measures", "Q04": "settlement evidence",
+            "R02": "possible selection bias", "S02": "unique cases",
+            "T05": "successful retry", "U02": "participated", "U03": "affected users",
+        }
+        guides = catalogue()
+        for role, check in expected.items():
+            with self.subTest(role=role):
+                guide, prompt = assignment(role)
+                self.assertEqual(guide, guides[role])
+                third = {"A03", "A06", "AD02", "B04", "B07", "I01", "I06"}
+                self.assertEqual(guide["id"], role + ("@3" if role in third else "@2"))
+                self.assertIn(check, guide["check"])
+                self.assertIn(check, prompt)
+        self.assertIn("counsel", guides["B07"]["referral"])
+        self.assertEqual(guides["A01"]["id"], "A01@1")
+
+    def test_live_entry_requires_prevention_before_any_side_effect(self):
+        for role in ("I01", "I06"):
+            procedure = assignment(role)[0]["procedure"]
+            self.assertLess(procedure.index("Before any live"), procedure.index("independent retry tests"))
+            self.assertIn("exactly one effect", procedure)
+            self.assertIn("signed release and demonstrated rollback", procedure)
+        self.assertIn("unreported dataset splits", assignment("A03")[0]["procedure"])
+        self.assertIn("successful retry", assignment("A06")[0]["procedure"])
+        self.assertIn("corrected release", assignment("AD02")[0]["procedure"])
 
 
 class BenchmarkCosts(unittest.TestCase):
@@ -97,7 +137,7 @@ class BenchmarkCosts(unittest.TestCase):
         self.assertIn(archived["check"], page)
         self.assertNotIn('"model":', page)
         self.assertNotIn('"host":', page)
-        self.assertNotIn("B04@2", page)
+        self.assertNotIn(self.current["guide"], page)
         self.grade.write_bytes(encoded({"old": dict(sheet["old"], **self.scores)}))
         with self.assertRaisesRegex(Problem, "NO_PENDING_TRIALS"):
             command(*args[:-1], self.root / "empty", "--pending-only", "--ratings", self.grade)

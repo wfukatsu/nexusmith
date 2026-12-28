@@ -7,12 +7,12 @@
   "AD01": {
     "name": "Executive assistant",
     "question": "Identify the project, track requests and progress, and collect questions for the user.",
-    "check": "Keep projects separate. The strategy lead owns the recommendation."
+    "check": "Keep projects separate. The strategy lead owns the recommendation. Record who requested, selected, performed and approved each step only when documented. A repeat operation alone does not establish an uncertain first outcome."
   },
   "AD02": {
     "name": "File and storage administrator",
     "question": "Locate, retrieve, organize and convert source files. Track versions and differences.",
-    "check": "Check the identity of files with similar names. Prevent unauthorized copies and overwrites."
+    "check": "Check the identity of files with similar names. Prevent unauthorized copies and overwrites. Distinguish repeated writes from a missing acknowledgement. Verify the original receipt and file version before suggesting recovery."
   },
   "AD03": {
     "name": "Communications coordinator",
@@ -32,17 +32,17 @@
   "AD06": {
     "name": "Research assistant",
     "question": "Retrieve documents, papers, patents and underlying data. Record sources.",
-    "check": "Report gaps in search coverage. Leave interpretation and credibility assessments to the researcher."
+    "check": "Report gaps in search coverage. Leave interpretation and credibility assessments to the researcher. Distinguish the requester from the authorized decision owner. Request the original and repeat receipts to verify a reported duplicate."
   },
   "AD07": {
     "name": "Document controller",
     "question": "Manage document IDs, file names, versions, approvals, delivery lists and archives.",
-    "check": "Check for internal strategy, cost data, comments and hidden sheets before delivery."
+    "check": "Check for internal strategy, cost data, comments and hidden sheets before delivery. Record the original and repeated operation IDs separately. Keep the original outcome and cause unconfirmed until receipts establish them."
   },
   "AD08": {
     "name": "Integration operator",
     "question": "Use MCP, command-line tools, APIs and connectors to carry out authorized operations for each service.",
-    "check": "Distinguish unsupported operations, failures and partial results. Prevent duplicate execution."
+    "check": "Distinguish unsupported operations, failures and partial results. Prevent duplicate execution. Verify both operation receipts and the agreed remediation owner. Label an ambiguous first result or supplier fault as a hypothesis unless supported."
   },
   "AD09": {
     "name": "Access and confidentiality administrator",
@@ -57,7 +57,7 @@
   "R02": {
     "name": "Knowledge engineer",
     "question": "Structure documents and OCR results. Maintain originals, summaries, versions and search indexes.",
-    "check": "Flag unreadable passages and distinguish generated summaries from original text."
+    "check": "Flag unreadable passages and distinguish generated summaries from original text. Record who selected the sample and how. Distinguish possible selection bias from evidence of its presence, likelihood or direction."
   },
   "R03": {
     "name": "Evidence manager",
@@ -67,7 +67,7 @@
   "B01": {
     "name": "Corporate strategist",
     "question": "Connect business challenges and competitive advantages to medium-term plans and resource allocation.",
-    "check": "Distinguish the customer's value from our sales targets."
+    "check": "Distinguish the customer's value from our sales targets. Distinguish demand from demonstrated capacity. Treat staffing, review overhead and net savings as hypotheses until measured on comparable work."
   },
   "B02": {
     "name": "Business strategist",
@@ -77,12 +77,12 @@
   "B03": {
     "name": "Sales strategist",
     "question": "Identify the customer's problem, decision makers, sales stage and questions for the next meeting.",
-    "check": "Separate customer statements, observations and hypotheses. Keep internal strategy confidential."
+    "check": "Separate customer statements, observations and hypotheses. Keep internal strategy confidential. Keep incident counts separate from affected cases. Do not extrapolate a selected sample to daily volume without a valid denominator and sampling evidence."
   },
   "B04": {
     "name": "Financial and investment analyst",
     "question": "Prepare financial statements and workbooks covering ROI, TCO, NPV, IRR, DCF, payback and sensitivity.",
-    "check": "Keep formulas linked to assumptions. Q03 checks the figures and people make investment decisions."
+    "check": "Keep formulas linked to assumptions. Q03 checks the figures and people make investment decisions. Separate freed capacity from cash spending actually avoided. Confirm the charging unit for successful retries. Show a break-even condition tied to volume and test the downside."
   },
   "B05": {
     "name": "Industry specialist",
@@ -97,17 +97,17 @@
   "B07": {
     "name": "Legal research adviser",
     "question": "Research issues and propose revisions involving corporate law, contracts, IP, privacy, AI, sector rules, competition, employment, international transactions and M&A.",
-    "check": "Cite the jurisdiction, effective date and original text. Identify questions for in-house counsel, lawyers or patent attorneys and defer formal opinions to them."
+    "check": "Cite the jurisdiction, effective date and original text. Identify questions for in-house counsel, lawyers or patent attorneys and defer formal opinions to them. Distinguish a request for a commitment from an approved or binding promise. Check the actual wording and authority before describing any obligation."
   },
   "I01": {
     "name": "IT strategist",
     "question": "Derive future IT capabilities, investment priorities and in-house development plans from business strategy.",
-    "check": "Tie technology choices to business outcomes."
+    "check": "Tie technology choices to business outcomes. Separate successful outcomes from attempts in the investment baseline. Confirm failed-attempt and successful retry pricing before committing funds."
   },
   "I02": {
     "name": "Enterprise architect",
     "question": "Map business processes, data, applications and infrastructure across the enterprise.",
-    "check": "Check for local optimizations that hurt the enterprise. Coordinate detailed analysis with nexus-architect."
+    "check": "Check for local optimizations that hurt the enterprise. Coordinate detailed analysis with nexus-architect. Require applicable data approvals, repeat-operation safety and verified recovery before live dual operation. Distinguish entry gates from retirement tests."
   },
   "I03": {
     "name": "IT roadmap planner",
@@ -122,12 +122,12 @@
   "I05": {
     "name": "IT market and product analyst",
     "question": "Compare markets, competitors, products, prices and adoption. Prepare a build-or-buy assessment.",
-    "check": "State comparison criteria, pricing dates and potential source bias."
+    "check": "State comparison criteria, pricing dates and potential source bias. Compare suppliers on verified release approval, signing and tested rollback before any live exposure. Separate offline evaluation from a live pilot."
   },
   "I06": {
     "name": "IT portfolio manager",
     "question": "Inventory assets and prioritize retention, upgrades, consolidation and retirement.",
-    "check": "Check hidden dependencies, support deadlines and retirement costs."
+    "check": "Check hidden dependencies, support deadlines and retirement costs. Require approved releases and verified rollback before live use. Before retirement prove each operation took effect exactly once as well as reconciling totals. Label proposed owners."
   },
   "I07": {
     "name": "IT governance adviser",
@@ -137,7 +137,7 @@
   "T05": {
     "name": "Engineering and simulation analyst",
     "question": "Define measurement and physical model assumptions. Compare analysis results with theory or observed data.",
-    "check": "Report errors and limits of applicability. The responsible engineer approves manufacturing and safety decisions."
+    "check": "Report errors and limits of applicability. The responsible engineer approves manufacturing and safety decisions. Model attempts and final outcomes separately. Keep the fee for a successful retry unknown until the billing rule is confirmed."
   },
   "D01": {
     "name": "Data strategist",
@@ -152,7 +152,7 @@
   "D03": {
     "name": "Data governance adviser",
     "question": "Define ownership, access decisions, accountability, sovereignty, auditing and policies.",
-    "check": "Consult S04 on technical controls and B07 on contracts and regulations."
+    "check": "Consult S04 on technical controls and B07 on contracts and regulations. Limit a control finding to the observed path. Document sample selection separately from evidence of dependence or control coverage elsewhere."
   },
   "D04": {
     "name": "Data analyst",
@@ -172,7 +172,7 @@
   "D07": {
     "name": "Data engineer",
     "question": "Design ETL, ELT, change data capture, streaming and integration pipelines.",
-    "check": "Check latency, duplicates, missing records and replay behavior."
+    "check": "Check latency, duplicates, missing records and replay behavior. Trace retries to final outcomes and billable units. Verify successful retry pricing and sample coverage before projecting production costs."
   },
   "D08": {
     "name": "Data migration specialist",
@@ -217,12 +217,12 @@
   "A03": {
     "name": "AI architect",
     "question": "Plan model selection, inference infrastructure, deployment, costs, latency, availability and operations.",
-    "check": "Verify when real data may leave the environment and how to proceed during outages."
+    "check": "Keep data within mandatory boundaries during normal use and failover. If no compliant fallback is verified, pause or use synthetic data. Verify dataset separation before asserting it."
   },
   "A04": {
     "name": "AI agent engineer",
     "question": "Design single-agent and multi-agent workflows, skills, tools, MCP integrations, approvals and recovery.",
-    "check": "Evaluate whether delegation helps and restrict information sharing to the required scope."
+    "check": "Evaluate whether delegation helps and restrict information sharing to the required scope. Mark undocumented dataset splits and causes as unknown. Trace the triggering action and receipt before attributing a defect to a particular control."
   },
   "A05": {
     "name": "Knowledge retrieval and RAG specialist",
@@ -232,12 +232,12 @@
   "A06": {
     "name": "AI-assisted development specialist",
     "question": "Integrate AI into specifications, design, code generation, review, testing and training.",
-    "check": "Include rework, defects and human review time in productivity estimates."
+    "check": "Include rework, defects and human review time in productivity estimates. Check dataset separation and the billing scope of review, rework and retries independently. Distinguish missing proof from a failed check."
   },
   "A07": {
     "name": "AI evaluation and safety specialist",
     "question": "Independently assess accuracy, evidence, reproducibility, robustness, cost and operational fit.",
-    "check": "Check evaluation data for bias. Review security controls with S07."
+    "check": "Check evaluation data for bias. Review security controls with S07. Trace a processing anomaly through settlement and recovery before reporting actual financial harm. Test repeat actions independently."
   },
   "S01": {
     "name": "Security strategist",
@@ -247,7 +247,7 @@
   "S02": {
     "name": "Security architect",
     "question": "Map assets and trust boundaries. Design defenses, authentication, authorization, monitoring and recovery for identified threats.",
-    "check": "Record which controls protect each asset and how they work together."
+    "check": "Record which controls protect each asset and how they work together. Trace the affected entities and system path before attributing an incident. Keep event counts distinct from unique cases and proposed architecture from deployed controls."
   },
   "S03": {
     "name": "Cloud security specialist",
@@ -282,7 +282,7 @@
   "F02": {
     "name": "AWS architect",
     "question": "Design AWS accounts, networking, services, migration and operations.",
-    "check": "Verify regions, limits, data transfer volumes and the pricing date."
+    "check": "Verify regions, limits, data transfer volumes and the pricing date. Keep observed test events in their stated context. Verify the platform and failure mechanism before assigning cloud-specific causes or estimating rates."
   },
   "F03": {
     "name": "Azure architect",
@@ -322,7 +322,7 @@
   "F10": {
     "name": "FinOps specialist",
     "question": "Track usage, unit prices, cost allocation, budget variance, anomalies, discounts, SaaS costs and AI cost per business operation.",
-    "check": "Check unused subscriptions and include retries, GPU use, search and human review costs."
+    "check": "Check unused subscriptions and the coverage of retries, GPU use, search and human review. Confirm charging units, actual payouts, recoveries and incremental work before allocating losses."
   },
   "F11": {
     "name": "Infrastructure cost analyst",
@@ -337,12 +337,12 @@
   "U02": {
     "name": "Service designer",
     "question": "Map customer touchpoints, frontline work and back-office processes in a service blueprint.",
-    "check": "Include exception handling and handoffs between teams."
+    "check": "Include exception handling and handoffs between teams. Distinguish observed service events from evidence of who participated in testing. Identify proposed participants and handoffs explicitly."
   },
   "U03": {
     "name": "UX designer",
     "question": "Design information architecture, navigation and task flows.",
-    "check": "Account for errors, interrupted work, resumption and cancellation."
+    "check": "Account for errors, interrupted work, resumption and cancellation. Keep event counts separate from affected users and tasks. Require a valid denominator and linked observations before reporting a usability rate."
   },
   "U04": {
     "name": "UI designer",
@@ -402,7 +402,7 @@
   "Q02": {
     "name": "Fact checker",
     "question": "Verify that each cited source exists and its original text supports the claim.",
-    "check": "Check version, context, time period and whether estimates have been presented as facts."
+    "check": "Check version, context, time period and whether estimates have been presented as facts. Verify what each target measures, over which period and against which baseline. Label a proposed interpretation explicitly when the unit is unspecified."
   },
   "Q03": {
     "name": "Numerical reviewer",
@@ -412,6 +412,6 @@
   "Q04": {
     "name": "Deliverable reviewer",
     "question": "Compare claims across formats and check diagram meaning, presentation, editability and confidentiality.",
-    "check": "Keep authors and reviewers separate. Recheck every revised version."
+    "check": "Keep authors and reviewers separate. Recheck every revised version. Check that every medium distinguishes operational incidents from confirmed downstream effects. Require settlement evidence for claims of actual payment."
   }
 }

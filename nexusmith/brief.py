@@ -146,6 +146,60 @@ def team(tags):
     return {key: ROSTER[key] for key in sorted(result)}
 
 
+def proposal_team(spec, outputs, *, mode, audience, requirements=()):
+    """Expand a proposal from structured evidence only. Never drop requested capabilities."""
+    requested = team([*spec["topics"], *requirements])
+    base = team([*requested, *outputs, "recommendation", "Q04"])
+    signals = {}
+
+    def include(reason, *roles):
+        signals[reason] = sorted(roles)
+
+    comparison = spec.get("comparison")
+    if spec.get("strategy_comparison") or (
+        comparison
+        and (
+            comparison.get("selection_rule") == "lowest_eligible"
+            or any(
+                node.get("tax") or node["unit"].split("/")[0] in {"JPY", "EUR", "USD"}
+                for node in (spec["nodes"][key] for key in spec["metrics"])
+            )
+        )
+    ):
+        include("option_comparison", "B04", "Q03")
+    elif comparison:
+        include("numeric_comparison", "Q03")
+    if spec.get("roadmap"):
+        include("delivery_dependencies", "I03")
+    platforms = requested.keys() & {"F02", "F03", "F04", "F05", "F06"}
+    if len(platforms) > 1:
+        include("multiple_platforms", "F01", "F10")
+    if platforms and ("I03" in requested or spec.get("roadmap")) and "D01" in requested:
+        include("platform_data_transition", "D08")
+    # Do not confuse the AD (administration) family with AI specialists.
+    if any(re.fullmatch(r"A\d{2}", role) for role in requested):
+        if "D01" in requested or "D05" in requested:
+            include("ai_data_governance", "D03")
+        if "B04" in requested or "F10" in requested:
+            include("ai_unit_economics", "F10")
+        if mode == "Strict" or "S02" in requested or "S06" in requested:
+            include("ai_operational_risk", "A07", "S02")
+        if audience == "customer" or spec.get("scope") == "customer":
+            include("customer_ai", "A07", "B07", "S02")
+
+    roles = team([*base, *(role for group in signals.values() for role in group)])
+    advisers = [role for role in roles if not role.startswith(("O", "C", "AD", "Q"))]
+    complex_case = len(advisers) > 3 or len(signals) > 1 or bool(
+        signals.keys() & {"multiple_platforms", "customer_ai", "ai_operational_risk"}
+    )
+    return roles, {
+        "policy": "proposal@1",
+        "complexity": "complex" if complex_case else "standard" if signals or len(advisers) > 1 else "basic",
+        "signals": signals,
+        "added": sorted(roles.keys() - base.keys()),
+    }
+
+
 def unit(text):
     require(re.fullmatch(r"[\w]+(?:[*/][\w]+)*", text), "UNIT_MISMATCH")
     dims = Counter()

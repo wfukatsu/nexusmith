@@ -11,9 +11,9 @@ from uuid import uuid4
 from .brief import (
     Problem,
     digest,
+    proposal_team,
     require,
     require_current_selection,
-    team,
     translate_failures,
 )
 from .changes import result, source_holds
@@ -68,6 +68,7 @@ def snapshot(s):
                 "sources",
                 "imports",
                 "tasks",
+                "selection",
                 "dissent",
                 "goal",
                 "stages",
@@ -113,17 +114,26 @@ def proposal_plan(s):
     )
 
 
-def schedule(s):
+def planned_work(s):
     if s["tasks"]:
         roles = {ref: ticket["role"] for ref, ticket in s["tasks"].items()}
+        selection = s.get("selection")
     else:
-        outputs = s.get("outputs") or (s.get("startup") or {}).get("required_outputs", [])
-        assignments = team([*s["brief"]["topics"], *outputs, "recommendation", "Q04"])
+        startup = s.get("startup") or {}
+        outputs = s.get("outputs") or startup.get("required_outputs", [])
+        assignments, selection = proposal_team(
+            s["brief"], outputs, mode=s["mode"], audience=s.get("audience") or startup.get("audience")
+        )
         roles = {role: role for role in assignments}
-    return {
+    stages = {
         phase: [role for ref, role in roles.items() if stage(role) == phase and ref not in s["submissions"]]
         for phase in STAGES
     }
+    return stages, selection
+
+
+def schedule(s):
+    return planned_work(s)[0]
 
 
 class Coordinator:
@@ -166,10 +176,15 @@ class Coordinator:
         state = self.ws.read()
         require(state.get("brief"), "BRIEF_REQUIRED")
         if dry_run:
+            stages, selection = planned_work(state)
+            pending = sum(map(len, stages.values()))
             return {
                 "status": "ok",
                 "result": {
-                    "stages": schedule(state),
+                    "stages": stages,
+                    "selection": selection,
+                    "pending_runs": pending,
+                    "required_units": pending * self.units,
                     "host": self.host.name,
                     "jobs": self.jobs,
                     "max_runs": self.max_runs,
@@ -218,6 +233,7 @@ class Coordinator:
                     "workflow_id": s.get("workflow_id"),
                     "started": self.started,
                     "remaining": s.get("balance"),
+                    "selection": s.get("selection"),
                     "pending": schedule(s),
                     "executions": s.get("executions", {}),
                     "specialists": notes,

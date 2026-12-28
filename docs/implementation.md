@@ -25,6 +25,25 @@ nexusmith run "$work/analysis/brief.json" --customer sample --project renewal --
 nexusmith parallel "$work/project" --host codex --dry-run
 ```
 
+### 案件の条件から担当を選ぶ
+
+`plan` と `parallel --dry-run` は同じ規則で担当を選びます。実行前に `selection.signals` で該当した条件と担当を、`selection.added` で明示指定や成果物の担当に加えた役だけを確認できます。たとえば `topics` が `["data", "roadmap", "aws", "onprem"]` なら、基盤全体の設計 F01、費用管理 F10、データ移行 D08 が加わります。自由記述や資料本文から実行対象を増やすことはありません。
+
+| 条件 | 確保する担当 |
+|---|---|
+| 選択肢の数値比較 | 数値検証 Q03。戦略比較、最安優先、税区分付きの指標、JPY・USD・EUR 建ての比較には財務 B04 も加える |
+| 工程表がある | IT ロードマップ I03 |
+| AWS・Azure・GCP・OCI・オンプレミスから2種類以上 | 基盤戦略 F01、FinOps F10 |
+| 基盤、データ戦略、移行工程を合わせて扱う | データ移行 D08 |
+| AI にデータ戦略またはデータ製品の適合評価を伴う | データガバナンス D03 |
+| AI に財務または FinOps の指定がある | FinOps F10 |
+| AI で Strict、セキュリティ、DevSecOps のいずれかに該当 | AI 評価 A07、セキュリティ S02 |
+| 顧客向けの AI 案件 | A07、S02 と法務調査 B07。法的判断は専門家に委ねる |
+
+複数条件、基盤の併用、顧客向け AI、AI の運用リスク、助言・調査4役以上のいずれかを `complex` とします。他の条件が1つ、または助言・調査が2〜3役なら `standard`、残りは `basic` です。これは計画の説明用の分類です。依頼済みの担当を維持し、同じ役は兼ねます。提案には統括 O01、反証 Q01、独立検証 Q04 が必ず含まれます。
+
+`pending_runs` は未提出の担当数、`required_units` はその数に `--units-per-run` を掛けた値です。再試行は含みません。単位はローカルの予算枠です。各役の起動には従来の権限・上限・承認が適用され、必須担当が不足した場合は停止します。再開時は保存済みの編成を使います。旧版で作った計画では選定理由が `null` になります。
+
 ### 修正と再検証
 
 `nexusmith status "$work/project"` の `objections` で指摘の履歴を確認します。数値は従来の `preview`、文章は `revise` を使います。文章の変更案は `title`、`flow`、`pass`、`fail`、`alternative`、`challenge`、`next` のうち変更対象だけを記載した JSON です。
@@ -312,7 +331,7 @@ NEXUSMITH_AUTHORITY=/managed/test/authority.json nexusmith access-check --custom
 
 ## P2　専門家の評価と架空案件の測定（N22・N26）
 
-財務分析の B04、データ分析の D04、DevSecOps の S06 は第2版です。総保有費用と増分、価格に含む費用と未確認の費用、例外を許さない条件と期限付き例外をそれぞれ区別します。旧版の回答を比較用に保持し、現行版の採点には含めません。
+改訂した28役のうち A03・A06・AD02・B04・B07・I01・I06 は第3版、残り21役は第2版です。データ分析 D04 と DevSecOps S06 は従来の第2版を維持しています。財務では総保有費用と増分、空いた時間と実際に減る支出、再試行と課金の単位を区別します。IT 戦略と資産計画では、本番の書き込みを始める前に重複防止の独立試験を求めます。改訂前に `nexusmith roles --guides` の出力を保存し、[旧版の採点手順](quality.md)で比較してください。旧版の採点を新版に引き継ぐことはできません。
 
 `benchmark-suite --host codex --model MODEL --jobs 2 --max-runs 4 --out NEW_DIR` は架空課題を1役1セッションで評価します。既定の計画は全83役を1回ずつです。`--roles A01 B07`、`--repeat 2` で限定できます。同じ引数に `--resume` を追加すると保存済みの回答を再利用し、指定した回数を上限に残りを実行します。再開のたびに上限を適用し、失敗した試行も課金の可能性があります。
 

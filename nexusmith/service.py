@@ -21,9 +21,9 @@ from .brief import (
     decode,
     digest,
     phrase,
+    proposal_team,
     require,
     require_current_selection,
-    team,
 )
 from .changes import (
     apply,
@@ -151,6 +151,8 @@ def challenge(state, key):
         info["tasks"] = state.get("tasks", {})
         info["goal"] = state["goal"]
         info["stages"] = state["stages"]
+        if state.get("selection"):
+            info["selection"] = state["selection"]
     if key in ("recommendation", "production"):
         info["advice"] = {
             k: v
@@ -224,6 +226,7 @@ def start(s, r):
         outputs=r["required_outputs"],
         balance=budget.get("limit", 0),
         deadline=r["deadline"],
+        selection=None,
         tasks={},
         submissions={},
         executions={},
@@ -256,14 +259,9 @@ def plan(s, r):
         and r["constraints"].keys() <= {"unavailable", "brief"},
         "INVALID_REQUEST",
     )
-    assignments = team(
-        [
-            *(s["brief"] or {}).get("topics", []),
-            *r["capability_requirements"],
-            *r["outputs"],
-            "recommendation",
-            "Q04",
-        ]
+    assignments, selection = proposal_team(
+        s["brief"], r["outputs"], requirements=r["capability_requirements"],
+        mode=s["mode"], audience=s["audience"],
     )
     missing = sorted(set(r["constraints"].get("unavailable", [])) & assignments.keys())
     s["tasks"] = {
@@ -271,10 +269,11 @@ def plan(s, r):
         for i, (role, details) in enumerate(assignments.items(), 1)
     }
     s["missing"] = missing
+    s["selection"] = selection
     s["executions"] = {}
     s["plan_id"] = r["operation_id"]
     s["goal"], s["stages"] = r["goal"], r["stage_names"]
-    return {"tasks": s["tasks"], "missing": missing, "can_start": not missing}, True
+    return {"tasks": s["tasks"], "selection": selection, "missing": missing, "can_start": not missing}, True
 
 
 def register_note(s, key, note):

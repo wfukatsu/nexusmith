@@ -207,14 +207,50 @@ REVIEW_CHECKS = {
 }
 
 
+LIVE_ENTRY = (
+    "Separate offline or non-writing shadow tests from live operation. Before any live or dual-run "
+    "side effect, require remediation and independent retry tests proving exactly one effect per intended "
+    "operation, environment approval, a signed release and demonstrated rollback. Reconciliation at "
+    "retirement cannot replace these entry checks."
+)
+PROCEDURE_CHECKS = {
+    "A03": (
+        "For each quality, data, latency and failover gate give the test and pass criterion. "
+        "Use 'unknown' for unreported dataset splits or baselines. Distinguish an unverified gate "
+        "from evidence that a control is absent."
+    ),
+    "A06": (
+        "Trace one failure from specification and design to generated code, human review, regression "
+        "tests and training. Separate observed processing errors from any actual loss. Verify whether "
+        "a successful retry is already included before adding fees."
+    ),
+    "AD02": (
+        "List the files and versions the decision owner needs. Do not set rollout criteria or infer "
+        "billing coverage. Request an independent repeat-operation test of the corrected release "
+        "before live use, in addition to receipts for historical transactions."
+    ),
+    "I01": LIVE_ENTRY + " Tie the investment sequence to needed capabilities and build-or-buy choices.",
+    "I06": LIVE_ENTRY + " Identify who can authorize each transition and when the fallback can retire.",
+}
+
+# A guide revision identifies the complete prompt, including the roster check.
+VERSION_TWO = {
+    "A04", "A07", "AD01", "AD06", "AD07", "AD08", "B01", "B03",
+    "D03", "D04", "D05", "D07", "D09", "D10", "D11", "D12", "D13", "F02", "F10",
+    "I02", "I05", "Q02", "Q04", "R02", "S02", "S06", "T05", "U02", "U03",
+}
+VERSION_THREE = {"B04", "B07", *PROCEDURE_CHECKS}
+
+
 def playbook(role):
     require(role in ROSTER, "UNDEFINED_ROLE")
     entry = ROSTER[role]
     family = re.sub("[0-9]+$", "", role)
     require(role in GUIDES or family in GUIDES, "MISSING_PLAYBOOK", role)
     source, method, trap, limit, output = GUIDES[role if role in GUIDES else family]
+    version = 3 if role in VERSION_THREE else 2 if role in VERSION_TWO else 1
     guide = {
-        "id": role + ("@2" if role in ("B07", "D09", "D10", "D11", "D12", "D13", "D05") else "@1"),
+        "id": f"{role}@{version}",
         "question": entry["question"],
         "inputs": source,
         "procedure": method,
@@ -224,8 +260,9 @@ def playbook(role):
         "deliverable": output,
     }
     if role in REVIEW_CHECKS:
-        guide["id"] = role + "@2"
         guide["check"] += " " + REVIEW_CHECKS[role]
+    if role in PROCEDURE_CHECKS:
+        guide["procedure"] += " " + PROCEDURE_CHECKS[role]
     if role == "B07":
         guide["referral"] = (
             "Return counsel with the supplied source reference, clause and document version, "
