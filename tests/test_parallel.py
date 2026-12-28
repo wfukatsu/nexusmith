@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from threading import Barrier, Event, Lock
 from unittest.mock import patch
 
-from nexusmith.brief import ROOT, Problem, decode
+from nexusmith.brief import ROOT, Problem, decode, proposal_team
 from nexusmith.cli import main
 from nexusmith.parallel import Coordinator
 from nexusmith.service import Service, request
@@ -525,6 +525,97 @@ class ParallelTests(unittest.TestCase):
             self.assertIn("D09", json.loads(stream.getvalue())["result"]["stages"]["analysis"])
         self.assertEqual(self.ws.read(), before)
         self.assertFalse((self.ws.root / ".parallel.lock").exists())
+
+    def test_customer_ai_additions_match_the_dry_run_and_resume(self):
+        self.spec.update(topics=["ai", "data", "finance", "S02"], scope="customer")
+        self.init(budget=100)
+        preview = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+        self.assertEqual(preview["selection"]["complexity"], "complex")
+        self.assertEqual(preview["selection"]["added"], ["A07", "B07", "D03", "F10"])
+        self.assertEqual(preview["required_units"], 2 * preview["pending_runs"])
+        self.assertFalse(self.ws.read()["tasks"])
+
+        def counsel(role, answer):
+            if role == "B07":
+                answer["counsel"] = {
+                    "ref": answer["basis_refs"][0], "clause": "unknown", "version": "unknown",
+                    "recipient": "attorney", "question": "What terms govern this proposed use?",
+                }
+
+        self.host.hook = counsel
+        first = self.run_team(max_runs=1, units=2)
+        self.assertEqual(first["issues"][0]["code"], "RUN_LIMIT")
+        later = Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
+        self.assertEqual(later["selection"], preview["selection"])
+        self.assertEqual(later["pending_runs"], preview["pending_runs"] - 1)
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        self.assertCountEqual(
+            [p["role"]["role"] for p in self.host.calls],
+            [role for roles in preview["stages"].values() for role in roles],
+        )
+        self.assertEqual(self.ws.read()["balance"], 100 - preview["required_units"])
+
+    def test_unavailable_added_specialist_prevents_launch(self):
+        self.spec["topics"] = ["aws", "onprem"]
+        self.init()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        plan = self.call(
+            "plan.build", goal=self.spec["question"], stage_names=["analysis"],
+            capability_requirements=["finance"], outputs=self.ws.read()["outputs"],
+            constraints={"unavailable": ["F10"]},
+        )
+        self.assertEqual(plan["selection"]["added"], ["F01", "F10"])
+        self.assertEqual(plan["missing"], ["F10"])
+        self.assertFalse(plan["can_start"])
+        self.assertEqual(self.run_team()["issues"][0]["code"], "MISSING_CAPABILITY")
+        self.assertFalse(self.host.calls)
+
+
+class SpecialistSelection(unittest.TestCase):
+    def test_simple_proposal_retains_independent_reviews_without_extra_advisers(self):
+        roles, selection = proposal_team(
+            {"topics": ["format", "AD01"], "question": "Add AWS and AI"}, ["slides"],
+            mode="Auto", audience="customer",
+        )
+        self.assertEqual(set(roles), {"AD01", "O01", "C02", "Q01", "Q04"})
+        self.assertEqual(selection["complexity"], "basic")
+        self.assertEqual(selection["added"], [])
+
+    def test_transitions_and_cost_checks_are_derived_once_per_role(self):
+        spec = {
+            "topics": ["data", "aws", "azure", "I03"], "comparison": {"selection_rule": "lowest_eligible"}
+        }
+        roles, result = proposal_team(spec, ["document"], mode="Guided", audience="internal")
+        self.assertEqual(result["added"], ["B04", "D08", "F01", "F10", "Q03"])
+        self.assertTrue({"D01", "F02", "F03", "Q01", "Q04"} <= roles.keys())
+        again, selection = proposal_team(
+            dict(spec, topics=["I03", "azure", "D01", "F02", "F02"]),
+            ["document"], mode="Guided", audience="internal",
+        )
+        self.assertEqual((roles, result), (again, selection))
+
+    def test_nonfinancial_comparisons_do_not_call_a_financial_adviser(self):
+        for unit, added in (("hours", ["Q03"]), ("JPY/year", ["B04", "Q03"])):
+            spec = {
+                "topics": [], "comparison": {"period": "year"}, "metrics": ["F-001"],
+                "nodes": {"F-001": {"unit": unit}},
+            }
+            _, result = proposal_team(spec, ["document"], mode="Auto", audience="internal")
+            self.assertEqual(result["added"], added)
+            self.assertEqual(result["complexity"], "standard")
+
+    def test_strict_and_customer_ai_preserve_domain_and_review_requirements(self):
+        for audience, mode, added in (
+            ("internal", "Auto", []), ("internal", "Strict", ["A07", "S02"]),
+            ("customer", "Guided", ["A07", "B07", "S02"]),
+        ):
+            roles, selection = proposal_team(
+                {"topics": []}, ["document"], requirements=["A03"], mode=mode, audience=audience,
+            )
+            self.assertEqual(selection["added"], added)
+            self.assertIn("A03", roles)
+        with self.assertRaisesRegex(Problem, "UNSUPPORTED_CAPABILITY"):
+            proposal_team({"topics": ["unknown"]}, [], mode="Auto", audience="customer")
 
 
 class SeverityTests(unittest.TestCase):
