@@ -42,8 +42,9 @@ def supplemental_signals(requested, platforms, roadmap):
 def validate(policy):
     require(
         isinstance(policy, dict)
-        and policy.keys() - {"extended"} == {"initial_limit", "estimates"}
+        and policy.keys() - {"extended", "minimal"} == {"initial_limit", "estimates"}
         and type(policy.get("extended", False)) is bool
+        and type(policy.get("minimal", False)) is bool
         and type(policy["initial_limit"]) is int
         and 0 <= policy["initial_limit"] <= 10**9
         and isinstance(policy["estimates"], dict)
@@ -57,9 +58,15 @@ def validate(policy):
 
 
 def select(policy, signals, required):
-    """Maximize covered role/signal pairs, then prefer lower cost and stable role order."""
+    """Select optional first-wave reviewers without changing required assignments."""
     validate(policy)
     eligible = OPTIONAL if policy.get("extended") else INFRASTRUCTURE
+    minimal = policy.get("minimal", False)
+    topics = {
+        key: eligible.keys() & set(group)
+        for key, group in signals.items()
+        if eligible.keys() & set(group)
+    }
     coverage = {
         role: sorted(k for k, group in signals.items() if role in group)
         for role in sorted(eligible.keys() - required.keys())
@@ -72,15 +79,31 @@ def select(policy, signals, required):
         for subset in combinations(coverage, size):
             cost = sum(rates[r] for r in subset)
             if cost <= policy["initial_limit"]:
-                options.append((-sum(len(coverage[r]) for r in subset), cost, subset))
-    _, cost, chosen = min(options)
+                if minimal:
+                    assigned = required.keys() | set(subset)
+                    score = sum(bool(group & assigned) for group in topics.values())
+                else:
+                    score = sum(len(coverage[r]) for r in subset)
+                options.append((-score, size if minimal else 0, cost, subset))
+    _, _, cost, chosen = min(options)
+    details = {}
+    version = "proposal@3" if policy.get("extended") else "proposal@2"
+    if minimal:
+        version = "proposal@4"
+        assigned = required.keys() | set(chosen)
+        first = {k: sorted(group & assigned) for k, group in topics.items()}
+        details = {
+            "initial_reviewers": first,
+            "uncovered_signals": sorted(k for k, roles in first.items() if not roles),
+        }
     return {
-        "policy": "proposal@3" if policy.get("extended") else "proposal@2",
+        "policy": version,
+        **details,
         "coverage": coverage,
         "initial_limit": policy["initial_limit"],
         "estimates": {r: rates[r] for r in coverage},
         "initial_estimate": cost,
-        **({"assigned_estimate": cost} if policy.get("extended") else {}),
+        **({"assigned_estimate": cost} if minimal or policy.get("extended") else {}),
         "maximum_estimate": sum(rates[r] for r in coverage),
         "deferred": sorted(coverage.keys() - set(chosen)),
         "activated": {},
