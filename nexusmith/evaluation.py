@@ -50,6 +50,10 @@ def configure(commands):
     )
     p.add_argument("reports", type=Path, nargs="*", help="Trial files or benchmark campaign directories")
     p.add_argument(
+        "--regression-baseline", type=Path, action="append",
+        help="Compare against a separate campaign on both hosts and exit nonzero on gaps or regressions",
+    )
+    p.add_argument(
         "--ratings", action="append", type=Path, help="Repeat for independently saved score files"
     )
     p.add_argument(
@@ -383,6 +387,52 @@ def attention_group(review):
     return "failed" if review["failed"] else "scores"
 
 
+def regression_gate(baseline, attempts, ratings, guides):
+    """Match disjoint campaigns by role, host and model, independent of input order."""
+    pairs = defaultdict(lambda: ([], []))
+    gaps, changes, failures = [], [], []
+    for key, row in attempts.items():
+        require(row["case"] == digest(CASE) and phrase(row["prompt"]), "INVALID_REGRESSION_TRIAL")
+        pair = row["role"], row["host"], row["model"]
+        pairs[pair][int(key not in baseline)].append(row)
+    require(pairs, "NO_REGRESSION_TRIALS")
+    coverage = defaultdict(set)
+    compared = 0
+    for (role, host, model), (old, new) in sorted(pairs.items()):
+        target = {"role": role, "host": host, "model": model}
+        problems = []
+        coverage[role].add(host)
+        for name, group in (("baseline", old), ("candidate", new)):
+            if not group:
+                problems.append(f"missing_{name}")
+            elif len({(r["guide"], r["prompt"]) for r in group}) != 1:
+                problems.append(f"mixed_{name}")
+            if any(not ratings.get(r["id"], {}).get("answer_digest") for r in group):
+                problems.append(f"incomplete_{name}")
+        if any(r["guide"] != guides[role]["id"] for r in new):
+            problems.append("outdated_candidate")
+        if problems:
+            gaps.append(dict(target, reasons=problems))
+            continue
+        compared += 1
+        for field in (*RUBRIC, "critical"):
+            previous, current = (
+                mean(int(ratings[r["id"]][field]) for r in group) for group in (old, new)
+            )
+            declined = current > previous if field == "critical" else current < previous
+            if declined:
+                changes.append(dict(target, criterion=field, previous=previous, current=current))
+        if any(not passes(ratings[r["id"]]) for r in new):
+            failures.append(target)
+    for role, hosts in sorted(coverage.items()):
+        for host in sorted({"codex", "claude"} - hosts):
+            gaps.append({"role": role, "host": host, "reasons": ["missing_host"]})
+    return {
+        "compared": compared, "gaps": gaps, "declines": changes, "failed": failures,
+        "passed": bool(compared and not (gaps or changes or failures)),
+    }
+
+
 def scorecard(args):
     pending_only = getattr(args, "pending_only", False)
     archive = getattr(args, "historical_guides", None)
@@ -434,10 +484,23 @@ def scorecard(args):
     grouped = defaultdict(list)
     trends = {}
     regressions = []
-    for doc in reports(args.reports, attempts, guides):
+    baseline_paths = getattr(args, "regression_baseline", None)
+    baseline = set()
+
+    def campaigns():
+        if baseline_paths:
+            yield from reports(baseline_paths, attempts, guides)
+            baseline.update(seen | attempts.keys())
+        candidate_attempts = {}
+        yield from reports(args.reports, candidate_attempts, guides)
+        require(baseline.isdisjoint(candidate_attempts), "OVERLAPPING_CAMPAIGNS")
+        attempts.update(candidate_attempts)
+
+    for doc in campaigns():
         trials = {t["id"]: t for t in doc.get("benchmark_trials", [doc["trial"]] if "trial" in doc else [])}
         for row in observations(doc):
             key = row["id"]
+            require(key not in baseline, "OVERLAPPING_CAMPAIGNS")
             require(
                 phrase(key, 300)
                 and row["role"] in guides
@@ -520,6 +583,10 @@ def scorecard(args):
     for key in seen & attempts.keys():
         require(all(completed[key].get(k) == v for k, v in attempts[key].items()), "ATTEMPT_CONFLICT")
     all_attempts = attempts | completed
+    gate = {}
+    if baseline_paths:
+        check = regression_gate(baseline, all_attempts, ratings, guides)
+        gate = {"regression_check": check, "status": "ok" if check["passed"] else "needs_input"}
     require(set(bills) <= all_attempts.keys(), "UNKNOWN_TRIAL")
     estimates = read_estimates(getattr(args, "estimates", None), all_attempts.keys())
     active = {
@@ -640,6 +707,7 @@ def scorecard(args):
                         )
             trends[group[:3]] = entry
     return {
+        **gate,
         "fixture": CASE,
         "rubric": list(RUBRIC),
         "total": len(roles),
