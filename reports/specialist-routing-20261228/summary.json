@@ -1,0 +1,1168 @@
+{
+  "routed": {
+    "all": {
+      "advisers": {
+        "B01": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93688,
+          "worker_ms": 48028
+        },
+        "B04": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 96028,
+          "worker_ms": 52577
+        },
+        "B07": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 94508,
+          "worker_ms": 50646
+        },
+        "F01": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93148,
+          "worker_ms": 49694
+        },
+        "F09": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93064,
+          "worker_ms": 39037
+        },
+        "F10": {
+          "attempts": 4,
+          "errors": 0,
+          "exact": 4,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 46982,
+          "worker_ms": 21781
+        },
+        "I02": {
+          "attempts": 4,
+          "errors": 0,
+          "exact": 4,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 46841,
+          "worker_ms": 18566
+        },
+        "S02": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93445,
+          "worker_ms": 37848
+        }
+      },
+      "arms": {
+        "routed": {
+          "attempts": 64,
+          "correct": 8,
+          "critical_ms": 156943,
+          "errors": 0,
+          "exact_complete": 2,
+          "exact_visible": 8,
+          "false_adopt": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "pivotal": {
+            "B01": 2,
+            "B04": 4,
+            "B07": 2,
+            "F01": 2,
+            "F09": 2,
+            "F10": 2,
+            "I02": 2,
+            "S02": 2
+          },
+          "tokens": 766615,
+          "worker_ms": 383941
+        }
+      },
+      "matched": 8,
+      "planned": 8,
+      "unique": {
+        "attempts": 64,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 766615,
+        "worker_ms": 383941
+      }
+    },
+    "by_host": {
+      "claude": {
+        "advisers": {
+          "B01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16859,
+            "worker_ms": 16946
+          },
+          "B04": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 18267,
+            "worker_ms": 17585
+          },
+          "B07": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 17409,
+            "worker_ms": 18570
+          },
+          "F01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16476,
+            "worker_ms": 16636
+          },
+          "F09": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16397,
+            "worker_ms": 11625
+          },
+          "F10": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 8573,
+            "worker_ms": 8288
+          },
+          "I02": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 8432,
+            "worker_ms": 6226
+          },
+          "S02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16686,
+            "worker_ms": 12259
+          }
+        },
+        "arms": {
+          "routed": {
+            "attempts": 32,
+            "correct": 4,
+            "critical_ms": 59089,
+            "errors": 0,
+            "exact_complete": 1,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 2,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "F10": 1,
+              "I02": 1,
+              "S02": 1
+            },
+            "tokens": 145987,
+            "worker_ms": 135527
+          }
+        },
+        "matched": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 32,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 145987,
+          "worker_ms": 135527
+        }
+      },
+      "codex": {
+        "advisers": {
+          "B01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76829,
+            "worker_ms": 31082
+          },
+          "B04": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 77761,
+            "worker_ms": 34992
+          },
+          "B07": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 77099,
+            "worker_ms": 32076
+          },
+          "F01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76672,
+            "worker_ms": 33058
+          },
+          "F09": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76667,
+            "worker_ms": 27412
+          },
+          "F10": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 38409,
+            "worker_ms": 13493
+          },
+          "I02": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 38409,
+            "worker_ms": 12340
+          },
+          "S02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76759,
+            "worker_ms": 25589
+          }
+        },
+        "arms": {
+          "routed": {
+            "attempts": 32,
+            "correct": 4,
+            "critical_ms": 97854,
+            "errors": 0,
+            "exact_complete": 1,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 2,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "F10": 1,
+              "I02": 1,
+              "S02": 1
+            },
+            "tokens": 620628,
+            "worker_ms": 248414
+          }
+        },
+        "matched": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 32,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 620628,
+          "worker_ms": 248414
+        }
+      }
+    },
+    "fictional": true,
+    "human_reviews": 0,
+    "protocol_digest": "v1:sha256:83c405abb9c0119bfc2a2c45961a5973a19876995e923e0324cdfba734176c88"
+  },
+  "shared": {
+    "all": {
+      "advisers": {
+        "B01": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93592,
+          "worker_ms": 40155
+        },
+        "B04": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 95895,
+          "worker_ms": 42409
+        },
+        "B07": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 94457,
+          "worker_ms": 43198
+        },
+        "F01": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93137,
+          "worker_ms": 42167
+        },
+        "F09": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93115,
+          "worker_ms": 38134
+        },
+        "F10": {
+          "attempts": 4,
+          "errors": 0,
+          "exact": 4,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 47038,
+          "worker_ms": 20306
+        },
+        "I02": {
+          "attempts": 4,
+          "errors": 0,
+          "exact": 4,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 46860,
+          "worker_ms": 19072
+        },
+        "S02": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93347,
+          "worker_ms": 37697
+        }
+      },
+      "arms": {
+        "shared": {
+          "attempts": 64,
+          "correct": 8,
+          "critical_ms": 146031,
+          "errors": 0,
+          "exact_complete": 8,
+          "exact_visible": 8,
+          "false_adopt": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "pivotal": {
+            "B01": 2,
+            "B04": 4,
+            "B07": 2,
+            "F01": 2,
+            "F09": 2,
+            "F10": 2,
+            "I02": 2,
+            "S02": 2
+          },
+          "tokens": 766460,
+          "worker_ms": 344803
+        }
+      },
+      "matched": 8,
+      "planned": 8,
+      "unique": {
+        "attempts": 64,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 766460,
+        "worker_ms": 344803
+      }
+    },
+    "by_host": {
+      "claude": {
+        "advisers": {
+          "B01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16767,
+            "worker_ms": 15369
+          },
+          "B04": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 18171,
+            "worker_ms": 16026
+          },
+          "B07": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 17355,
+            "worker_ms": 17233
+          },
+          "F01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16448,
+            "worker_ms": 15418
+          },
+          "F09": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16464,
+            "worker_ms": 10069
+          },
+          "F10": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 8592,
+            "worker_ms": 6947
+          },
+          "I02": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 8464,
+            "worker_ms": 6325
+          },
+          "S02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16560,
+            "worker_ms": 9741
+          }
+        },
+        "arms": {
+          "shared": {
+            "attempts": 32,
+            "correct": 4,
+            "critical_ms": 53417,
+            "errors": 0,
+            "exact_complete": 4,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 2,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "F10": 1,
+              "I02": 1,
+              "S02": 1
+            },
+            "tokens": 145744,
+            "worker_ms": 121008
+          }
+        },
+        "matched": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 32,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 145744,
+          "worker_ms": 121008
+        }
+      },
+      "codex": {
+        "advisers": {
+          "B01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76825,
+            "worker_ms": 24786
+          },
+          "B04": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 77724,
+            "worker_ms": 26383
+          },
+          "B07": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 77102,
+            "worker_ms": 25965
+          },
+          "F01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76689,
+            "worker_ms": 26749
+          },
+          "F09": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76651,
+            "worker_ms": 28065
+          },
+          "F10": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 38446,
+            "worker_ms": 13359
+          },
+          "I02": {
+            "attempts": 2,
+            "errors": 0,
+            "exact": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 38396,
+            "worker_ms": 12747
+          },
+          "S02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76787,
+            "worker_ms": 27956
+          }
+        },
+        "arms": {
+          "shared": {
+            "attempts": 32,
+            "correct": 4,
+            "critical_ms": 92614,
+            "errors": 0,
+            "exact_complete": 4,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 2,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "F10": 1,
+              "I02": 1,
+              "S02": 1
+            },
+            "tokens": 620716,
+            "worker_ms": 223795
+          }
+        },
+        "matched": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 32,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 620716,
+          "worker_ms": 223795
+        }
+      }
+    },
+    "fictional": true,
+    "human_reviews": 0,
+    "protocol_digest": "v1:sha256:83561e2c3844fe1faede62776885ed6a030cbd3c499b5b400d67508991d0b6d3"
+  },
+  "standard": {
+    "all": {
+      "advisers": {
+        "B01": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93592,
+          "worker_ms": 41474
+        },
+        "B04": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 95999,
+          "worker_ms": 43529
+        },
+        "B07": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 94367,
+          "worker_ms": 43480
+        },
+        "F01": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93132,
+          "worker_ms": 42657
+        },
+        "F09": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93047,
+          "worker_ms": 39295
+        },
+        "F10": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 94125,
+          "worker_ms": 42760
+        },
+        "I02": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93795,
+          "worker_ms": 38037
+        },
+        "S02": {
+          "attempts": 8,
+          "errors": 0,
+          "exact": 8,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 93316,
+          "worker_ms": 35213
+        }
+      },
+      "arms": {
+        "desk": {
+          "attempts": 8,
+          "correct": 0,
+          "critical_ms": 66789,
+          "errors": 0,
+          "exact_complete": 0,
+          "exact_visible": 8,
+          "false_adopt": 6,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "pivotal": {},
+          "tokens": 102998,
+          "worker_ms": 66789
+        },
+        "direct": {
+          "attempts": 8,
+          "correct": 8,
+          "critical_ms": 65790,
+          "errors": 0,
+          "exact_complete": 8,
+          "exact_visible": 8,
+          "false_adopt": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "pivotal": {},
+          "tokens": 105036,
+          "worker_ms": 65790
+        },
+        "full": {
+          "attempts": 72,
+          "correct": 8,
+          "critical_ms": 149257,
+          "errors": 0,
+          "exact_complete": 8,
+          "exact_visible": 8,
+          "false_adopt": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "pivotal": {
+            "B01": 2,
+            "B04": 4,
+            "B07": 2,
+            "F01": 2,
+            "F09": 2,
+            "F10": 2,
+            "I02": 2,
+            "S02": 2
+          },
+          "tokens": 860410,
+          "worker_ms": 387317
+        },
+        "minimal": {
+          "attempts": 56,
+          "correct": 4,
+          "critical_ms": 148770,
+          "errors": 0,
+          "exact_complete": 0,
+          "exact_visible": 7,
+          "false_adopt": 4,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "pivotal": {
+            "B01": 2,
+            "B04": 2,
+            "B07": 2,
+            "F01": 2,
+            "F09": 2,
+            "S02": 1
+          },
+          "tokens": 671467,
+          "worker_ms": 314866
+        }
+      },
+      "matched": 8,
+      "planned": 8,
+      "unique": {
+        "attempts": 96,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1176458,
+        "worker_ms": 589114
+      }
+    },
+    "by_host": {
+      "claude": {
+        "advisers": {
+          "B01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16757,
+            "worker_ms": 12310
+          },
+          "B04": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 18260,
+            "worker_ms": 12866
+          },
+          "B07": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 17278,
+            "worker_ms": 12956
+          },
+          "F01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16457,
+            "worker_ms": 12663
+          },
+          "F09": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16382,
+            "worker_ms": 10449
+          },
+          "F10": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 17264,
+            "worker_ms": 15432
+          },
+          "I02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 17004,
+            "worker_ms": 13806
+          },
+          "S02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 16548,
+            "worker_ms": 9984
+          }
+        },
+        "arms": {
+          "desk": {
+            "attempts": 4,
+            "correct": 0,
+            "critical_ms": 23223,
+            "errors": 0,
+            "exact_complete": 0,
+            "exact_visible": 4,
+            "false_adopt": 3,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {},
+            "tokens": 22781,
+            "worker_ms": 23223
+          },
+          "direct": {
+            "attempts": 4,
+            "correct": 4,
+            "critical_ms": 26361,
+            "errors": 0,
+            "exact_complete": 4,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {},
+            "tokens": 24166,
+            "worker_ms": 26361
+          },
+          "full": {
+            "attempts": 36,
+            "correct": 4,
+            "critical_ms": 51951,
+            "errors": 0,
+            "exact_complete": 4,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 2,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "F10": 1,
+              "I02": 1,
+              "S02": 1
+            },
+            "tokens": 162671,
+            "worker_ms": 123384
+          },
+          "minimal": {
+            "attempts": 28,
+            "correct": 2,
+            "critical_ms": 50503,
+            "errors": 0,
+            "exact_complete": 0,
+            "exact_visible": 3,
+            "false_adopt": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 1,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1
+            },
+            "tokens": 127938,
+            "worker_ms": 99280
+          }
+        },
+        "matched": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 48,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 235874,
+          "worker_ms": 201020
+        }
+      },
+      "codex": {
+        "advisers": {
+          "B01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76835,
+            "worker_ms": 29164
+          },
+          "B04": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 77739,
+            "worker_ms": 30663
+          },
+          "B07": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 77089,
+            "worker_ms": 30524
+          },
+          "F01": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76675,
+            "worker_ms": 29994
+          },
+          "F09": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76665,
+            "worker_ms": 28846
+          },
+          "F10": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76861,
+            "worker_ms": 27328
+          },
+          "I02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76791,
+            "worker_ms": 24231
+          },
+          "S02": {
+            "attempts": 4,
+            "errors": 0,
+            "exact": 4,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "tokens": 76768,
+            "worker_ms": 25229
+          }
+        },
+        "arms": {
+          "desk": {
+            "attempts": 4,
+            "correct": 0,
+            "critical_ms": 43566,
+            "errors": 0,
+            "exact_complete": 0,
+            "exact_visible": 4,
+            "false_adopt": 3,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {},
+            "tokens": 80217,
+            "worker_ms": 43566
+          },
+          "direct": {
+            "attempts": 4,
+            "correct": 4,
+            "critical_ms": 39429,
+            "errors": 0,
+            "exact_complete": 4,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {},
+            "tokens": 80870,
+            "worker_ms": 39429
+          },
+          "full": {
+            "attempts": 36,
+            "correct": 4,
+            "critical_ms": 97306,
+            "errors": 0,
+            "exact_complete": 4,
+            "exact_visible": 4,
+            "false_adopt": 0,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 2,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "F10": 1,
+              "I02": 1,
+              "S02": 1
+            },
+            "tokens": 697739,
+            "worker_ms": 263933
+          },
+          "minimal": {
+            "attempts": 28,
+            "correct": 2,
+            "critical_ms": 98267,
+            "errors": 0,
+            "exact_complete": 0,
+            "exact_visible": 4,
+            "false_adopt": 2,
+            "invoice_yen": null,
+            "missing_usage": 0,
+            "pivotal": {
+              "B01": 1,
+              "B04": 1,
+              "B07": 1,
+              "F01": 1,
+              "F09": 1,
+              "S02": 1
+            },
+            "tokens": 543529,
+            "worker_ms": 215586
+          }
+        },
+        "matched": 4,
+        "planned": 4,
+        "unique": {
+          "attempts": 48,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 940584,
+          "worker_ms": 388094
+        }
+      }
+    },
+    "fictional": true,
+    "human_reviews": 0,
+    "protocol_digest": "v1:sha256:c1142495fd6213b6bd86b8b8346427fcf2f4b01bbbcea3aec5c83f9eacfce2d0"
+  }
+}

@@ -41,9 +41,32 @@ python -m tests.advice_study --check "$private_dir/stress" --stress --require-ex
 
 `by_host` はホスト別の同じ集計です。比較は5試行の回答がそろった組に限ります。助言単体の正答数は回答を取得できた分を数え、採用や修正とは分けます。分母がない率、欠測を含むトークン合計、未照合の実費は `null` とします。次の個別採点や請求照合に架空試験の結果を転記しません。
 
+## 追補資料の範囲と助言役の数を分けて確かめる
+
+`tests.domain_study` は4件の架空案件を両ホストで調べます。各助言役が受け取るのは担当する1項目の初期値と追補だけです。統括には条件に応じて資料と助言を渡します。モデルに正解を渡しません。実行には個人用の非公開ディレクトリを指定します。以下は上から順に96、64、64回の実モデル呼び出しが発生します。
+
+```sh
+python -m tests.domain_study --live --out "$private_dir/standard"
+python -m tests.domain_study --live --mode routed --out "$private_dir/routed"
+python -m tests.domain_study --live --mode shared --out "$private_dir/shared"
+```
+
+初回は統括単独の2条件（初期資料のみ、全追補あり）と、助言6役、8役を比較します。後の2条件は追補の登録に応じて6〜8役を選びます。`routed` は選んだ役の追補だけ、`shared` は全追補を統括が読める前提です。後者は統括の閲覧権限がある場合を模擬します。
+
+既存の記録は次の手順で再検査できます。モデルの呼び出しはありません。入力と採点表、要求、回答形式、集計結果を照合します。読み直す場合は実行時のコードと手順を使います。
+
+```sh
+for mode in standard routed shared; do
+  python -m tests.domain_study --check "$private_dir/$mode" --mode "$mode"
+  python -m tests.domain_summary "$private_dir/$mode" --mode "$mode"
+done
+```
+
+集計の `correct` は全資料に基づく採否、`exact_visible` は渡した資料内での採否・値・参照先、`exact_complete` は全資料での同じ検査です。後二者では判断理由の記入も求めます。理由の内容には別途、人の確認が必要です。情報が足りず資料内では正しい判断と、渡された数値の誤読を区別します。未完了の組や使用量の欠測があると終了値1を返します。誤答を含む試験でも記録を再現できるため、終了値だけで判断品質を判定しないでください。
+
 ## 個人の検証と独立評価を分ける
 
-架空課題の検証では、実行した役・ホスト・手順の版、採点の方法、未実行・未採点・比較不能の件数を記録します。個別採点と一括指定は別ファイルに保存します。`scorecard` は指定された採点票から確認方法を判別できないので、次の2通りで集計します。
+架空課題の検証では、実行した役・ホスト・手順の版、採点の方法、未実行・未採点・比較不能の件数を記録します。個別採点と一括指定は別ファイルに保存します。通常の `scorecard` は採点方法を問わず集計するため、次の2通りで集計します。
 
 ```sh
 nexusmith scorecard "$campaign_dir" --ratings "$individual"
@@ -61,7 +84,18 @@ nexusmith scorecard "$candidate_dir" --regression-baseline "$baseline_dir" \
   --ratings "$baseline_ratings" --ratings "$candidate_ratings" > "$private_dir/comparison.json"
 ```
 
-両側の入力に現れた役の和集合が対象です。全役を検査する場合は全役を含む比較元を指定してください。役ごとに Codex と Claude の両方を求め、同じ課題・役・ホスト・モデルを一組にします。各側で手順とプロンプトの版を一つにそろえ、候補側には現行版を使います。同じ手順の再試験でも比較できます。試行 ID の使い回しはできません。
+通常は両側の入力に現れた役の和集合が対象です。役ごとに Codex と Claude の両方を求め、同じ課題・役・ホスト・モデルを一組にします。各側で手順とプロンプトの版を一つにそろえ、候補側には現行版を使います。同じ手順の再試験でも比較できます。試行 ID の使い回しはできません。
+
+**全83役を対象にするとき**は、各役・各ホスト・各版の試行数を事前に1〜10回で決め、`--regression-all-roles` に渡します。次は1回ずつ、166組で計332回答の例です。
+
+```sh
+nexusmith scorecard "$candidate_dir" --regression-baseline "$baseline_dir" \
+  --regression-all-roles 1 --ratings "$baseline_ratings" --ratings "$candidate_ratings"
+```
+
+現行の役一覧を使うため、比較する両側で同じ役が欠けても `missing_host` に残ります。各役・ホストは比較の両側で同一のモデル指定に固定します。複数モデルの混在、試行数の過不足、個別採点の記録がない場合も通過できません。`required_groups` が必要な組数、`repeats_per_side` が片側の試行数です。
+
+`review.html` で1件ずつ記録すると、その回答に `"review_method": "individual"` が付きます。JSON の採点票は空欄から始め、個別確認した回答にのみこの値を記入します。一括指定には `bulk` を使います。採点方法の記録がない旧票を一律に個別採点に変更しないでください。再開時に取り込んだ票の採点方法は、個別に再記録するまで維持されます。この項目は採点者による申告です。
 
 判定には `regression_check` を使います。通常の `regressions` は引き続き入力順の集計です。自動検査では両側を分けて次の項目を検査します。
 
