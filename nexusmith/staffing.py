@@ -34,6 +34,10 @@ REVIEWERS = {
     "user_research": "U01",
     "service_capacity": "U02",
 }
+PAIRED_TOPICS = {
+    "multiple_platforms", "ai_experiment", "platform_cutover", "service_economics"
+}
+ADAPTIVE_POLICIES = {"proposal@6", "proposal@7"}
 
 
 def supplemental_signals(requested, platforms, roadmap):
@@ -57,7 +61,7 @@ def supplemental_signals(requested, platforms, roadmap):
 def validate(policy, nodes=None):
     require(
         isinstance(policy, dict)
-        and policy.keys() - {"extended", "minimal", "evidence", "adaptive"}
+        and policy.keys() - {"extended", "minimal", "evidence", "adaptive", "criterion_topics"}
         == {"initial_limit", "estimates"}
         and type(policy.get("extended", False)) is bool
         and type(policy.get("minimal", False)) is bool
@@ -73,6 +77,25 @@ def validate(policy, nodes=None):
         ),
         "INVALID_STAFFING",
     )
+    if "criterion_topics" in policy:
+        mapping = policy["criterion_topics"]
+        require(
+            policy.get("adaptive") is True
+            and isinstance(nodes, dict)
+            and isinstance(mapping, dict)
+            and mapping
+            and mapping.keys() <= nodes.keys()
+            and all(
+                isinstance(key, str)
+                and re.fullmatch(r"CR-[0-9]{3,6}", key)
+                and isinstance(names, list)
+                and 1 <= len(names) <= len(PAIRED_TOPICS)
+                and all(isinstance(n, str) and n in PAIRED_TOPICS for n in names)
+                and len(names) == len(set(names))
+                for key, names in mapping.items()
+            ),
+            "INVALID_CRITERION_TOPICS",
+        )
     if "evidence" in policy:
         evidence = policy["evidence"]
         require(
@@ -108,6 +131,8 @@ def select(policy, signals, required, *, nodes=None):
         for key, group in signals.items()
         if eligible.keys() & set(group)
     }
+    for names in policy.get("criterion_topics", {}).values():
+        require(all(len(topics.get(n, ())) > 1 for n in names), "INELIGIBLE_CRITERION_TOPIC")
     coverage = {
         role: sorted(k for k, group in signals.items() if role in group)
         for role in sorted(eligible.keys() - required.keys())
@@ -170,12 +195,8 @@ def select(policy, signals, required, *, nodes=None):
     }
 
 
-def decision_factors(spec, mode, audience):
-    """Use only the quantitative decision graph and declared exposure."""
-    from .brief import compute
-
-    rows = compute(spec)["rows"]
-    criteria = [key for key in rows if key.startswith("CR-")]
+def _factors(rows, criteria, mode, customer):
+    """Walk only the inputs used by these decisions, counting shared rows once."""
     relevant = set()
     pending = criteria.copy()
     while pending:
@@ -197,25 +218,53 @@ def decision_factors(spec, mode, audience):
             break
     if mode == "Strict":
         factors.append("strict_review")
-    if audience == "customer" or spec.get("scope") == "customer":
+    if customer:
         factors.append("customer_exposure")
     return factors
 
 
+def _assessment(spec, mode, audience):
+    from .brief import compute
+
+    rows = compute(spec)["rows"]
+    criteria = [key for key in rows if key.startswith("CR-")]
+    customer = audience == "customer" or spec.get("scope") == "customer"
+    factors = _factors(rows, criteria, mode, customer)
+    mapping = spec.get("staffing", {}).get("criterion_topics", {})
+    scoped = {}
+    for topic in sorted({name for names in mapping.values() for name in names}):
+        # An unassigned criterion continues to affect every topic. Complexity
+        # remains global even when the calculations span different decisions.
+        relevant = [k for k in criteria if k not in mapping or topic in mapping[k]]
+        local = _factors(rows, relevant, mode, customer)
+        scoped[topic] = [f for f in factors if f == "multiple_calculations" or f in local]
+    return factors, scoped
+
+
+def decision_factors(spec, mode, audience):
+    """Use only the quantitative decision graph and declared exposure."""
+    return _assessment(spec, mode, audience)[0]
+
+
 def adapt(policy, spec, mode, audience):
     """Reserve complementary reviewers for exposed decisions without enlarging wave one."""
-    factors = decision_factors(spec, mode, audience)
+    factors, scoped = _assessment(spec, mode, audience)
     deferred = set(policy["deferred"])
     reserved = deferred.intersection(policy.get("evidence_reviews", {}))
     # Only broaden topics where the proposal already defines complementary expertise.
     extra = {}
     for topic, initial in policy["initial_reviewers"].items():
         remaining = {r for r in deferred if topic in policy["coverage"][r]}
-        if factors and len(remaining | set(initial)) > 1:
+        if scoped.get(topic, factors) and len(remaining | set(initial)) > 1:
             for role in sorted(remaining - reserved):
                 extra.setdefault(role, []).append(topic)
+    if scoped:
+        policy["topic_factors"] = {
+            topic: scoped.get(topic, factors)
+            for topic in sorted(PAIRED_TOPICS.intersection(policy["initial_reviewers"]))
+        }
     policy.update(
-        policy="proposal@6",
+        policy="proposal@7" if scoped else "proposal@6",
         decision_factors=factors,
         additional_reviews={r: sorted(topics) for r, topics in extra.items()},
         required_followup=sorted(reserved | extra.keys()),
@@ -285,9 +334,12 @@ def extend(state):
             for ref in focus_refs(state, role)
         ]
         if role in policy.get("additional_reviews", {}):
+            topics = policy["additional_reviews"][role]
+            factors = policy["decision_factors"]
+            if "topic_factors" in policy:
+                factors = [f for f in factors if any(f in policy["topic_factors"][t] for t in topics)]
             policy["activated"][role].append({
-                "origin": "assessment", "topics": policy["additional_reviews"][role],
-                "factors": policy["decision_factors"],
+                "origin": "assessment", "topics": topics, "factors": factors,
             })
     for key, note in sorted(state["submissions"].items()):
         for item in note.get("specialist_requests", []):
@@ -324,7 +376,7 @@ def reset(state):
         if "assigned_estimate" in policy:
             policy["assigned_estimate"] = policy["initial_estimate"]
         state["missing"] = []
-    if policy.get("policy") == "proposal@6":
+    if policy.get("policy") in ADAPTIVE_POLICIES:
         adapt(policy, state["brief"], state["mode"], state["audience"])
         required = {t["role"] for t in state["tasks"].values()} | set(policy["required_followup"])
         state["missing"] = sorted(required.intersection(policy.get("unavailable", [])))

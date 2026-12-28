@@ -284,6 +284,121 @@ PROCEDURE_CHECKS = {
     ),
 }
 
+AUTHORITY = (
+    "Identify the requester separately from the authorized decision maker. Leave decision rights "
+    "unconfirmed without a grant. Label suggested owners and handoffs as proposals."
+)
+EFFECTS = (
+    "Test zero effects for an ineligible request and one per authorized operation across retries. "
+    "Check settlement and reversal receipts before inferring payouts or loss from duplicate records."
+)
+FOLLOW_UP = {
+    "C01": AUTHORITY + " State who must verify authority before presenting the decision for approval.",
+    "F01": (
+        "Compare deployment options at the same peak load. Give a conditional capacity calculation, "
+        "failure scenario, recovery tradeoff and the evidence that would reverse the choice."
+        + CHARGE_SCOPE
+    ),
+    "F08": (
+        "Compare managed and self-operated platforms. Show how release automation, on-call coverage "
+        "and incident work affect staffing. Separate observed defects from proven financial loss."
+    ),
+    "I04": LIVE_ENTRY + (
+        " For each maturity claim name the relevant versioned specification, publication, standard "
+        "or implementation to check and the result that would contradict the claim."
+    ),
+    "I06": "Test retirement against unresolved dependencies, recovery and operating costs." + CHARGE_SCOPE,
+    "I07": LIVE_ENTRY + " Assign buyer and supplier responsibilities at entry and exit. " + AUTHORITY,
+    "Q01": EFFECTS + (
+        " Compare the strongest competing course of action. Name the assumption it would overturn "
+        "and the remaining independent blockers even if it succeeds."
+    ),
+    "Q02": EFFECTS + " Verify eligibility against the authorizing record before counting effects.",
+    "U05": (
+        "Propose a specific component and state transition. Define reusable typography, spacing and "
+        "color tokens, a non-color error cue, keyboard focus and a test with an observable pass condition."
+    ),
+}
+
+SOURCE_TRACE = (
+    "Map each action to the supplied source ID, version, authority, owner, status and next check. "
+    "Keep internal instructions out of the evidence. Do not issue a rollout verdict."
+)
+PRESENTATION = (
+    "Place the decision and its strongest counterexample explicitly. Bind each claim to an editable "
+    "element and source. Specify a reading-order, clipping and claim-to-source check."
+)
+MEASUREMENT = (
+    "Verify the target unit, denominator and baseline independently. Missing timing evidence says "
+    "nothing about the existence of a cost baseline. Label any proposed metric as provisional."
+)
+USER_EVIDENCE = (
+    "Distinguish technical incidents from observed user friction. Without user evidence, label "
+    "the interaction, actor and cause as hypotheses and propose an observation that could refute them."
+)
+DOMAIN_CHECKS = {
+    "A01": "Rank use cases against a simpler process change. Show who takes over on failure and what training changes.",
+    "A02": "Test a simpler baseline on independently selected cases. Specify a rejection threshold and evidence source.",
+    "A03": "Compare two conditional hosting options under the same quality, load and failure tests.",
+    "A04": "Compare one agent and delegation on matched inputs, error recovery, accuracy and total workload.",
+    "A05": "Sketch chunking, indexing, memory isolation and a test for stale or unsupported citations.",
+    "A06": EFFECTS + " Block a release on any discrepancy, including an effect on a rejected or abstained case.",
+    "AD01": SOURCE_TRACE,
+    "AD02": SOURCE_TRACE + " Inventory each original, its format, permitted use and missing versions.",
+    "AD03": SOURCE_TRACE + " Separate requests from commitments. Supply a draft reply and flag unsent actions.",
+    "AD04": SOURCE_TRACE + " Link the branch and commit to the build, checks and release artifact, or flag each gap.",
+    "AD05": SOURCE_TRACE + " Mark dates tentative until backed by a recorded commitment.",
+    "AD07": "Distinguish document revisions from operations and chargeable events.",
+    "AD08": SOURCE_TRACE + " State the permitted tool, service, operation and scope for each request.",
+    "AD09": "Document permitted retention and the observed outcome separately. Confirm acknowledgement status before inferring a cause.",
+    "B02": "Propose a conditional offering, buyer, revenue unit and observable reason to reject the business model.",
+    "B03": MEASUREMENT,
+    "B05": MEASUREMENT + " Test whether the proposed industry analogy applies to this operation.",
+    "B06": "Distinguish incidents from projected losses. Give a risk owner, early warning and mitigation test.",
+    "C02": PRESENTATION + " Name the conclusion on the opening slide.",
+    "C03": PRESENTATION + " Check the specific table cell or sentence against the underlying record.",
+    "C04": PRESENTATION + " Test arrow direction and labels against the source process.",
+    "C06": "Show the adverse evidence in a specific shot and caption. Plan transitions, narration and rights checks.",
+    "D02": "Define identifiers and lineage for requests, operations and settlements. Verify their cardinalities.",
+    "D04": "State which identifiers link observations to the denominator. Withhold the rate when the join is unknown.",
+    "D05": "Compare plausible data platforms against a simpler baseline for freshness, ownership and consistency.",
+    "D06": "Test a single relational store against distributed and non-relational options under the same failure.",
+    "D07": "Trace one proposed event through capture, deduplication, replay and reconciliation. Compare a batch alternative.",
+    "D11": "Test a candidate analytics integration and a simpler option on identical freshness and lineage needs.",
+    "D12": "Trace authorization, transaction boundaries, compensation and a lost acknowledgement. " + EFFECTS,
+    "D13": "Compare an indexed candidate with a simpler audit trail. Identify where each can and cannot establish authenticity.",
+    "F03": "Outline conditional tenant, identity and management boundaries. Test one recovery assumption.",
+    "F04": "Propose project isolation, connectivity and a measurable failure or recovery test.",
+    "F05": "Propose tenancy and network boundaries. Check migration and reuse against actual asset and license records.",
+    "F06": "Show conditional capacity and failover sizing with units and the measurements needed to verify it.",
+    "F07": "Compare redundant paths under a link failure. Specify a provisional latency target and measurement method.",
+    "F09": "Separate proposed service objectives from measured results and quantify the evidence needed for failover.",
+    "F11": "Reconcile baseline and replacement costs over identical periods. Track missing rates and exit costs.",
+    "I01": "Verify that incident evidence supports prioritization before assigning a rollout stage.",
+    "I02": "Connect each architecture dependency to an owner and test the fallback before live processing.",
+    "I03": LIVE_ENTRY + " Provide annual staffing and budget drivers, retirement criteria and a fallback trigger.",
+    "I05": LIVE_ENTRY + " Define pilot exit, expansion and termination tests for each build or buy option.",
+    "O01": "State the decision question and compare ranked alternatives on the same criteria. " + AUTHORITY,
+    "Q03": EFFECTS + " Reconcile measured losses separately from downside scenarios.",
+    "Q04": "Bind each apparent discrepancy to the exact element and source, or mark unavailable artifacts uninspected.",
+    "R01": "Seek evidence that could disprove the claim. Separate a possible expense from an incurred expense.",
+    "R02": "Specify how originals, extracted text, summaries, versions and retrieval indexes remain linked.",
+    "R03": "Identify the exact claim, location, confidence, invalidation scope and a source that could contradict it.",
+    "S03": AUTHORITY + " Trace the proposed permission boundary and evidence of effective access.",
+    "S04": "Separate a recorded integrity incident from financial impact. Reconcile it with authorization evidence.",
+    "S06": "Identify the build and independent release evidence required before enabling any live effects.",
+    "S07": "Specify the permitted data flow and an audit record that would establish isolation.",
+    "T05": "Declare each uncertain model input and test both boundary cases.",
+    "U02": USER_EVIDENCE + " Map proposed handoffs and measurable recovery conditions.",
+    "U03": USER_EVIDENCE + " Compare the primary task and recovery path.",
+    "U06": USER_EVIDENCE + " Include a keyboard and screen-reader recovery test with success criteria.",
+    "U07": USER_EVIDENCE + " Provide an editable example with states, transitions and an observable usability test.",
+    "U05": USER_EVIDENCE,
+}
+PRICE_CHECKS = {
+    "Q01", "A02", "AD07", "D07", "F06", "F09", "F11", "R01", "T05", "U02", "U03",
+}
+
 # A guide revision identifies the complete prompt, including the roster check.
 VERSION_TWO = {
     "A04", "A07", "AD01", "AD06", "AD07", "AD08", "B01", "B03",
@@ -305,7 +420,12 @@ def playbook(role):
     family = re.sub("[0-9]+$", "", role)
     require(role in GUIDES or family in GUIDES, "MISSING_PLAYBOOK", role)
     source, method, trap, limit, output = GUIDES[role if role in GUIDES else family]
+    # The priority pilot and the broader revision used distinct prompts.
     version = REVISIONS.get(role, 1)
+    if role in FOLLOW_UP:
+        version += 1
+    if role in DOMAIN_CHECKS or role in PRICE_CHECKS:
+        version += 1
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],
@@ -320,6 +440,14 @@ def playbook(role):
         guide["check"] += " " + REVIEW_CHECKS[role]
     if role in PROCEDURE_CHECKS:
         guide["procedure"] += " " + PROCEDURE_CHECKS[role]
+    if role in FOLLOW_UP:
+        guide["procedure"] += " " + FOLLOW_UP[role]
+    if role in DOMAIN_CHECKS:
+        guide["procedure"] += " " + DOMAIN_CHECKS[role]
+    if role in PRICE_CHECKS:
+        guide["check"] += CHARGE_SCOPE
+    if (role in FOLLOW_UP or role in DOMAIN_CHECKS) and SAMPLE_SCOPE not in guide["procedure"]:
+        guide["check"] += " " + SAMPLE_SCOPE
     if role == "B07":
         guide["referral"] = (
             "Return counsel with the supplied source reference, clause and document version, "

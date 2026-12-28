@@ -5,7 +5,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from nexusmith.brief import Problem, decode, digest, encoded
-from nexusmith.evaluation import RUBRIC
+from nexusmith.evaluation import RUBRIC, assignment_prompt
+from nexusmith.playbooks import catalogue
 from tests.fictional_quality import campaign
 from tests.role_recheck import MODELS, align, batches, summarize
 
@@ -68,6 +69,60 @@ class Recheck(TestCase):
         for field in ("model", "prompt", "guide"):
             with self.assertRaises(Problem):
                 align(self.old, [*self.new[1:], dict(self.new[0], **{field: "old"})])
+
+    def test_revised_guides_require_a_verified_archive_and_current_candidates(self):
+        archive = catalogue()
+        role = "Q02"
+        archive[role] = dict(
+            archive[role], id="Q02@1", procedure="Earlier source check."
+        )
+        for t in self.old:
+            if t["role"] == role:
+                t.update(guide="Q02@1", prompt=digest(assignment_prompt(archive[role])))
+                for row in self.grades[t["id"]].values():
+                    row["answer_digest"] = digest(t)
+        with self.assertRaisesRegex(Problem, "UNMATCHED_TRIAL"):
+            align(self.old, self.new)
+        report = summarize(self.old, self.new, self.grades, baseline_guides=archive)
+        self.assertEqual(report["revised_pairs"], 2)
+        self.assertEqual(report["human_reviews"], 0)
+        records, _ = align(self.old, self.new, baseline_guides=archive)
+        seen = []
+        for mapping, packet in batches(records, "one", remits=archive):
+            for alias, uid in mapping.items():
+                if records[uid]["role"] == role:
+                    seen.append(packet["entries"][alias]["remit"]["procedure"])
+        self.assertEqual(seen, ["Earlier source check."] * 4)
+        with self.assertRaisesRegex(Problem, "UNMATCHED_TRIAL"):
+            align(self.new, self.old, baseline_guides=archive)
+        for changed in (
+            {"id": catalogue()[role]["id"]},
+            {"id": "Q02@999"},
+            {"procedure": ""},
+            {"procedure": "Replaced."},
+        ):
+            with self.assertRaises(Problem):
+                align(
+                    self.old,
+                    self.new,
+                    baseline_guides=archive | {role: archive[role] | changed},
+                )
+
+    def test_an_answer_quoting_its_own_guide_does_not_reveal_the_version(self):
+        original = self.new[0]
+        answer = original["answer"]
+        answer["finding"] = "See " + original["guide"] + " for scope. Verify F-003."
+        records, _ = align(self.old, self.new)
+        for mapping, packet in batches(records, "one"):
+            for tag, uid in mapping.items():
+                if uid == original["id"]:
+                    shown = packet["entries"][tag]["answer"]["finding"]
+                    self.assertEqual(
+                        shown, "See " + original["role"] + " for scope. Verify F-003."
+                    )
+                    self.assertIn(original["guide"], answer["finding"])
+                    return
+        self.fail("The answer was omitted from the review.")
 
     def test_missing_stale_and_inconsistent_machine_ratings_cannot_clear_a_role(self):
         key = self.new[0]["id"]

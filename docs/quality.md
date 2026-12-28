@@ -134,14 +134,16 @@ nexusmith scorecard "$candidate_dir" --regression-baseline "$baseline_dir" \
 
 ### 同じ手順の再試験で確認候補を抽出する
 
-開発用の `tests.role_recheck` は同じ課題・同じ手順・同じモデル指定で実行した2回分を比較します。各回、全役に各ホスト1回答が必要です。入力は `benchmark_trials` に回答を格納した非公開 JSON と、両回の回答を対象にした2者の AI 採点票です。採点票は `scorecard --ai-ratings` と同じ形式です。
+開発用の `tests.role_recheck` は同じ課題・同じモデル指定で実行した2回分を比較します。既定では手順も同一であることを検査します。各回、全役に各ホスト1回答が必要です。入力は `benchmark_trials` に回答を格納した非公開 JSON と、両回の回答を対象にした2者の AI 採点票です。採点票は `scorecard --ai-ratings` と同じ形式です。
 
 ```sh
 python -m tests.role_recheck "$private_dir/baseline.json" "$private_dir/candidate.json" \
   --ai-ratings "$private_dir/grades-codex.json" --ai-ratings "$private_dir/grades-claude.json"
 ```
 
-このコマンドは保存済み回答と採点票だけを読みます。手順や回答の指紋、採点者の組合せが一致しない場合、試行 ID の重複や未採点がある場合は集計を止めます。`review` は、今回の重大な見落としの指摘、双方の不合格、合否の相違、または採点項目の平均低下があった役とホストです。対象役を絞るための参考情報なので、実際の退行や人による合否の確定には使えません。
+改訂を含む場合は、改訂前に保存した全役の `roles --guides` の出力を `--baseline-guides "$private_dir/archive.json"` で追加します。旧回答は保存版、今回の回答は現行版の指示文と照合します。同じ版で内容が変わった場合や、新旧が逆転した場合は集計できません。`revised_pairs` は手順を改訂した組数です。共通の採点基準で比較するには、採点時にも両回の回答に同じ担当範囲を添え、生成元と版を伏せてください。
+
+このコマンドは保存済みの記録だけを読みます。手順や回答の指紋、採点者の組合せが一致しない場合、試行 ID の重複や未採点がある場合は集計を止めます。`review` は、今回の重大な見落としの指摘、双方の不合格、合否の相違、または採点項目の平均低下があった役とホストです。対象役を絞るための参考情報なので、実際の退行や人による合否の確定には使えません。
 
 ## API 料金の試算を別に表示する
 
