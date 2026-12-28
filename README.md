@@ -65,6 +65,7 @@ case_dir="$(mktemp -d)/maintenance"
 
 | 文書 | 読みどころ |
 |---|---|
+| [専門家83役の評価と編成の比較](./reports/evaluation-20261228/README.md) | 旧版8回答の個別再評価、全174回答のAI評価、架空3案件の精度・費用と[後続課題](https://github.com/wfukatsu/nexusmith/issues/131) |
 | [商談資料からの提案と導入検証](./docs/implementation.md) | 調査、提言案、修正履歴、権限管理、配布前検査 |
 | [PR #97 の受入検証と追加修正](./reports/acceptance-97-20261227/README.md) | 実ホストでの11役の引き継ぎ、3案の適否と根拠、現行35ページと比較21ページの再検査、残る利用条件 |
 | [架空案件3件の検証結果と再現手順](./reports/fictional-portfolio-20261227/README.md) | 提言の変化、表示検査52ページ、模擬権限・費用と実績の区別、追加課題5件 |
