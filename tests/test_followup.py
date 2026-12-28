@@ -903,21 +903,22 @@ class Followup(unittest.TestCase):
         result = command("scorecard", path)
         self.assertEqual(result["sessions"], 176)
         self.assertEqual(result["untested"], [])
-        # This public archive predates two rounds of guide revisions. Its answers
-        # remain valid history but cannot establish coverage of the new prompts.
-        revised = (
-            "A03", "A04", "A06", "A07", "AD01", "AD02", "AD06", "AD07", "AD08", "B01",
-            "B03", "B04", "B07", "D03", "D04", "D07", "F02", "F10", "I01", "I02", "I05",
-            "I06", "Q02", "Q04", "R02", "S02", "S06", "T05", "U02", "U03",
-        )
-        self.assertEqual(result["current_sessions"], 110)
+        # Derive coverage from the original prompt fingerprints, independently of
+        # the scorecard's guide-version filter. Old answers remain valid history.
+        from nexusmith.evaluation import assignment
+
+        rows = decode(path.read_bytes())["benchmark_trials"]
+        prompts = {role: digest(assignment(role)[1]) for role in ROSTER}
+        current = [r for r in rows if r["prompt"] == prompts[r["role"]]]
+        self.assertEqual(len(current), 20)
+        self.assertEqual(result["current_sessions"], len(current))
+        revised = ROSTER.keys() - {r["role"] for r in current}
         self.assertEqual(
             result["missing_host_coverage"],
             {role: ["claude", "codex"] for role in revised},
         )
         self.assertEqual(result["passed"], [])
         self.assertEqual(len(result["unrated"]), 83)
-        rows = decode(path.read_bytes())["benchmark_trials"]
         for role in ROSTER:
             self.assertEqual({r["host"] for r in rows if r["role"] == role}, {"codex", "claude"})
 

@@ -697,6 +697,70 @@ class ParallelTests(unittest.TestCase):
     def run_team_preview(self):
         return Coordinator(self.ws, self.host, units=2).execute(dry_run=True)["result"]
 
+    def test_scoped_review_tracks_local_reasons_and_replans_after_corrections(self):
+        from nexusmith.changes import invalidate
+        from tests.routing_cases import intake
+
+        self.spec = intake("harbor", scoped=True)
+        nodes = self.spec["nodes"]
+        nodes["AS-001"] = dict(nodes["F-003"])
+        nodes["CR-002"]["inputs"][0] = "AS-001"
+        self.init(budget=100)
+        preview = self.run_team_preview()
+        self.assertEqual(preview["required_followup"], ["F10", "I02"])
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        state = self.ws.read()
+        policy = state["selection"]
+        self.assertEqual(policy["activated"]["F10"][0]["factors"], ["at_threshold"])
+        self.assertEqual(policy["activated"]["I02"][0]["factors"], ["assumption"])
+        self.assertEqual(policy["assigned_estimate"], 10)
+        state["brief"]["nodes"]["CR-002"]["inputs"][0] = "F-003"
+        policy["unavailable"] = ["F09", "F10", "I02"]
+        invalidate(state)
+        self.assertEqual(policy["required_followup"], ["F10"])
+        self.assertEqual(policy["assigned_estimate"], 4)
+        self.assertEqual(policy["activated"], {})
+        self.assertEqual(state["missing"], ["F09", "F10"])
+
+    def test_scoped_review_keeps_evidence_and_peer_requests(self):
+        from tests.routing_cases import intake
+
+        self.spec = intake("harbor", scoped=True)
+        self.spec["staffing"]["evidence"] = {"interfaces": ["F-003"]}
+        self.init(budget=100)
+
+        def ask(role, note):
+            if role == "F02":
+                note["specialist_requests"] = [
+                    {"role": "I02", "ref": note["basis_refs"][0], "reason": "Check the cutover."}
+                ]
+            if role == "I02":
+                note["basis_refs"] = ["F-001@1", "F-003@1"]
+
+        self.host.hook = ask
+        plan = self.run_team_preview()
+        self.assertEqual(plan["required_followup"], ["F10", "I02"])
+        self.assertEqual(plan["selection"]["additional_reviews"], {"F10": ["multiple_platforms"]})
+        self.assertEqual(self.run_team(units=2)["result"]["next"], "handover")
+        self.assertEqual(sum(p["role"]["role"] == "I02" for p in self.host.calls), 1)
+        self.assertEqual(len(self.ws.read()["selection"]["activated"]["I02"]), 2)
+
+    def test_scoped_review_blocks_unavailable_assignments_before_launch(self):
+        from tests.routing_cases import intake
+
+        self.spec = intake("harbor", scoped=True)
+        self.init(budget=100)
+        self.call("workflow.start", **self.ws.read()["startup"])
+        plan = self.call(
+            "plan.build", goal=self.spec["question"], stage_names=["analysis"],
+            capability_requirements=[], outputs=self.ws.read()["outputs"],
+            constraints={"unavailable": ["F01", "F10", "I02"]},
+        )
+        self.assertEqual(plan["missing"], ["F01", "F10"])
+        self.assertEqual(plan["selection"]["unavailable"], ["F01", "F10", "I02"])
+        self.assertEqual(self.run_team()["issues"][0]["code"], "MISSING_CAPABILITY")
+        self.assertFalse(self.host.calls)
+
     def test_adaptive_strict_review_keeps_peer_focus_and_requires_new_approval(self):
         self.adaptive_team(mode="Strict")
         def request_review(role, note):

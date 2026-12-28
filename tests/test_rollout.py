@@ -665,7 +665,7 @@ class Rollout(unittest.TestCase):
                 "role": "A01",
                 "host": "codex",
                 "model": "version" + str(i),
-                "guide": "A01@1",
+                "guide": assignment("A01")[0]["id"],
                 "prompt": digest(assignment("A01")[1]),
                 "case": digest(CASE),
                 "seconds": 2,
@@ -704,7 +704,7 @@ class Rollout(unittest.TestCase):
     def test_ai_opinions_never_award_human_credit_and_prioritize_blind_review(self):
         trials = [
             {
-                "id": key, "role": "A01", "host": host, "model": "blind-model", "guide": "A01@1",
+                "id": key, "role": "A01", "host": host, "model": "blind-model", "guide": assignment("A01")[0]["id"],
                 "prompt": digest(assignment("A01")[1]), "case": digest(CASE), "seconds": 2,
                 "answer": {
                     "refs": ["F-001"], "finding": "Review", "missing": "Baseline",
@@ -769,7 +769,9 @@ class Rollout(unittest.TestCase):
                 command(*args)
 
     def test_review_groups_cover_each_ungraded_current_answer_once(self):
-        def trial(key, host, guide="A01@1"):
+        current_guide = assignment("A01")[0]["id"]
+
+        def trial(key, host, guide=current_guide):
             return {
                 "id": key, "role": "A01", "host": host, "model": "blind-model", "guide": guide,
                 "prompt": digest(assignment("A01")[1]), "case": digest(CASE), "seconds": 2,
@@ -872,7 +874,7 @@ class Rollout(unittest.TestCase):
             "role": "A01",
             "host": "codex",
             "model": "model-one",
-            "guide": "A01@1",
+            "guide": assignment("A01")[0]["id"],
             "prompt": digest(assignment("A01")[1]),
             "case": digest(CASE),
             "seconds": 3,

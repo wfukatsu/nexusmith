@@ -155,7 +155,27 @@ nexusmith parallel "$work/project" --host codex --dry-run
 
 `parallel --dry-run` では、`selection.additional_reviews` から役と論点、`selection.required_followup` から資料による予約を含む担当一覧を確認できます。予約分は必要な実行予算に含まれます。予算不足や担当が利用できない場合は停止し、Strict では増員後の計画に再承認が必要です。前提を訂正すると予約を計算し直します。
 
-これは追加確認の機会を確保するための運用規則です。閾値は仮置きで、助言の効果を予測できるかは未確認です。通常の反証・独立検証と案件の開示範囲は維持します。
+### 判断条件と追加確認する論点を対応づける
+
+複数の論点がある場合、`proposal@6` は一つでも確認理由があると、該当するすべての組に確認を追加します。判断条件と論点の対応が明確な場合は、`staffing` に `criterion_topics` を加えると `proposal@7` を利用できます。指定を省くと従来の規則が維持されます。
+
+```json
+{
+  "staffing": {
+    "extended": true, "minimal": true, "adaptive": true,
+    "initial_limit": 4,
+    "estimates": {"F01": 2, "F09": 2, "F10": 3, "I02": 3},
+    "criterion_topics": {
+      "CR-001": ["multiple_platforms"],
+      "CR-002": ["platform_cutover"]
+    }
+  }
+}
+```
+
+例えば AWS とオンプレミスの移行計画で、費用の判定を `CR-001`、停止時間の判定を `CR-002` とします。費用だけが上限と等しければ F10、停止時間だけが未確認なら I02 を追加で予約します。値が未確認の間は従来の実行停止条件も適用されます。`selection.topic_factors` に論点ごとの理由、`selection.decision_factors` に案件全体の理由を残します。
+
+実在する判定行を、案件に該当する `multiple_platforms`、`platform_cutover`、`ai_experiment`、`service_economics` の一つ以上に対応づけます。後ろの3つには `extended` が必要です。空の指定、重複、不明な判定行や対象外の論点は拒否します。対応づけていない判定行はすべての論点で検査し、指定のない論点には案件全体の理由を適用します。Strict、顧客向け、複数計算の条件は常に全体に適用します。資料による予約、ほかの専門家からの追加依頼、予算、再承認、反証・独立検証、開示範囲の制約は維持します。
 
 ### 分析中に追加を依頼する
 

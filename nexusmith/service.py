@@ -266,7 +266,7 @@ def plan(s, r):
     unavailable = set(r["constraints"].get("unavailable", []))
     missing = sorted(unavailable & (assignments.keys() | set(selection.get("required_followup", []))))
     tracked = set(selection.get("deferred", []))
-    if selection["policy"] == "proposal@6":
+    if selection["policy"] in staffing.ADAPTIVE_POLICIES:
         tracked.update(assignments)
     if unavailable.intersection(tracked):
         selection["unavailable"] = sorted(unavailable.intersection(tracked))

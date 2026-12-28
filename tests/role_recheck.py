@@ -10,7 +10,7 @@ from nexusmith.evaluation import (
     CASE,
     RUBRIC,
     ai_reviews,
-    assignment,
+    assignment_prompt,
     compare_ai,
     observations,
     passes,
@@ -21,18 +21,50 @@ from nexusmith.playbooks import catalogue
 from tests.transition_study import MODELS
 
 
-def align(baseline, candidate):
-    """Require one disjoint, current, same-prompt response per side, host and role."""
-    expected = {(role, host) for role in catalogue() for host in MODELS}
+def align(baseline, candidate, *, baseline_guides=None):
+    """Require both hosts, the current candidate and a verifiable prompt for each side."""
+    current = catalogue()
+    if baseline_guides is None:
+        baseline_guides = current
+    require(
+        isinstance(baseline_guides, dict) and baseline_guides.keys() == current.keys(),
+        "INVALID_HISTORICAL_GUIDES",
+    )
+    for role, guide in baseline_guides.items():
+        require(
+            isinstance(guide, dict)
+            and isinstance(guide.get("id"), str)
+            and re.fullmatch(rf"{role}@[1-9][0-9]{{0,5}}", guide["id"])
+            and all(
+                isinstance(guide.get(f), str) and guide[f].strip()
+                for f in (
+                    "question",
+                    "inputs",
+                    "procedure",
+                    "check",
+                    "pitfall",
+                    "boundary",
+                    "deliverable",
+                )
+            )
+            and (
+                guide == current[role]
+                or int(guide["id"].split("@")[1])
+                < int(current[role]["id"].split("@")[1])
+            ),
+            "INVALID_HISTORICAL_GUIDES",
+        )
+    expected = {(role, host) for role in current for host in MODELS}
     records = {}
     sides = []
-    for trials in (baseline, candidate):
+    for trials, guides in ((baseline, baseline_guides), (candidate, current)):
         index = {}
         for trial in trials:
             next(observations({"trial": trial}))
             key = trial["role"], trial["host"]
             require(key in expected and key not in index, "INVALID_PAIR")
-            guide, prompt = assignment(key[0])
+            guide = guides[key[0]]
+            prompt = assignment_prompt(guide)
             require(
                 trial["model"] == MODELS[key[1]]
                 and trial["guide"] == guide["id"]
@@ -48,9 +80,9 @@ def align(baseline, candidate):
     return records, {k: (sides[0][k], sides[1][k]) for k in sorted(expected)}
 
 
-def batches(records, reviewer, size=10):
+def batches(records, reviewer, size=10, *, remits=None):
     """Randomize aliases deterministically. Keep all versions of a role in separate batches."""
-    guides = catalogue()
+    guides = catalogue() if remits is None else remits
     require(type(size) is int and 1 <= size <= len(guides))
     groups = defaultdict(list)
     for key, trial in records.items():
@@ -96,9 +128,9 @@ def classify(rows, trial):
     }
 
 
-def summarize(baseline, candidate, ratings):
+def summarize(baseline, candidate, ratings, *, baseline_guides=None):
     """Return role and host counts only. Never promote a machine judgment to a human grade."""
-    records, matches = align(baseline, candidate)
+    records, matches = align(baseline, candidate, baseline_guides=baseline_guides)
     require(records.keys() == ratings.keys(), "UNMATCHED_GRADES")
     identities = None
     marks = {}
@@ -154,6 +186,9 @@ def summarize(baseline, candidate, ratings):
         "human_reviews": 0,
         "human_regression": "unrated",
         "pairs": len(matches),
+        "revised_pairs": sum(
+            records[a]["guide"] != records[b]["guide"] for a, b in matches.values()
+        ),
         "assessments": len(records) * 2,
         **outcomes,
         "transitions": dict(transitions),
@@ -168,12 +203,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
+    parser.add_argument(
+        "--baseline-guides",
+        type=Path,
+        help="Frozen catalogue for a revision comparison",
+    )
     parser.add_argument("--ai-ratings", type=Path, action="append", required=True)
     args = parser.parse_args()
+    archive = None
+    if args.baseline_guides:
+        archive = decode(args.baseline_guides.read_bytes())
+        require(isinstance(archive, dict), "INVALID_HISTORICAL_GUIDES")
     result = summarize(
         decode(args.baseline.read_bytes())["benchmark_trials"],
         decode(args.candidate.read_bytes())["benchmark_trials"],
         ai_reviews(args.ai_ratings),
+        baseline_guides=archive,
     )
     print(encoded(result).decode())
 

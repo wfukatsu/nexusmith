@@ -1,0 +1,304 @@
+{
+  "cohorts": {
+    "other": {
+      "baseline": {
+        "both_fail": 3,
+        "both_pass": 30,
+        "critical": 0,
+        "split": 3
+      },
+      "candidate": {
+        "both_fail": 2,
+        "both_pass": 20,
+        "critical": 0,
+        "split": 14
+      }
+    },
+    "priority": {
+      "baseline": {
+        "both_fail": 8,
+        "both_pass": 7,
+        "critical": 3,
+        "split": 3
+      },
+      "candidate": {
+        "both_fail": 0,
+        "both_pass": 15,
+        "critical": 1,
+        "split": 3
+      }
+    },
+    "remaining": {
+      "baseline": {
+        "both_fail": 27,
+        "both_pass": 58,
+        "critical": 1,
+        "split": 27
+      },
+      "candidate": {
+        "both_fail": 0,
+        "both_pass": 100,
+        "critical": 2,
+        "split": 12
+      }
+    },
+    "revised": {
+      "baseline": {
+        "both_fail": 35,
+        "both_pass": 65,
+        "critical": 4,
+        "split": 30
+      },
+      "candidate": {
+        "both_fail": 0,
+        "both_pass": 115,
+        "critical": 3,
+        "split": 15
+      }
+    }
+  },
+  "fictional": true,
+  "human_reviews": 0,
+  "invoice_matches": 0,
+  "models": {
+    "claude": "sonnet",
+    "codex": "gpt-6.2-astra"
+  },
+  "new_attempts": {
+    "attempts": 388,
+    "invoice_yen": null,
+    "measured_tokens": 5995396,
+    "missing_usage": 2,
+    "tokens": null
+  },
+  "panels": {
+    "all": {
+      "arms": {
+        "adaptive": {
+          "attempts": 56,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 44,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 44,
+          "repairs_vs_solo": 0,
+          "tokens": 732139,
+          "worker_ms": 516029
+        },
+        "fixed": {
+          "attempts": 60,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 48,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 48,
+          "repairs_vs_solo": 0,
+          "tokens": 782661,
+          "worker_ms": 545850
+        },
+        "solo": {
+          "attempts": 12,
+          "correct": 12,
+          "errors": 0,
+          "exact": 11,
+          "exact_notes": 0,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 0,
+          "repairs_vs_solo": 0,
+          "tokens": 168711,
+          "worker_ms": 193536
+        }
+      },
+      "paired": 12,
+      "planned": 12,
+      "unique": {
+        "attempts": 84,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1124489,
+        "worker_ms": 920840
+      }
+    },
+    "protocol": "v1:sha256:c9df2ebd76b2fc6edae67a75e93483d8631a66b4396905b93b447e73e2c813af"
+  },
+  "pillow": {
+    "advisory": "GHSA-rr9w-vmjp-9cg9",
+    "affected": "<= 13.0.0",
+    "distribution": "held",
+    "first_patch": null,
+    "latest": "13.0.0",
+    "review_required": false,
+    "wheel_tags_seen": [
+      "cp311",
+      "cp314"
+    ]
+  },
+  "priority_pairs": 5,
+  "priority_pilot": {
+    "baseline": {
+      "both_fail": 8,
+      "both_pass": 5,
+      "critical": 3,
+      "split": 5
+    },
+    "candidate": {
+      "both_fail": 1,
+      "both_pass": 16,
+      "critical": 0,
+      "split": 1
+    },
+    "generation": {
+      "attempts": 19,
+      "completed": 18,
+      "completed_worker_seconds": 283.221,
+      "invoice_yen": null,
+      "measured_tokens": 228868,
+      "missing_usage": 1,
+      "tokens": null
+    },
+    "grading": {
+      "assessments": 72,
+      "attempts": 8,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 199919,
+      "worker_ms": 204607
+    }
+  },
+  "recheck": {
+    "assessments": 664,
+    "baseline": {
+      "both_fail": 38,
+      "both_hosts_pass": 23,
+      "both_pass": 95,
+      "critical": 4,
+      "split": 33
+    },
+    "candidate": {
+      "both_fail": 2,
+      "both_hosts_pass": 56,
+      "both_pass": 135,
+      "critical": 3,
+      "split": 29
+    },
+    "counts": {
+      "both_fail": 2,
+      "critical": 3,
+      "lower_accuracy": 20,
+      "lower_challenge": 4,
+      "lower_evidence": 18,
+      "lower_scope": 18,
+      "split": 29
+    },
+    "fictional": true,
+    "generation": {
+      "attempts": 167,
+      "completed": 166,
+      "completed_worker_seconds": 2263.249,
+      "invoice_yen": null,
+      "measured_tokens": 2103016,
+      "missing_usage": 1,
+      "tokens": null
+    },
+    "grading": {
+      "assessments": 664,
+      "attempts": 68,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 1776552,
+      "worker_ms": 1747617
+    },
+    "human_regression": "unrated",
+    "human_reviews": 0,
+    "pairs": 166,
+    "review_pairs": 53,
+    "review_roles": 45,
+    "revised_pairs": 130,
+    "transitions": {
+      "both_fail_to_both_fail": 1,
+      "both_fail_to_both_pass": 31,
+      "both_fail_to_split": 6,
+      "both_pass_to_both_pass": 79,
+      "both_pass_to_split": 16,
+      "split_to_both_fail": 1,
+      "split_to_both_pass": 25,
+      "split_to_split": 7
+    }
+  },
+  "scoped": {
+    "all": {
+      "arms": {
+        "adaptive": {
+          "attempts": 24,
+          "correct": 6,
+          "errors": 0,
+          "exact": 6,
+          "exact_notes": 18,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 18,
+          "repairs_vs_solo": 0,
+          "tokens": 315929,
+          "worker_ms": 234738
+        },
+        "fixed": {
+          "attempts": 30,
+          "correct": 6,
+          "errors": 0,
+          "exact": 6,
+          "exact_notes": 24,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 24,
+          "repairs_vs_solo": 0,
+          "tokens": 391854,
+          "worker_ms": 274806
+        },
+        "solo": {
+          "attempts": 6,
+          "correct": 6,
+          "errors": 0,
+          "exact": 6,
+          "exact_notes": 0,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 0,
+          "repairs_vs_solo": 0,
+          "tokens": 84355,
+          "worker_ms": 92287
+        }
+      },
+      "paired": 6,
+      "planned": 6,
+      "unique": {
+        "attempts": 42,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 562552,
+        "worker_ms": 456085
+      }
+    },
+    "protocol": "v1:sha256:564bbd00b205d9282eb78f8dda18d17cfdd24e7142fda71118605a7cae1bed9a"
+  }
+}

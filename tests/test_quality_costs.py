@@ -38,18 +38,51 @@ class EvidenceGuides(unittest.TestCase):
             with self.subTest(role=role):
                 guide, prompt = assignment(role)
                 self.assertEqual(guide, guides[role])
-                third = {"A03", "AD01", "AD02", "AD07", "AD08", "B01", "B07", "F02", "I06", "Q02", "T05"}
-                versions = {"A06": 4, "B03": 5, "I01": 4, "B04": 6}
-                expected_version = versions.get(role, 3 if role in third else 2)
+                versions = {
+                    3: "A04 B01 B07 D04 D05 D07 D11 D12 D13 F02 I02 I05 Q04 R02 S06 U02 U03",
+                    4: "A03 AD01 AD02 AD07 AD08 I06 Q02 T05",
+                    5: "A06 I01",
+                    6: "B03 B04",
+                }
+                expected_version = next((n for n, ids in versions.items() if role in ids.split()), 2)
                 self.assertEqual(guide["id"], f"{role}@{expected_version}")
                 self.assertIn(check, guide["check"])
                 self.assertIn(check, prompt)
         self.assertIn("counsel", guides["B07"]["referral"])
-        self.assertEqual(guides["A01"]["id"], "A01@1")
+        self.assertEqual(guides["A01"]["id"], "A01@2")
+
+    def test_role_specific_checks_limit_unverified_inferences(self):
+        for role, check in {
+            "C01": "authorized decision maker", "I04": "Before any live", "I07": "Before any live",
+            "Q02": "zero effects", "F01": "conditional capacity", "F08": "on-call coverage",
+            "I06": "sample membership", "Q01": "successful retries", "U05": "observed user friction",
+            "A06": "rejected or abstained", "R03": "invalidation scope", "U07": "editable example",
+            "AD04": "branch and commit", "D13": "authenticity", "F07": "latency target",
+        }.items():
+            self.assertIn(check, assignment(role)[1])
+
+    def test_checks_are_bounded_to_the_intended_roles(self):
+        from nexusmith.playbooks import (
+            DOMAIN_CHECKS,
+            FOLLOW_UP,
+            PRICE_CHECKS,
+            SAMPLE_SCOPE,
+        )
+
+        guides = catalogue()
+        updated = DOMAIN_CHECKS.keys() | FOLLOW_UP.keys() | PRICE_CHECKS
+        self.assertEqual(len(updated), 65)
+        self.assertEqual(set(FOLLOW_UP) & (DOMAIN_CHECKS.keys() | PRICE_CHECKS), {"Q01", "U05"})
+        for role in updated:
+            guide = guides[role]
+            self.assertEqual((guide["procedure"] + " " + guide["check"]).count(SAMPLE_SCOPE), 1)
+        self.assertEqual(guides["Q01"]["id"], "Q01@3")
+        self.assertEqual(guides["U05"]["id"], "U05@3")
+        self.assertEqual(guides["B04"]["id"], "B04@6")
 
     def test_investment_milestones_do_not_assume_retry_pricing(self):
         guide, prompt = assignment("I01")
-        self.assertEqual(guide["id"], "I01@4")
+        self.assertEqual(guide["id"], "I01@5")
         for rule in ("retry may qualify", "attempt charges as unknown", "cost owner at each milestone"):
             self.assertIn(rule, prompt)
 
