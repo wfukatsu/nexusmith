@@ -57,10 +57,12 @@ def supplemental_signals(requested, platforms, roadmap):
 def validate(policy, nodes=None):
     require(
         isinstance(policy, dict)
-        and policy.keys() - {"extended", "minimal", "evidence"}
+        and policy.keys() - {"extended", "minimal", "evidence", "adaptive"}
         == {"initial_limit", "estimates"}
         and type(policy.get("extended", False)) is bool
         and type(policy.get("minimal", False)) is bool
+        and type(policy.get("adaptive", False)) is bool
+        and (not policy.get("adaptive") or policy.get("minimal") is True)
         and type(policy["initial_limit"]) is int
         and 0 <= policy["initial_limit"] <= 10**9
         and isinstance(policy["estimates"], dict)
@@ -168,6 +170,58 @@ def select(policy, signals, required, *, nodes=None):
     }
 
 
+def decision_factors(spec, mode, audience):
+    """Use only the quantitative decision graph and declared exposure."""
+    from .brief import compute
+
+    rows = compute(spec)["rows"]
+    criteria = [key for key in rows if key.startswith("CR-")]
+    relevant = set()
+    pending = criteria.copy()
+    while pending:
+        key = pending.pop()
+        if key not in relevant:
+            relevant.add(key)
+            pending.extend(rows[key].get("inputs", []))
+    factors = []
+    if sum(rows[k].get("op") not in (None, "copy") for k in relevant - set(criteria)) >= 2:
+        factors.append("multiple_calculations")
+    if any(rows[k]["exact"] is None for k in relevant):
+        factors.append("unresolved_value")
+    if any(k.startswith("AS-") for k in relevant):
+        factors.append("assumption")
+    for key in criteria:
+        left, right = (rows[k]["exact"] for k in rows[key]["inputs"])
+        if left is not None and left == right:
+            factors.append("at_threshold")
+            break
+    if mode == "Strict":
+        factors.append("strict_review")
+    if audience == "customer" or spec.get("scope") == "customer":
+        factors.append("customer_exposure")
+    return factors
+
+
+def adapt(policy, spec, mode, audience):
+    """Reserve complementary reviewers for exposed decisions without enlarging wave one."""
+    factors = decision_factors(spec, mode, audience)
+    deferred = set(policy["deferred"])
+    reserved = deferred.intersection(policy.get("evidence_reviews", {}))
+    # Only broaden topics where the proposal already defines complementary expertise.
+    extra = {}
+    for topic, initial in policy["initial_reviewers"].items():
+        remaining = {r for r in deferred if topic in policy["coverage"][r]}
+        if factors and len(remaining | set(initial)) > 1:
+            for role in sorted(remaining - reserved):
+                extra.setdefault(role, []).append(topic)
+    policy.update(
+        policy="proposal@6",
+        decision_factors=factors,
+        additional_reviews={r: sorted(topics) for r, topics in extra.items()},
+        required_followup=sorted(reserved | extra.keys()),
+    )
+
+
 def candidates(state, role):
     from .specialists import stage
 
@@ -186,7 +240,7 @@ def focus_refs(state, role):
     policy = state.get("selection") or {}
     assigned = policy.get("evidence_reviews", {}).get(role, [])
     refs = {f"{key}@{state['versions'][key]}" for key in assigned}
-    return sorted(refs | {r["ref"] for r in policy.get("activated", {}).get(role, [])})
+    return sorted(refs | {r["ref"] for r in policy.get("activated", {}).get(role, []) if "ref" in r})
 
 
 def check_requests(options, note):
@@ -230,6 +284,11 @@ def extend(state):
             {"origin": "intake", "ref": ref, "reason": "Review the assigned source."}
             for ref in focus_refs(state, role)
         ]
+        if role in policy.get("additional_reviews", {}):
+            policy["activated"][role].append({
+                "origin": "assessment", "topics": policy["additional_reviews"][role],
+                "factors": policy["decision_factors"],
+            })
     for key, note in sorted(state["submissions"].items()):
         for item in note.get("specialist_requests", []):
             policy["activated"].setdefault(item["role"], []).append(
@@ -265,3 +324,7 @@ def reset(state):
         if "assigned_estimate" in policy:
             policy["assigned_estimate"] = policy["initial_estimate"]
         state["missing"] = []
+    if policy.get("policy") == "proposal@6":
+        adapt(policy, state["brief"], state["mode"], state["audience"])
+        required = {t["role"] for t in state["tasks"].values()} | set(policy["required_followup"])
+        state["missing"] = sorted(required.intersection(policy.get("unavailable", [])))

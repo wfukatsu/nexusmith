@@ -128,6 +128,35 @@ nexusmith parallel "$work/project" --host codex --dry-run
 
 `selection.evidence_reviews` に担当と対象 ID、`selection.required_followup` に初回枠に入らない担当が残ります。初回枠の残りは見積が小さい順、同額なら役 ID 順に使います。`parallel --dry-run` の `required_units` は予約分も含むため、`conditional_runs` には予約分を重複計上しません。分析役から同じ担当に追加依頼があったときは両方の参照をまとめ、1回で確認します。前提を訂正した後は再度、最新の版の引用を求めます。
 
+### 判断条件に応じて確認役を追加する
+
+`staffing.minimal` と `staffing.adaptive` を両方 `true` にすると、`proposal@6` を使います。初回の人数と見積上限を維持し、追加確認が必要なときは該当する役を次の組に予約します。省略時は従来どおりです。
+
+```json
+{
+  "topics": ["aws", "onprem"],
+  "staffing": {
+    "minimal": true, "adaptive": true,
+    "initial_limit": 4, "estimates": {"F01": 4, "F10": 6}
+  }
+}
+```
+
+付属の `maintenance.json` にこの設定を入れると、初回に基盤担当 F01 が入り、契約期間が仮定のため FinOps 担当 F10 が追加確認に入ります。契約期間を確認済みの事実に変えて他の条件にも該当しなければ、F10 は必要時に依頼できる候補に戻ります。次の条件を一つ以上満たす場合に、同じ論点を異なる観点から確認できる追加候補を予約します。
+
+| 分類 | 案件から読み取る条件 | `decision_factors` に残す理由 |
+|---|---|---|
+| 計算の複雑さ | 判定の根拠に、単純な転記を除く計算が合わせて2件以上ある | `multiple_calculations` |
+| 不確実性 | 判定に未確定の値がある、または前提に仮定を使っている | `unresolved_value`、`assumption` |
+| 判断の境界 | 比較する両辺の確定値が丸める前に等しい | `at_threshold` |
+| 提供時のリスク | Strict モード、または顧客向けの案件 | `strict_review`、`customer_exposure` |
+
+計算はすべての `CR-` から参照を逆にたどり、共通の計算は1回だけ数えます。判断に使わない台帳行、説明文中の役名や依頼文は判定に影響しません。担当候補は複数基盤の F01・F10 と、`extended: true` で有効になる AI 実験の A02・D04、移行の F09・I02、サービス運営の U01・U02 です。案件に該当する組のうち未配置の候補が対象です。資料の確認や他の担当からの依頼が重なっても各役の実行は1回です。
+
+`parallel --dry-run` では、`selection.additional_reviews` から役と論点、`selection.required_followup` から資料による予約を含む担当一覧を確認できます。予約分は必要な実行予算に含まれます。予算不足や担当が利用できない場合は停止し、Strict では増員後の計画に再承認が必要です。前提を訂正すると予約を計算し直します。
+
+これは追加確認の機会を確保するための運用規則です。閾値は仮置きで、助言の効果を予測できるかは未確認です。通常の反証・独立検証と案件の開示範囲は維持します。
+
 ### 分析中に追加を依頼する
 
 初回の分析役は `available_specialists` の候補から、判断に影響する未解決事項がある役だけを `specialist_requests` に記録します。手動の `task.run` でも候補があるときはこの欄が必要です。依頼がなければ空配列を返します。

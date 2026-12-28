@@ -189,7 +189,7 @@ def proposal_team(spec, outputs, *, mode, audience, requirements=()):
 
     policy = {"policy": "proposal@1"}
     if "staffing" in spec:
-        from .staffing import select, supplemental_signals, validate
+        from .staffing import adapt, select, supplemental_signals, validate
 
         validate(spec["staffing"], spec.get("nodes"))
         if spec["staffing"].get("extended"):
@@ -197,6 +197,8 @@ def proposal_team(spec, outputs, *, mode, audience, requirements=()):
                 requested, platforms, "I03" in requested or spec.get("roadmap")
             ))
         policy = select(spec["staffing"], signals, base, nodes=spec.get("nodes"))
+        if spec["staffing"].get("adaptive"):
+            adapt(policy, spec, mode, audience)
     roles = team([*base, *(role for group in signals.values() for role in group)])
     for role in policy.get("deferred", []):
         del roles[role]
