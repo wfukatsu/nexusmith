@@ -470,6 +470,42 @@ EVIDENCE_REVISIONS = {
     **dict.fromkeys(("A01", "F04", "F05"), (BUNDLED_COSTS,)),
 }
 
+UNVERIFIED = (
+    "Separate a failed check from a check whose result is absent. Describe what the supplied "
+    "record leaves open, including any testing or observations that may exist elsewhere."
+)
+INCIDENT_LINK = (
+    "Require a record linking incidents to the evaluated population before attributing them to "
+    "a test, dividing by its sample size or drawing conclusions about users."
+)
+PRICE_SCOPE = (
+    "Distinguish the priced outcome from the chargeable event. An eventual success can involve "
+    "multiple attempts. Verify bundled work, separate charges and minimums before assuming "
+    "any item is excluded, unpaid or free at zero successes."
+)
+SOURCE_LIMITS = {
+    "AD03": "Record a request, an accepted commitment and a grant of authority separately. Cite each status.",
+    "A05": UNVERIFIED,
+    "B06": UNVERIFIED + " " + PRICE_SCOPE,
+    "D08": PRICE_SCOPE + " Verify incident authorization separately from the intended acceptance test.",
+    "D09": PRICE_SCOPE,
+    "D11": "Rate the proposed capability itself. Knowing the workload does not prove it fits. " + INCIDENT_LINK,
+    "D13": PRICE_SCOPE,
+    "F10": INCIDENT_LINK + " " + PRICE_SCOPE + " Verify allocation rules with the owner.",
+    "I01": "Specify the required outcome first. Test simpler alternatives before calling a proposed technology necessary.",
+    "Q02": (
+        "Verify decision authority separately from sponsorship. Distinguish a requested target from "
+        "an approved threshold. Confirm the metric, comparator and boundary before testing it."
+    ),
+    "Q03": PRICE_SCOPE,
+    "S01": INCIDENT_LINK + " " + SETTLEMENT_SCOPE + " Describe financial exposure separately from realized loss.",
+    "S04": PRICE_SCOPE,
+    "S05": INCIDENT_LINK,
+    "U04": INCIDENT_LINK + " " + UNVERIFIED,
+    "U06": UNVERIFIED,
+    "U07": PRICE_SCOPE,
+}
+
 # A guide revision identifies the complete prompt, including the roster check.
 VERSION_TWO = {
     "A04", "A07", "AD01", "AD06", "AD07", "AD08", "B01", "B03",
@@ -504,6 +540,8 @@ def playbook(role):
         version += 1
     revisions = EVIDENCE_REVISIONS.get(role, ())
     version += len(revisions)
+    if role in SOURCE_LIMITS:
+        version += 1
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],
@@ -526,6 +564,8 @@ def playbook(role):
         guide["procedure"] += " " + OUTCOME_CHECKS[role]
     for revision in revisions:
         guide["procedure"] += " " + revision
+    if role in SOURCE_LIMITS:
+        guide["procedure"] += " " + SOURCE_LIMITS[role]
     if role in PRICE_CHECKS:
         guide["check"] += CHARGE_SCOPE
     if (role in FOLLOW_UP or role in DOMAIN_CHECKS) and SAMPLE_SCOPE not in guide["procedure"]:
