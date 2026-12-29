@@ -182,6 +182,14 @@ AI 支援の案が条件を満たしても、ほかの案のほうが安けれ�
 
 表は `Decisions`、`Options`、`Counts`、`Costs`、`Cost basis`、`Reductions`、`Rollout` の7枚です。
 
+### 受入試験と並行試験を判断に含める
+
+`cases[]` に任意の `trial` を追加すると、AI 案の採否に次の条件を加えます。省略時は従来どおり費用・品質などの比較だけを行い、並行試験の安全性は判定しません。
+
+- `criteria` に必須の受入項目を列挙します。`results` は項目名をキーにし、各行に `kind`（`build` または `acceptance`）、`passed`（真・偽・未確認の null）、`evaluation_set`、証跡 `ref` を記録します。ビルド成功で機能や切り戻しの合格を代用できません。
+- `effects` では本番の書き込み `writes`、業務の実行依頼 `dispatch`、通知 `notifications` を分け、各行に遮断の確認 `blocked`、実際に観測した本番への影響件数 `live_events`、`evaluation_set`、`ref` を記録します。事前に遮断を確認し、実行後の件数がゼロであることを照合します。未計測は null とします。
+- 案件と異なる評価版、記録の欠落、未確認や失敗があれば AI 案を保留し、条件を満たす別案を比較します。`options[].trial_checks` と「Trial checks」表に判定と出典を残します。原典の真正性や試験範囲の十分性は担当者が照合します。
+
 ## 不正な入力
 
 キーの過不足、型の違い、範囲外の値は `Problem` で拒否します。`code` は `INVALID_ROLES`、`INVALID_MIGRATION`、`INVALID_COUNTS`、`INVALID_ROLLOUT`、`INVALID_GATES` のように対象を表す固定の文字列で、入力の値は含みません。想定外の失敗は `INVALID_DATA_STRATEGY` または `INVALID_AI_STRATEGY` にまとめます。

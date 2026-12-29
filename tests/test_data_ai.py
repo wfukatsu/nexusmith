@@ -369,6 +369,64 @@ class AiStrategyTests(Engine):
         self.ai(1)["rollout"]["gates"]["review_approvals"] = 0
         self.rejects("INVALID_GATES")
 
+    def pilot(self):
+        case = self.data["cases"][1]
+        scope = {"evaluation_set": case["evaluation_set"]}
+        case["trial"] = {
+            "criteria": ["rollback", "reconciliation"],
+            "results": {key: dict(scope, kind="acceptance", passed=True, ref=key + "@2")
+                        for key in ("rollback", "reconciliation")},
+            "effects": {key: dict(scope, blocked=True, live_events=0, ref=key + "@2")
+                        for key in ("writes", "dispatch", "notifications")},
+        }
+        return case["trial"]
+
+    def test_build_success_is_not_functional_acceptance(self):
+        trial = self.pilot()
+        self.assertEqual(self.run_engine()["decisions"][1]["ai"], "adopt")
+        row = trial["results"]["rollback"]
+        for change, code in [
+            ({"kind": "build"}, "BUILD_ONLY"),
+            ({"kind": "acceptance", "passed": None}, "UNKNOWN"),
+            ({"passed": False}, "FAILED"),
+            ({"passed": True, "evaluation_set": "billing-changes@1"}, "WRONG_REVISION"),
+        ]:
+            row.update(change)
+            result = self.held("ACCEPTANCE_" + code, "tests")
+            self.assertEqual(result["rollout"][1]["code_gate"], "passed")
+            self.assertEqual(result["decisions"][1]["recommended"], "generators")
+            checks = table(result, "Trial checks")
+            self.assertEqual((checks[0]["Status"], checks[0]["Source"]), (code.lower(), "rollback@2"))
+            self.assertEqual(checks[1]["Status"], "passed")
+        del trial["results"]["rollback"]
+        self.held("ACCEPTANCE_MISSING", "tests")
+
+    def test_shadow_run_requires_isolation_and_observation_for_each_channel(self):
+        for channel in ("writes", "dispatch", "notifications"):
+            for change, code in [
+                ({"blocked": None}, "UNKNOWN"), ({"live_events": None}, "UNKNOWN"),
+                ({"blocked": False}, "NOT_ISOLATED"), ({"live_events": 1}, "LIVE_EFFECT"),
+                ({"evaluation_set": "prior@1"}, "WRONG_REVISION"),
+            ]:
+                with self.subTest(channel=channel, code=code):
+                    trial = self.pilot()
+                    trial["effects"][channel].update(change)
+                    result = self.held("SHADOW_" + code, "tests")
+                    self.assertEqual(result["decisions"][0]["ai"], "adopt")
+            del self.pilot()["effects"][channel]
+            self.held("SHADOW_MISSING", "tests")
+
+    def test_malformed_evidence_cannot_count_as_a_pass(self):
+        for bad in (False, -1, "0"):
+            self.pilot()["effects"]["writes"]["live_events"] = bad
+            self.rejects("INVALID_TRIAL_EVIDENCE")
+        self.pilot()["criteria"].append("rollback")
+        self.rejects("INVALID_TRIAL_EVIDENCE")
+        self.pilot()["results"]["rollback"]["passed"] = 1
+        self.rejects("INVALID_TRIAL_EVIDENCE")
+        self.pilot()["effects"]["unlisted"] = {}
+        self.rejects("INVALID_TRIAL_EVIDENCE")
+
     def test_cheaper_non_ai_improvement_is_preferred_without_a_hold(self):
         self.data["cases"][0]["options"][1]["costs"]["work_minutes_per_execution"]["amount"] = "5"
         result = self.run_engine()
