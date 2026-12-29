@@ -5,12 +5,16 @@ import json
 import platform
 import subprocess
 import sys
+import tomllib
+from configparser import ConfigParser
 from email.parser import BytesParser
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
+from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from PIL import Image
 
 from nexusmith.brief import decode, require
@@ -30,6 +34,25 @@ def check_wheel(plugin, wheel):
             info["Name"] == "nexusmith" and info["License-Expression"] == "MIT"
             and built.read(prefix + "licenses/LICENSE") == source.read("LICENSE"),
             "LICENSE_MISMATCH",
+        )
+        project = tomllib.loads(source.read("pyproject.toml").decode())["project"]
+        require(
+            info.get_all("Version") == [project["version"]]
+            and len(info.get_all("Requires-Python", [])) == 1
+            and SpecifierSet(info["Requires-Python"]) == SpecifierSet(project["requires-python"])
+            and {Requirement(item) for item in info.get_all("Requires-Dist", [])}
+            == {Requirement(item) for item in project["dependencies"]},
+            "WHEEL_METADATA_MISMATCH",
+        )
+        entry = prefix + "entry_points.txt"
+        require(entry in names, "WHEEL_ENTRY_POINT_MISMATCH")
+        commands = ConfigParser(interpolation=None)
+        commands.optionxform = str
+        commands.read_string(built.read(entry).decode())
+        require(
+            not commands.defaults() and commands.sections() == ["console_scripts"]
+            and dict(commands["console_scripts"]) == project["scripts"],
+            "WHEEL_ENTRY_POINT_MISMATCH",
         )
         files = {key for key in source.namelist() if key.startswith("nexusmith/")}
         require(

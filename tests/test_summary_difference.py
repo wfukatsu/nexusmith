@@ -37,7 +37,8 @@ class SummaryDifference(unittest.TestCase):
         for shape in marks.values():
             self.assertIn(shape.name, changed)
             metadata = json.loads(shape._element.nvSpPr.cNvPr.get("descr"))
-            self.assertEqual([row["ref"] for row in metadata["basis"]], ["F-002@1", "F-003@2"])
+            expected = ["CR-001@2"] if metadata["kind"] == "criteria-count" else ["F-002@1", "F-003@2"]
+            self.assertEqual([row["ref"] for row in metadata["basis"]], expected)
 
     def test_failed_criterion_shows_payback_and_target_separately(self):
         spec = decode((ROOT / "examples/bakery.json").read_bytes())
@@ -89,7 +90,8 @@ class SummaryDifference(unittest.TestCase):
                 spec["nodes"]["F-013"]["value"] = target
                 report = compute(spec)
                 self.assertIsNone(difference(report))
-                self.assertEqual(set(summary(deck(None, spec, report))), {"decision"})
+                counts = {f"{key}-{state}" for state in ("pass", "fail", "unknown") for key in ("label", "count")}
+                self.assertEqual(set(summary(deck(None, spec, report))), {"decision"} | counts)
 
     def test_rounded_operands_do_not_contradict_a_visible_gap(self):
         spec = decode((ROOT / "examples/maintenance.json").read_bytes())

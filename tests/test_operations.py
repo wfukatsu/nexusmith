@@ -144,7 +144,7 @@ class Operations(unittest.TestCase):
             ("S06", "Do not waive data residency"),
         ):
             guide, prompt = assignment(role)
-            self.assertEqual(guide["id"], {"B04": "B04@6", "D04": "D04@3", "S06": "S06@4"}[role])
+            self.assertEqual(guide["id"], {"B04": "B04@6", "D04": "D04@3", "S06": "S06@5"}[role])
             self.assertIn(detail, guide["check"])
             self.assertIn(detail, prompt)
 

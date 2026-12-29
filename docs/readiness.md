@@ -6,6 +6,20 @@
 
 実データの利用、組織認証への接続、顧客への配布、外部公開は、この手順では行いません。
 
+## インストール直後の確認
+
+セットアップ後に `sh scripts/nexusmith doctor` を実行します。通常の Python 環境でインストールした場合は `nexusmith doctor` も利用できます。案件やアカウントにはアクセスしません。
+
+| 確認したい機能 | コマンド |
+|---|---|
+| 基本環境、導入済みの版と依存関係、役数 | `nexusmith doctor` |
+| 資料の描画検査、動画 | `nexusmith doctor --require visual-qa --require film` |
+| ホストの実行ファイル | `nexusmith doctor --require codex --require claude` |
+
+`missing_tools` は任意機能も含む一覧です。指定した機能に必要なツールがなければ `required_but_missing` と `needs_input` を返します。確認対象は起動済みの CLI が読めるパッケージ情報と実行ファイルの有無です。起動できない場合はセットアップを再確認してください。認証、フォント、描画の成功や配布可否は別途確認します。
+
+`pillow.in_reviewed_range` はリポジトリで確認済みの勧告範囲との照合です。オンライン監視や全依存物の検査は行いません。`status` が `ok` でも `distribution` は `held` のままです。配布検査の `checks.release_scan` はプラグインと wheel の本体と MIT 表示に加え、版、対象 Python、依存条件、CLI の起動先も照合します。
+
 ## 個人利用版の完了条件
 
 ここでいう個人利用版は、同じプラグインの `fictional` 区分です。本人だけが読めるローカル領域で架空案件を扱います。組織用の保管庫や認証基盤は不要です。個人の端末であっても、社内情報や顧客資料を入れる場合は対象外です。

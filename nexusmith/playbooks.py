@@ -506,6 +506,22 @@ SOURCE_LIMITS = {
     "U07": PRICE_SCOPE,
 }
 
+ACCEPTANCE_CHECKS = {
+    "A06": (
+        "Map each acceptance criterion to its own result, tested revision and source. A green build "
+        "only establishes the build outcome. Mark any missing functional or rollback result unverified."
+    ),
+    "S06": (
+        "Match the tested revision and test scope to each release criterion. A green build alone "
+        "cannot establish acceptance. Require evidence of isolation before any shadow run."
+    ),
+    "I03": (
+        "Before scheduling a shadow run, verify isolation of live writes, dispatch and notifications "
+        "separately. Require blocked routes and observed event counts for this revision. Missing logs "
+        "do not establish zero impact. Name the owner, stop rule and fallback for an unexpected effect."
+    ),
+}
+
 # A guide revision identifies the complete prompt, including the roster check.
 VERSION_TWO = {
     "A04", "A07", "AD01", "AD06", "AD07", "AD08", "B01", "B03",
@@ -542,6 +558,8 @@ def playbook(role):
     version += len(revisions)
     if role in SOURCE_LIMITS:
         version += 1
+    if role in ACCEPTANCE_CHECKS:
+        version += 1
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],
@@ -566,6 +584,8 @@ def playbook(role):
         guide["procedure"] += " " + revision
     if role in SOURCE_LIMITS:
         guide["procedure"] += " " + SOURCE_LIMITS[role]
+    if role in ACCEPTANCE_CHECKS:
+        guide["procedure"] += " " + ACCEPTANCE_CHECKS[role]
     if role in PRICE_CHECKS:
         guide["check"] += CHARGE_SCOPE
     if (role in FOLLOW_UP or role in DOMAIN_CHECKS) and SAMPLE_SCOPE not in guide["procedure"]:

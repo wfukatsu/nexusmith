@@ -82,7 +82,7 @@ def bakery(scratch, folder, render):
         changes = delta["media_elements"]
         updates = {name for name, change in changes.items() if change["action"] == "update"}
         kept = sum(change["action"] == "keep" for change in changes.values())
-        require(updates == answer_key() and len(updates) + kept == len(changes) == 140, "UNEXPECTED_IMPACT")
+        require(updates == answer_key() and len(updates) + kept == len(changes) == 157, "UNEXPECTED_IMPACT")
         command("media-set", project, "--out", folder)
         require(command("media-set", project, "--check", folder)["checked"], "UNCHECKED_MEDIA")
         media = {"updated": len(updates), "unchanged": kept}

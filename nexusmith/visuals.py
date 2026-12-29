@@ -128,7 +128,23 @@ def chart(rows, metrics):
     return "comparison"
 
 
-def illustrate(spec, report, section, content, prefix, box, label, accent, *, prior_design=False):
+def threshold_position(rows, key):
+    """Compare two nonnegative amounts on one zero-based axis without rounding them."""
+    row = rows[key]
+    actual, target = (rows[item] for item in row["inputs"])
+    if (row["op"] not in ("lt", "le", "gt", "ge") or row["exact"] is None
+            or (actual["unit"], actual["tax"]) != (target["unit"], target["tax"])
+            or actual["exact"] is None or target["exact"] is None):
+        return None
+    value, limit = amount(actual), amount(target)
+    if value < 0 or limit <= 0 or (value != limit and actual["display"] == target["display"]):
+        return None
+    scale = max(value, limit)
+    return float(value / scale), float(limit / scale)
+
+
+def illustrate(spec, report, section, content, prefix, box, label, accent, *,
+               prior_design=False, overview=True):
     """Use native objects throughout. No embedded files, externally sourced icons or bitmaps."""
     if spec.get("profile") == "technical":
         return False
@@ -173,6 +189,18 @@ def illustrate(spec, report, section, content, prefix, box, label, accent, *, pr
 
     if section == "Decision summary":
         primary, alternative = content
+        if overview and not prior_design:
+            # The counts summarize requirements, not the overall recommendation.
+            states = list(report["criteria"].values())
+            for i, (status, caption, tint) in enumerate((
+                ("pass", "met", accent), ("fail", "missed", "AA3B21"), ("unknown", "open", "80530B"),
+            )):
+                count = states.count(status)
+                x = 7.15 + i * 1.84
+                color = tint if count else "586D78"
+                mark("count-" + status, "criteria-count", criteria, x, .40, .06, .34, color)
+                mark("label-" + status, "criteria-count", criteria, x+.13, .37, 1.63, .40,
+                     color, text=f"{count} {caption}", size=13)
         box(prefix + "REC-001.panel", .75, 2.05, 7.05, 2.99, INK)
         label(primary[0] + ".title", primary[1], 1.06, 2.28, 6.38, .34, 14, MINT, True)
         size = 24 if width(primary[2]) <= 55 else 19 if width(primary[2]) <= 105 else 14
@@ -181,6 +209,9 @@ def illustrate(spec, report, section, content, prefix, box, label, accent, *, pr
         label(alternative[0] + ".title", alternative[1], 1.06, 5.42, 1.66, .94, 14, accent, True)
         label(alternative[0], alternative[2], 2.82, 5.38, 9.45, 1.03, 16 if width(alternative[2]) < 114 else 12)
         delta = difference(report)
+        if overview and not prior_design and report["verdict"] == "unknown":
+            # A favorable partial result is misleading when a prerequisite is missing.
+            delta = None
         if delta:
             keys, value, _, tax = delta
             headline, caption = _difference_labels(report, keys, value)
@@ -276,8 +307,19 @@ def illustrate(spec, report, section, content, prefix, box, label, accent, *, pr
                     label(key+".title", title, 1, y+.07, 8.03, .45, 16 if width(title) < 55 else 13, INK, True)
                     label(key, body, 1, y+.53, 8.03, .73, 14 if width(body) < 88 else 11, INK)
                     text = criterion_gap(rows, key)
-                    mark(key, "decision", [key, *rows[key]["inputs"]], 9.5, y+.1, 2.9, 1.14, color,
+                    sources = [key, *rows[key]["inputs"]]
+                    position = threshold_position(rows, key) if overview else None
+                    mark(key, "decision", sources, 9.5, y+.1, 2.9, .76 if position else 1.14, color,
                          text=text, size=19 if width(text) <= 16 else 14 if width(text) <= 30 else 11)
+                    if position:
+                        actual, target = position
+                        # Leave a margin at the right so the target tick remains legible.
+                        mark(key+".scale", "decision-scale", sources, 9.5, y+1.0, 2.82, .12, "C5DBDA")
+                        if actual:
+                            mark(key+".value", "decision-scale", sources, 9.5, y+1.0,
+                                 max(.000002, 2.82*actual), .12, color)
+                        mark(key+".target", "decision-scale", sources, 9.5+2.82*target-.018,
+                             y+.91, .036, .30, INK)
                     continue
                 kind, source, shape = "decision", [key, *rows[key]["inputs"]], MSO_SHAPE.DIAMOND
                 color = accent if report["criteria"][key] == "pass" else "B55231"

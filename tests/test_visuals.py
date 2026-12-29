@@ -29,6 +29,39 @@ class ExecutiveGraphics(unittest.TestCase):
         self.files = render(self.spec, self.report, 1)
         self.name = "proposal.pptx"
 
+    def test_requirement_counts_and_scales_follow_the_same_evidence(self):
+        book = Presentation(BytesIO(self.files[self.name]))
+        marks = graphics(book)
+        for state, caption in (("pass", "met"), ("fail", "missed"), ("unknown", "open")):
+            item = marks["visual.page-1.label-" + state][1]
+            count = list(self.report["criteria"].values()).count(state)
+            self.assertEqual(item.text, f"{count} {caption}")
+            basis = json.loads(item._element.nvSpPr.cNvPr.get("descr"))["basis"]
+            self.assertEqual([row["ref"] for row in basis], ["CR-001@1", "CR-002@1"])
+        for key, status in self.report["criteria"].items():
+            start = "visual.page-3." + key
+            value = marks[start + ".value"][1]
+            tick = marks[start + ".target"][1]
+            self.assertEqual(value.left + value.width <= tick.left + tick.width / 2 + 2, status == "pass")
+        tick.left -= Inches(.14)
+        self.files[self.name] = save(book)
+        self.assertEqual(inspect(self.files, self.spec, self.report, 1)[0]["code"], "VISUAL_MISMATCH")
+
+    def test_prior_overview_and_unknown_outcome_are_not_misrepresented(self):
+        previous = deck(None, self.spec, self.report, overview=False)
+        self.files[self.name] = save(previous)
+        self.assertFalse(inspect(self.files, self.spec, self.report, 1, overview=False))
+        self.assertEqual(inspect(self.files, self.spec, self.report, 1)[0]["code"], "VISUAL_MISMATCH")
+        report = deepcopy(self.report)
+        report["verdict"] = "unknown"
+        report["criteria"]["CR-002"] = "unknown"
+        report["rows"]["CR-002"]["exact"] = None
+        marks = graphics(deck(None, self.spec, report))
+        self.assertEqual(marks["visual.page-1.decision"][1].text, "Decision pending")
+        self.assertEqual(marks["visual.page-1.label-unknown"][1].text, "1 open")
+        self.assertNotIn("visual.page-3.CR-002.target", marks)
+        self.assertNotIn("visual.page-1.difference", marks)
+
     def test_independent_scales_and_evidence(self):
         marks = graphics(Presentation(BytesIO(self.files[self.name])))
         key = "visual.page-2."

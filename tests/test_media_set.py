@@ -45,6 +45,8 @@ def answer_key():
     for key in METRICS | DECISIONS:
         affected.update({"proposal.pptx#" + key, "proposal.docx#table/" + key})
     marks = {"1.difference", "1.operands", "2.CALC-009.ref", "3.CR-001", "3.CR-002", "7.response"}
+    marks.update(f"1.{kind}-{state}" for kind in ("count", "label") for state in ("pass", "fail", "unknown"))
+    marks.update(f"3.{k}.{part}" for k in DECISIONS for part in ("scale", "value", "target"))
     marks.update(f"2.{k}.{part}" for k in ("E-001", "E-002")
                  for part in ("actual", "limit", "limit-label", "rail", "ref"))
     affected.update("proposal.pptx#visual.page-" + k for k in marks)
@@ -187,7 +189,7 @@ class MediaRevision(unittest.TestCase):
             self.assertEqual({k for k, row in rows.items() if "AS-002@1" in row["before"]}, answer_key())
             # Three slide steps and two arrows retain their own ledger bindings.
             self.assertEqual(sum(row["action"] == "keep" for row in rows.values()), 55)
-            self.assertEqual(len(rows), 145)
+            self.assertEqual(len(rows), 157)
             self.assertEqual(rows["flow.drawio#e1"]["action"], "keep")
             for key, entry in rows.items():
                 if key.startswith("flow.drawio#"):

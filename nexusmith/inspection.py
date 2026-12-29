@@ -203,7 +203,7 @@ def check_inputs(name, content, spec, report):
 
 
 def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, prior_visual=False,
-                 prior_design=False, formula_links=True):
+                 prior_design=False, formula_links=True, overview=True):
     if name.endswith((".xlsx", ".docx", ".pptx")):
         safe_office(data)
     if name == "estimate.xlsx":
@@ -215,7 +215,8 @@ def inspect_file(name, data, spec, report, rev, media, *, prior_template=False, 
             return issues
         expected = {}
         if not (prior_template or prior_visual):
-            expected = check_graphics(deck, reference_deck(None, spec, report, prior_design=prior_design))
+            reference = reference_deck(None, spec, report, prior_design=prior_design, overview=overview)
+            expected = check_graphics(deck, reference)
         for i, (section, title, content) in enumerate(pages(spec, report), 1):
             expected[f"page-{i}.title"] = title
             expected[f"page-{i}.section"] = f"{i:02d}     /     {section}"
@@ -396,7 +397,7 @@ def inspect_archived(name, data, spec, report, rev, media):
 
 
 def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False, prior_template=False,
-            prior_visual=False, prior_design=False, formula_links=True):
+            prior_visual=False, prior_design=False, formula_links=True, overview=True):
     issues = []
     if report.get("ranking", {}).get("status", "current") != "current":
         return [{"code": "RANKING_REVIEW_REQUIRED", "path": "comparison"}]
@@ -412,7 +413,7 @@ def inspect(files, spec, report, rev, media=False, hashes=None, *, legacy=False,
                     issues.extend(
                         inspect_file(name, files[name], spec, report, rev, media,
                                      prior_template=prior_template, prior_visual=prior_visual,
-                                     prior_design=prior_design, formula_links=formula_links)
+                                     prior_design=prior_design, formula_links=formula_links, overview=overview)
                         or []
                     )
                     if hashes is not None:

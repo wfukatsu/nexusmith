@@ -6,6 +6,7 @@ from dataclasses import replace
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from nexusmith.artifacts import Artifact, Confirmation
@@ -48,6 +49,32 @@ class ReleaseTests(unittest.TestCase):
         args = {"release": self.release, "bundle": self.bundle, "scan": self.scan,
                     "runs": self.runs, "today": "2026-12-24"}
         return assess(**dict(args, **changes))
+
+    def test_diagnostics_separate_optional_tools_from_distribution_holds(self):
+        from importlib.metadata import PackageNotFoundError
+
+        with (
+            patch("nexusmith.distribution.shutil.which", return_value=None),
+            patch("subprocess.Popen", side_effect=AssertionError("unexpected host")),
+            patch("nexusmith.distribution.distribution") as package,
+        ):
+            package.return_value.version = "0.1.0"
+            package.return_value.requires = ["Pillow>=11"]
+            with patch("nexusmith.distribution.inventory", return_value=(
+                (Component("pillow", "13.0.0", "fixture"),), []
+            )):
+                report = command("doctor")
+                self.assertEqual((report["status"], report["roles"]), ("ok", 83))
+                self.assertTrue(report["pillow"]["in_reviewed_range"])
+                self.assertEqual(report["distribution"], "held")
+                needed = command("doctor", "--require", "film", "--require", "claude")
+                self.assertEqual(needed["status"], "needs_input")
+                self.assertEqual(needed["required_but_missing"], ["claude", "ffmpeg", "ffprobe"])
+            package.side_effect = PackageNotFoundError("fixture")
+            missing = command("doctor")
+            self.assertEqual(missing["status"], "needs_input")
+            self.assertIsNone(missing["pillow"]["in_reviewed_range"])
+            self.assertEqual(missing["authorization"], "none")
 
     def test_mit_notice_is_in_the_plugin_and_inventory(self):
         root = Path(__file__).resolve().parents[1]

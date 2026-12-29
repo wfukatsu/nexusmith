@@ -40,9 +40,9 @@ class EvidenceGuides(unittest.TestCase):
                 self.assertEqual(guide, guides[role])
                 versions = {
                     3: "A04 A05 AD03 AD06 B01 D04 D07 D12 F02 F10 I02 Q04 R02 U02 U03",
-                    4: "A03 AD01 AD02 AD07 AD08 D03 D11 D13 I05 S06 T05",
-                    5: "A06 B07 D05 I06 Q02",
-                    6: "B03 B04",
+                    4: "A03 AD01 AD02 AD07 AD08 D03 D11 D13 I05 T05",
+                    5: "B07 D05 I06 Q02 S06",
+                    6: "A06 B03 B04",
                     7: "I01",
                 }
                 expected_version = next((n for n, ids in versions.items() if role in ids.split()), 2)
@@ -107,6 +107,14 @@ class EvidenceGuides(unittest.TestCase):
         self.assertEqual(guides["Q01"]["id"], "Q01@3")
         self.assertEqual(guides["U05"]["id"], "U05@3")
         self.assertEqual(guides["B04"]["id"], "B04@6")
+
+    def test_acceptance_and_isolation_are_distinct_from_build_success(self):
+        for role, rule in (("A06", "tested revision and source"), ("S06", "green build alone"),
+                           ("I03", "live writes, dispatch and notifications")):
+            with self.subTest(role=role):
+                guide, prompt = assignment(role)
+                self.assertIn(rule, guide["procedure"])
+                self.assertIn(rule, prompt)
 
     def test_investment_milestones_do_not_assume_retry_pricing(self):
         guide, prompt = assignment("I01")

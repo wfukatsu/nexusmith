@@ -110,6 +110,54 @@ def _rollout(option, case, path):
     require(all(None in (gates[a], gates[b]) or gates[a] <= gates[b] for a, b in pairs), "INVALID_GATES", path)
 
 
+def _trial(case):
+    """Evaluate only explicitly scoped acceptance and shadow-run evidence."""
+    if "trial" not in case:
+        return []
+    code, path = "INVALID_TRIAL_EVIDENCE", case["id"]
+    trial = record(case["trial"], ("criteria", "results", "effects"), code, path)
+    criteria = [ident(key, code, path) for key in listing(trial["criteria"], code, path)]
+    distinct(criteria, code, path)
+    checks = []
+    for group, keys, fields in (
+        ("results", criteria, ("kind", "passed")),
+        ("effects", ("writes", "dispatch", "notifications"), ("blocked", "live_events")),
+    ):
+        evidence = trial[group]
+        require(isinstance(evidence, dict) and evidence.keys() <= set(keys), code, path)
+        for key in keys:
+            row = evidence.get(key)
+            status = "missing"
+            if key in evidence:
+                record(row, ("evaluation_set", "ref", *fields), code, path)
+                text(row["ref"], code, path)
+                text(row["evaluation_set"], code, path)
+                if group == "results":
+                    require(row["kind"] in ("build", "acceptance"), code, path)
+                    value = row["passed"]
+                    require(value is None or type(value) is bool, code, path)
+                    status = "unknown" if value is None else "passed" if value else "failed"
+                    if row["kind"] != "acceptance":
+                        status = "build_only"
+                else:
+                    blocked = row["blocked"]
+                    require(blocked is None or type(blocked) is bool, code, path)
+                    events = _count(row["live_events"], code, path, optional=True)
+                    if events:
+                        status = "live_effect"
+                    elif blocked is False:
+                        status = "not_isolated"
+                    elif blocked is None or events is None:
+                        status = "unknown"
+                    else:
+                        status = "passed"
+                if row["evaluation_set"] != case["evaluation_set"]:
+                    status = "wrong_revision"
+            checks.append({"group": group, "key": key, "status": status,
+                           "evidence": None if row is None else dict(row)})
+    return checks
+
+
 def _validate(data):
     record(data, ("currency", "period", "hourly_rate", "cases"), "INVALID_AI_STRATEGY")
     currency = data["currency"]
@@ -122,8 +170,10 @@ def _validate(data):
     cases = listing(data["cases"], "INVALID_CASE", "cases", 1, 20)
     for i, case in enumerate(cases):
         path = f"cases/{i}"
-        record(case, ("id", "kind", "name", "target", "evaluation_set", "input_classes", "success", "options"),
-               "INVALID_CASE", path)
+        fields = ("id", "kind", "name", "target", "evaluation_set", "input_classes", "success", "options")
+        if isinstance(case, dict) and "trial" in case:
+            fields += ("trial",)
+        record(case, fields, "INVALID_CASE", path)
         ident(case["id"], "INVALID_CASE", path)
         require(case["kind"] in ("business", "development"), "INVALID_CASE", path)
         for field in ("name", "target", "evaluation_set"):
@@ -212,7 +262,15 @@ def _assess(case, option, rate):
     if option["evidence"] != "measured":
         reasons.append("NOT_MEASURED")
     gate = None
+    checks = []
     if option["kind"] == "ai":
+        checks = _trial(case)
+        for item in checks:
+            if item["status"] != "passed":
+                prefix = "ACCEPTANCE" if item["group"] == "results" else "SHADOW"
+                reason = f"{prefix}_{item['status'].upper()}"
+                if reason not in reasons:
+                    reasons.append(reason)
         allowed = option["rollout"]["allowed_inputs"]
         if allowed is None:
             reasons.append("DISCLOSURE_UNCONFIRMED")
@@ -236,8 +294,26 @@ def _assess(case, option, rate):
         "unassisted": counts["requests"] - counts["corrections"] - counts["human_fallbacks"],
         "accuracy": exact(accuracy), "costs": {key: exact(parts[key]) for key in PARTS},
         "total_cost": exact(total), "cost_per_request": exact(per_request), "unknown_costs": missing,
-        "meets": not reasons, "reasons": reasons, "code_gate": gate,
+        "meets": not reasons, "reasons": reasons, "code_gate": gate, "trial_checks": checks,
         "_per": per_request, "_accuracy": accuracy, "_parts": parts, "_total": total,
+    }
+
+
+def _fee_limits(case, ai, passing):
+    """Vary only the model price. Ties favor the eligible non-AI alternative."""
+    attempts = ai["counts"]["executions"] + ai["counts"]["retries"]
+    other = [cost for key, cost in ai["_parts"].items() if key != "model"]
+    if not attempts or None in other:
+        return None
+    fixed = sum(other)
+    budget = Fraction(case["success"]["max_cost_per_request"]) * ai["counts"]["requests"]
+    alternative = next((row for row in passing if row["kind"] != "ai"), None)
+    return {
+        "attempts": attempts,
+        "other_costs": exact(fixed),
+        "budget_at_most": exact((budget - fixed) / attempts),
+        "alternative": alternative["option"] if alternative else None,
+        "cheaper_below": exact((alternative["_total"] - fixed) / attempts) if alternative else None,
     }
 
 
@@ -273,6 +349,8 @@ def _analyze(data):
                           "evaluation_set": case["evaluation_set"], "success": dict(case["success"]),
                           "recommended": chosen and chosen["option"], "ai": verdict,
                           "ai_reasons": list(ai["reasons"])})
+        if "trial" in case:
+            decisions[-1]["fee_limits"] = _fee_limits(case, ai, passing)
         option = next(o for o in case["options"] if o["kind"] == "ai")
         plan = option["rollout"]
         allowed = plan["allowed_inputs"]
@@ -346,6 +424,30 @@ def _analyze(data):
                    p["stop"]["wrong_answer"], p["stop"]["confidential_input"], p["review_owner"], p["rollback"],
                    p["code_gate"] or "not applicable"] for p in plans]},
     ]
+    evidence_rows = []
+    for row in rows:
+        for item in row["trial_checks"]:
+            source = item["evidence"] or {}
+            evidence_rows.append([row["case"], row["option"], item["group"], item["key"], item["status"],
+                                  source.get("evaluation_set", UNKNOWN), source.get("ref", UNKNOWN)])
+    if evidence_rows:
+        tables.append({"name": "Trial checks", "headers": ["Case", "Option", "Group", "Check", "Status",
+                                                          "Observed set", "Source"], "rows": evidence_rows})
+        limits = []
+        for decision in decisions:
+            if "fee_limits" not in decision:
+                continue
+            values = decision["fee_limits"]
+            if values is None:
+                limits.append([decision["case"], currency, *([UNKNOWN] * 5)])
+                continue
+            limits.append([decision["case"], currency, values["attempts"], values["other_costs"],
+                           values["budget_at_most"], values["alternative"] or "none",
+                           values["cheaper_below"] or "not applicable"])
+        tables.append({"name": "Fee limits", "headers": [
+            "Case", "Currency", "Billable runs", "Other costs", "Budget allows fee <=",
+            "Eligible alternative", "Cheaper only if fee <",
+        ], "rows": limits})
     for row in rows:
         for key in ("_per", "_accuracy", "_parts", "_total", "_ratio"):
             del row[key]

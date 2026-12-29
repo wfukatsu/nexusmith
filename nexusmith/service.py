@@ -95,6 +95,7 @@ def verify(workspace, state):
         prior_template=bundle.get("template") == "en-v1",
         prior_visual=not bundle.get("visuals"),
         prior_design=bundle.get("visuals") is True,
+        overview=bundle.get("visuals") == 3,
         formula_links=has_formula_links(bundle),
     )
     if bundle["rev"] != state["content_rev"]:
@@ -438,7 +439,7 @@ def produce(workspace, s, r):
     bundle = {
         "directory": directory,
         "template": "en-v3" if s["brief"].get("profile") == "technical" else "en-v2",
-        "visuals": 2,
+        "visuals": 3,
         "rev": rev,
         "hashes": {f: digest(b) for f, b in data.items()},
         "media": media,
