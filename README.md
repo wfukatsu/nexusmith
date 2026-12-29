@@ -67,6 +67,7 @@ case_dir="$(mktemp -d)/maintenance"
 | 文書 | 読みどころ |
 |---|---|
 | [専門家の回答をAIで判定する](./reports/ai-judging-20261230/implementation.md) | [判定コマンドの使い方](./docs/quality.md)、[調査](./reports/ai-judging-20261230/README.md)、架空6案件・新旧94組の[比較画面](./reports/ai-judging-20261230/compare.html)、計算違いと検討漏れを含む実モデル試験 |
+| [83役の実モデル検証](./reports/specialist-matrix-20261230/README.md) | 架空16案件での主張の分類、166回答の採点、権限取消の追試、[役割定義を変更したときの再評価手順](./docs/specialist-regression.md) |
 | [専門家12役の改訂案と原典の照合](./reports/specialist-evidence-20261230/README.md) | 保存済み120回答を確認。架空の2案件で追試し、出典管理とアクセシビリティの手順を改訂 |
 | [専門家3役の再検証と、繰越契約の判断訂正](./reports/specialist-recheck-20261229/README.md) | 根拠の読み違いが残った役の手順を改訂。モデル自身の誤判定を、同じ初回案から3条件で再検討 |
 | [請求システムのAI試行と配布前検査](./reports/billing-pilot-20261229/README.md) | 専門家3役の新旧比較、見積訂正で提言が変わる条件、配布を保留した理由 |
