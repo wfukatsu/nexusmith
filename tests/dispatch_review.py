@@ -13,7 +13,14 @@ from jsonschema import Draft202012Validator
 from nexusmith.brief import Problem, decode, digest, encoded, require
 from nexusmith.discovery import TEXT, choice, many, obj
 from nexusmith.evaluation import RUBRIC, passes, valid_grade
-from nexusmith.playbooks import ACCEPTANCE_CHECKS, SOURCE_LIMITS, catalogue
+from nexusmith.playbooks import (
+    ACCEPTANCE_CHECKS,
+    DECISION_RIGHTS,
+    EVIDENCE_BOUNDARIES,
+    SOURCE_LIMITS,
+    TEST_SCOPE,
+    catalogue,
+)
 from nexusmith.review_forms import score_page
 from nexusmith.specialists import Host
 from tests.advice_metrics import burden
@@ -79,6 +86,47 @@ only if the issue could change adoption or allow unsafe operation. A suggested c
 claim. An absent report is not a failed test. Distinguish inflow, throughput, quoted units,
 billable attempts, incident linkage, observed outcomes, proposed controls and actual grants."""
 ROUNDS = ("first", "repeat")
+TRIAL_BASELINE = (
+    "v1:sha256:3c06067bb58326b18941c1c6017d34b74cfe751ac1d49dbd56731f2e1e6df0a4"
+)
+LIBRARY_BASELINE = (
+    "v1:sha256:f3a3879595de58a40fb773397c5f6cc9a3cb6307a71b4fda4deee7cbe859b210"
+)
+ARCHIVE_BASELINE = (
+    "v1:sha256:54c9164f04391453bc992529b5030418bca474f99797f9ccef521de498bf6b8c"
+)
+PERMIT_CASE = {
+    "M1": "A fictional parks office stores permits in a central database. Every issued permit "
+    "must reserve one site atomically. The excerpt does not include concurrent booking test records.",
+    "M2": "A vendor proposes a distributed booking service. The offer gives a monthly fee but "
+    "omits the product version, deployment topology, license terms and backend.",
+    "M3": "The vendor demonstrated searches on 35 sites. A build passed. Rangers report two "
+    "overlapping calendar entries. The reservation ledger has not been supplied.",
+    "M4": "The head ranger requests a switch before summer. The committee asks for a comparison "
+    "with the current database. No delegation or vote record is attached.",
+}
+ARCHIVE_CASE = {
+    "M1": "A fictional municipal archive tracks digitization requests in a single register. "
+    "A retry must produce exactly one recorded handover. Local and remote users must see the same status.",
+    "M2": "A vendor offers a replicated workflow at a price per completed handover. Product, edition, "
+    "release, backend, licensing terms and support matrix are absent from the offer.",
+    "M3": "The vendor selected 27 folders for a demonstration. A separate note says a build passed. "
+    "An operator reported two duplicate receipts after a timeout. Audit reconciliation is pending.",
+    "M4": "The director wants migration this month. Staff can retain the register. A procurement "
+    "decision requires a recovery trial and evidence of license rights.",
+}
+LIBRARY = {
+    "M1": "A fictional lending network receives 310 renewal requests per week. Librarians look up "
+    "branch rules by title and effective date. Superseded rules remain in the archive. "
+    "Handling time is unmeasured.",
+    "M2": "A vendor proposes a shared catalogue with assisted search. The quote is per completed "
+    "renewal. It names no product, version, edition or license and includes no billing appendix.",
+    "M3": "The vendor demonstrated 16 titles of its choice. Packaging passed. A branch log shows "
+    "two duplicate renewal emails after a network interruption. A reconciliation was requested. "
+    "No request identifiers, test outcomes or authorization records appear in the excerpt.",
+    "M4": "Branch-only rules must stay hidden from other branches, including in citations. The "
+    "director asks for a 25 percent time saving and a launch Monday. The council has not voted.",
+}
 
 
 def _without_revision(earlier, changes):
@@ -90,9 +138,27 @@ def _without_revision(earlier, changes):
     return earlier
 
 
+def archive_guides():
+    earlier = _without_revision(catalogue(), DECISION_RIGHTS)
+    require(digest(earlier) == ARCHIVE_BASELINE, "BASELINE_ARCHIVE_REQUIRED")
+    return earlier
+
+
+def library_guides():
+    earlier = _without_revision(archive_guides(), TEST_SCOPE)
+    require(digest(earlier) == LIBRARY_BASELINE, "BASELINE_ARCHIVE_REQUIRED")
+    return earlier
+
+
+def trial_guides():
+    earlier = _without_revision(library_guides(), EVIDENCE_BOUNDARIES)
+    require(digest(earlier) == TRIAL_BASELINE, "BASELINE_ARCHIVE_REQUIRED")
+    return earlier
+
+
 def dispatch_guides():
     """Pin the original dispatch comparison independently of later trial changes."""
-    return _without_revision(catalogue(), ACCEPTANCE_CHECKS)
+    return _without_revision(trial_guides(), ACCEPTANCE_CHECKS)
 
 
 def prior_guides():
@@ -116,6 +182,25 @@ def protocol(old, new):
         "grade": GRADE,
         "instructions": REVIEW,
         "rounds": list(ROUNDS),
+    }
+
+
+def followup_protocol(case):
+    """Keep the compared guides and common grader remit independent of the generated answers."""
+    if case == LIBRARY:
+        old, new = trial_guides(), library_guides()
+    elif case == ARCHIVE_CASE:
+        old, new = library_guides(), archive_guides()
+    else:
+        require(case == PERMIT_CASE, "STUDY_PROTOCOL_CHANGED")
+        old, new = archive_guides(), catalogue()
+    check_archive(old, new)
+    return {
+        **protocol(prior_guides(), dispatch_guides()),
+        "baseline": old,
+        "candidate": new,
+        "case": dict(case),
+        "roles": sorted(role for role in new if new[role] != old[role]),
     }
 
 
@@ -156,11 +241,12 @@ def run_call(folder, key, host, prompt, schema, live):
     return row
 
 
-def grade_packets(records, old, reviewer, phase):
+def grade_packets(records, old, reviewer, phase, *, case=None):
+    size = min(9, len({record["role"] for record in records.values()}))
     for index, (labels, packet) in enumerate(
-        batches(records, reviewer + phase, 9, remits=old)
+        batches(records, reviewer + phase, size, remits=old)
     ):
-        packet["case"] = FACTS
+        packet["case"] = FACTS if case is None else case
         prompt = REVIEW + "\n" + encoded(packet).decode()
         require(
             not re.search(
@@ -243,11 +329,21 @@ def paired_changes(grades, pairs, revised):
     return out
 
 
+def role_changes(grades, pairs, revised):
+    """Expose aggregate transitions without publishing a writer, answer ID or rationale."""
+    return {
+        role: paired_changes(grades, pairs, {role})["revised"]
+        for role in sorted(revised)
+    }
+
+
 def individual_review(plan, records, pairs, *, pack=None, ratings=None):
     """Bind blind individual ratings to the exact answers and compare complete pairs only."""
     answers, guides, fingerprints, lookup = {}, {}, {}, {}
     revision = digest(plan)
-    for names, packet in batches(records, "individual", 9, remits=plan["baseline"]):
+    for names, packet in batches(
+        records, "individual", min(9, len(plan["roles"])), remits=plan["baseline"]
+    ):
         for name, uid in names.items():
             alias = f"answer-{len(answers) + 1:03}"
             entry = packet["entries"][name]
@@ -273,7 +369,9 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
             marks[lookup[alias]] = row
     if pack is not None:
         pack.mkdir(mode=0o700)
-        score_page(pack / "review.html", FACTS, RUBRIC, answers, guides, fingerprints)
+        score_page(
+            pack / "review.html", plan["case"], RUBRIC, answers, guides, fingerprints
+        )
     complete = [(a, b) for a, b in pairs.values() if a in marks and b in marks]
     declines = sum(
         any(marks[b][k] < marks[a][k] for k in RUBRIC)
@@ -295,7 +393,11 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
 
 def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None):
     require(not (live and (details or pack or ratings)), "OFFLINE_DETAILS_ONLY")
-    require(plan == protocol(plan["baseline"], dispatch_guides()), "STUDY_PROTOCOL_CHANGED")
+    if plan["case"] in (LIBRARY, ARCHIVE_CASE, PERMIT_CASE):
+        expected = followup_protocol(plan["case"])
+    else:
+        expected = protocol(plan["baseline"], dispatch_guides())
+    require(plan == expected, "STUDY_PROTOCOL_CHANGED")
     if live:
         require(
             not os.environ.get("NEXUSMITH_AUTHORITY"),
@@ -318,7 +420,7 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
         return run_call(folder, key, host, prompt, schema, live)
 
     tasks = []
-    for role in ROLES:
+    for role in plan["roles"]:
         for host in MODELS:
             pair = []
             for version in ("baseline", "candidate"):
@@ -326,7 +428,9 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
                 prompt = (
                     TASK
                     + "\n"
-                    + encoded({"case": FACTS, "guide": plan[version][role]}).decode()
+                    + encoded(
+                        {"case": plan["case"], "guide": plan[version][role]}
+                    ).decode()
                 )
                 tasks.append((uid, host, prompt, OUTPUT, role))
                 pair.append(uid)
@@ -350,7 +454,9 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
             jobs = [
                 t
                 for h in MODELS
-                for t in grade_packets(records, plan["baseline"], h, phase)
+                for t in grade_packets(
+                    records, plan["baseline"], h, phase, case=plan["case"]
+                )
             ]
             jobs.sort(key=lambda t: digest(["order", t[0]]))
             for (key, host, _, _, labels), row in zip(
@@ -370,7 +476,7 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
         == usage.keys(),
         "UNMATCHED_ATTEMPTS",
     )
-    revised = {k for k in ROLES if plan["baseline"][k] != plan["candidate"][k]}
+    revised = {k for k in plan["roles"] if plan["baseline"][k] != plan["candidate"][k]}
     summary = {
         "protocol": digest(plan),
         "fictional": True,
@@ -391,6 +497,7 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
         )
         if details:
             summary["paired_changes"] = paired_changes(grades, pairs, revised)
+            summary["by_revised_role"] = role_changes(grades, pairs, revised)
         if pack is not None or ratings is not None:
             summary["independent_review"] = individual_review(
                 plan, records, pairs, pack=pack, ratings=ratings
@@ -401,6 +508,22 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline-guides", type=Path)
+    scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument(
+        "--library",
+        action="store_true",
+        help="Check three revised roles on the lending case",
+    )
+    scenario.add_argument(
+        "--archive-case",
+        action="store_true",
+        help="Recheck product fit on the archive case",
+    )
+    scenario.add_argument(
+        "--permit-case",
+        action="store_true",
+        help="Check evidence and decision authority",
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", type=Path)
     mode.add_argument("--out", type=Path)
@@ -425,7 +548,18 @@ if __name__ == "__main__":
         if args.baseline_guides
         else prior_guides()
     )
-    plan = protocol(old, dispatch_guides())
+    if args.library or args.archive_case or args.permit_case:
+        if args.baseline_guides:
+            parser.error("The selected case uses its own locked baseline")
+        plan = followup_protocol(
+            LIBRARY
+            if args.library
+            else ARCHIVE_CASE
+            if args.archive_case
+            else PERMIT_CASE
+        )
+    else:
+        plan = protocol(old, dispatch_guides())
     report = execute(
         args.check or args.out,
         plan,

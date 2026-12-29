@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from nexusmith.brief import Problem, decode, encoded
-from tests.decision_recovery import ARMS, SEEDED, bill, coverage
+from tests.decision_recovery import ARMS, SEEDED, bill, coverage, rolling_bill
 from tests.routing_study import analyze, exercise, protocol, request, statistics
 from tests.test_routing_study import USAGE
 
@@ -40,6 +40,22 @@ def independent(data):
     return total
 
 
+def independent_rolling(data):
+    """Track each free block by expiry and charge paid blocks one at a time."""
+    raw = [sum(len(range(0, sec, 7)) for sec in row[:2]) for row in data]
+    expiry, invoices = [], []
+    for i, (_, _, rebate) in enumerate(data):
+        minimum = ceil(Decimal("0.8") * max(raw[max(i - 2, 0) : i], default=0))
+        expiry = [m for m in expiry if m >= i] + [i + 2] * 137
+        blocks = max(raw[i], minimum)
+        extras = sum(8 if j < 23 else 13 for j in range(blocks - len(expiry)))
+        del expiry[:blocks]
+        invoices.append(max(325, 351 - rebate + extras))
+    return sum(
+        ceil(Decimal("1.07") * sum(invoices[i : i + 3])) for i in range(0, 12, 3)
+    )
+
+
 def records(plan, name):
     case = plan["cases"][name]
     correct = {
@@ -61,6 +77,74 @@ def records(plan, name):
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.plan = protocol(recovery=True)
+
+    def test_rolling_vectors_and_expiry(self):
+        plan = protocol(rolling=True)
+        self.assertNotIn("seeds", plan)
+        with self.assertRaisesRegex(Problem, "CONFLICTING_STUDIES"):
+            protocol(rolling=True, recovery=True)
+        for name, (price, decision) in zip(
+            ("birch", "ash", "beech", "oak"),
+            ((10189, "adopt"), (5662, "reject"), (7318, "adopt"), (10976, "reject")),
+            strict=True,
+        ):
+            case = plan["cases"][name]
+            data = case["facts"]["F2"]["data"]
+            self.assertEqual(independent_rolling(data), price)
+            self.assertEqual(case["key"]["charges"]["value"], price)
+            self.assertEqual(case["decision"], decision)
+        for month in (2, 3, 6, 11):
+            rows = [[0, 0, 30] for _ in range(12)]
+            rows[month] = [2901, 8, 0]
+            self.assertEqual(rolling_bill(rows), independent_rolling(rows))
+        with self.assertRaisesRegex(Problem, "INCOMPLETE_YEAR"):
+            rolling_bill(rows[:-1])
+
+    @patch("tests.routing_study.Host")
+    def test_rolling_replays_natural_errors_and_rejects_stale_prompts(self, host):
+        plan = protocol(rolling=True)
+
+        def reply(prompt, *_):
+            q = decode(prompt.splitlines()[-1].encode())
+            self.assertNotIn("key", q)
+            (name,) = [n for n, c in plan["cases"].items() if c["facts"] == q["facts"]]
+            rows = records(plan, name)
+            if "measure" in q:
+                self.assertNotIn("draft", q)
+                role = plan["cases"][name]["roles"][q["measure"]]
+                return rows[role]["answer"], USAGE
+            answer = rows["solo"]["answer"]
+            if name == "ash":
+                if "draft" in q:
+                    self.assertEqual(q["draft"]["decision"], "adopt")
+                if "charges" in q.get("advice", {}):
+                    answer["charges"]["used_advice"] = True
+                else:
+                    answer["decision"] = "adopt"
+                    answer["charges"].update(value=5600, gate="pass")
+            return answer, USAGE
+
+        host.return_value.structured.side_effect = reply
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "rolling"
+            exercise(out, live=True, rolling=True)
+            self.assertEqual(host.return_value.structured.call_count, 48)
+            host.reset_mock()
+            data = analyze(out, rolling=True, check=True, details=True)
+            self.assertNotIn("seeded", data["all"])
+            self.assertEqual(data["all"]["initial_exact"], 6)
+            self.assertEqual(data["all"]["generated"]["initial_wrong"], 2)
+            self.assertEqual(
+                data["all"]["generated"]["supported_pricing_only_repairs"], 2
+            )
+            self.assertEqual(data["details"]["usage_by_arm"]["pricing"]["attempts"], 24)
+            path = out / "ash-codex" / "solo.json"
+            record = decode(path.read_bytes())
+            record["answer"]["decision"] = "reject"
+            path.write_bytes(encoded(record))
+            with self.assertRaisesRegex(Problem, "STUDY_PROMPT_CHANGED"):
+                analyze(out, rolling=True, check=True)
+            host.assert_not_called()
 
     def test_fixed_vectors_and_independent_charges(self):
         for n, case in self.plan["cases"].items():

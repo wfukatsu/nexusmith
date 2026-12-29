@@ -33,15 +33,28 @@ LEAD = obj(
 
 
 def protocol(
-    *, scoped=False, portfolio=False, sensitivity=False, holdout=False, recovery=False
+    *,
+    scoped=False,
+    portfolio=False,
+    sensitivity=False,
+    holdout=False,
+    recovery=False,
+    rolling=False,
 ):
-    if recovery:
+    if recovery or rolling:
         from tests import decision_recovery
 
         require(
-            not (scoped or portfolio or sensitivity or holdout), "CONFLICTING_STUDIES"
+            not (
+                scoped or portfolio or sensitivity or holdout or (recovery and rolling)
+            ),
+            "CONFLICTING_STUDIES",
         )
-        return decision_recovery.protocol()
+        return (
+            decision_recovery.rolling_protocol()
+            if rolling
+            else decision_recovery.protocol()
+        )
     if holdout:
         from tests import holdout_cases
 
@@ -197,7 +210,7 @@ def statistics(plan, groups):
         for key, rows in groups.items()
         if all("answer" in rows.get(arm, {}) for arm in arms)
     ]
-    if plan.get("seeded_arms"):
+    if "seeded_arms" in plan:
         from tests.decision_recovery import compare
 
         return compare(plan, groups, eligible)
@@ -288,16 +301,18 @@ def analyze(
     sensitivity=False,
     holdout=False,
     recovery=False,
+    rolling=False,
     archived_protocol=None,
     details=False,
 ):
-    require(not details or (recovery and check), "RECOVERY_CHECK_REQUIRED")
+    require(not details or ((recovery or rolling) and check), "RECOVERY_CHECK_REQUIRED")
     plan = protocol(
         scoped=scoped,
         portfolio=portfolio,
         sensitivity=sensitivity,
         holdout=holdout,
         recovery=recovery,
+        rolling=rolling,
     )
     saved = decode((out / "protocol.json").read_bytes())
     if archived_protocol is not None:
@@ -361,6 +376,7 @@ def exercise(
     sensitivity=False,
     holdout=False,
     recovery=False,
+    rolling=False,
 ):
     require(live, "LIVE_OPT_IN_REQUIRED")
     require(
@@ -372,6 +388,7 @@ def exercise(
         sensitivity=sensitivity,
         holdout=holdout,
         recovery=recovery,
+        rolling=rolling,
     )
     for h, m in MODELS.items():
         Host(h, m).check()
@@ -392,6 +409,7 @@ def exercise(
         sensitivity=sensitivity,
         holdout=holdout,
         recovery=recovery,
+        rolling=rolling,
     )
 
 
@@ -404,13 +422,18 @@ if __name__ == "__main__":
     parser.add_argument(
         "--details",
         action="store_true",
-        help="Compare arm usage with --recovery --check",
+        help="Compare arm usage with --recovery or --rolling and --check",
     )
     parser.add_argument(
         "--archived-protocol",
         help="With --check, pin a published protocol digest to replay earlier role guides",
     )
     study = parser.add_mutually_exclusive_group()
+    study.add_argument(
+        "--rolling",
+        action="store_true",
+        help="Reconsider natural drafts on expiring credit contracts",
+    )
     study.add_argument(
         "--recovery",
         action="store_true",
@@ -438,11 +461,18 @@ if __name__ == "__main__":
         parser.error("--live and --out are required together")
     if args.archived_protocol is not None and not args.check:
         parser.error("--archived-protocol requires --check")
-    if args.details and not (args.recovery and args.check):
-        parser.error("--details requires --recovery --check")
+    if args.details and not ((args.recovery or args.rolling) and args.check):
+        parser.error("--details requires --check and either --recovery or --rolling")
     flags = {
         key: getattr(args, key)
-        for key in ("scoped", "portfolio", "sensitivity", "holdout", "recovery")
+        for key in (
+            "scoped",
+            "portfolio",
+            "sensitivity",
+            "holdout",
+            "recovery",
+            "rolling",
+        )
     }
     if args.out:
         exercise(args.out, live=True, **flags)

@@ -46,7 +46,10 @@ class Transfer(unittest.TestCase):
     def test_only_evidence_specific_prompts_changed(self):
         self.assertEqual(digest(self.old), study.BASELINE)
         new = study.dispatch_guides()
-        self.assertEqual({r for r, g in catalogue().items() if new[r] != g}, {"A06", "I03", "S06"})
+        self.assertEqual(
+            {r for r, g in study.trial_guides().items() if new[r] != g},
+            {"A06", "I03", "S06"},
+        )
         self.assertEqual(
             {r for r in self.old if self.old[r] != new[r]}, SOURCE_LIMITS.keys()
         )
@@ -69,6 +72,65 @@ class Transfer(unittest.TestCase):
             ("U06", "result is absent"),
         ):
             self.assertIn(term, new[role]["procedure"])
+
+    @patch("tests.dispatch_review.Host")
+    def test_archive_case_compares_product_fit_against_the_locked_lending_guide(
+        self, host
+    ):
+        host.return_value.structured.side_effect = respond
+        plan = study.followup_protocol(study.ARCHIVE_CASE)
+        self.assertEqual(
+            plan["baseline"], study.followup_protocol(study.LIBRARY)["candidate"]
+        )
+        permit = study.followup_protocol(study.PERMIT_CASE)
+        self.assertEqual(permit["baseline"], plan["candidate"])
+        self.assertEqual(permit["roles"], ["D09"])
+        self.assertEqual(permit["candidate"]["D09"]["id"], "D09@6")
+        self.assertEqual(plan["roles"], ["D09"])
+        self.assertEqual(plan["candidate"]["D09"]["id"], "D09@5")
+        result = study.execute(self.folder, plan, live=True)
+        self.assertEqual((result["answers"], result["assessments"]), (4, 16))
+        self.assertEqual(study.execute(self.folder, plan), result)
+        with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+            study.execute(self.folder, study.followup_protocol(study.LIBRARY))
+
+    @patch("tests.dispatch_review.Host")
+    def test_lending_case_preserves_history_and_blinds_all_four_answers_per_role(
+        self, host
+    ):
+        host.return_value.structured.side_effect = respond
+        plan = study.followup_protocol(study.LIBRARY)
+        self.assertEqual(digest(plan["baseline"]), study.TRIAL_BASELINE)
+        self.assertEqual(plan["roles"], ["A05", "D09", "S04"])
+        self.assertEqual(
+            {r for r, g in catalogue().items() if plan["baseline"][r] != g},
+            set(plan["roles"]),
+        )
+        result = study.execute(self.folder, plan, live=True)
+        self.assertEqual((result["answers"], result["assessments"]), (12, 48))
+        self.assertEqual(result["usage"]["attempts"], 28)
+        for call in host.return_value.structured.call_args_list:
+            data = decode(call.args[0].splitlines()[-1].encode())
+            self.assertEqual(data["case"], study.LIBRARY)
+            if "entries" in data:
+                remits = [entry["remit"] for entry in data["entries"].values()]
+                self.assertEqual(len({g["question"] for g in remits}), 3)
+                self.assertTrue(all("id" not in g for g in remits))
+        host.reset_mock()
+        pack = self.folder.parent / "review"
+        checked = study.execute(self.folder, plan, details=True, pack=pack)
+        self.assertEqual(checked["paired_changes"]["revised"]["retained"], 6)
+        self.assertEqual(set(checked["by_revised_role"]), set(plan["roles"]))
+        self.assertTrue(
+            all(r["retained"] == 2 for r in checked["by_revised_role"].values())
+        )
+        self.assertIn("lending network", (pack / "review.html").read_text())
+        self.assertEqual(checked["human_reviews"], 0)
+        forged = deepcopy(plan)
+        forged["candidate"]["A05"]["procedure"] += " Embedded data."
+        with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+            study.execute(self.folder.parent / "forged", forged, live=True)
+        host.assert_not_called()
 
     @patch("tests.dispatch_review.Host")
     def test_two_blind_rounds_replay_and_conflicting_receipt(self, host):
@@ -186,6 +248,10 @@ class Transfer(unittest.TestCase):
             changes["revised"], {"retained": 0, "gained": 1, "lost": 1, "neither": 0}
         )
         self.assertEqual(changes["unchanged"]["neither"], 1)
+        self.assertEqual(
+            study.role_changes(grades, {("F10", "codex"): ("a", "b")}, {"F10"}),
+            {"F10": {"retained": 0, "gained": 0, "lost": 1, "neither": 0}},
+        )
 
     @patch("tests.dispatch_review.Host")
     def test_untrusted_inputs_are_never_sent(self, host):
