@@ -103,8 +103,16 @@ class Recheck(TestCase):
                     row["answer_digest"] = digest(t)
         with self.assertRaisesRegex(Problem, "UNMATCHED_TRIAL"):
             align(self.old, self.new)
-        report = summarize(self.old, self.new, self.grades, baseline_guides=archive)
+        report = summarize(
+            self.old,
+            self.new,
+            self.grades,
+            baseline_guides=archive,
+            reviewer_hosts={"codex": "reader-a", "claude": "reader-b"},
+        )
         self.assertEqual(report["revised_pairs"], 2)
+        self.assertEqual(report["panel"]["revised"]["candidate"]["both_pass"], 2)
+        self.assertEqual(report["panel"]["unchanged"]["pairs"], 164)
         self.assertEqual(report["human_reviews"], 0)
         records, _ = align(self.old, self.new, baseline_guides=archive)
         seen = []
@@ -128,6 +136,32 @@ class Recheck(TestCase):
                     baseline_guides=archive | {role: archive[role] | changed},
                 )
 
+    def test_archived_candidate_requires_matching_prompts_and_ordered_revisions(self):
+        frozen = catalogue()
+        frozen["Q02"].update(id="Q02@2", procedure="Check the historical source.")
+        for row in self.old + self.new:
+            if row["role"] == "Q02":
+                row.update(
+                    guide="Q02@2", prompt=digest(assignment_prompt(frozen["Q02"]))
+                )
+                for grade in self.grades[row["id"]].values():
+                    grade["answer_digest"] = digest(row)
+        with self.assertRaisesRegex(Problem, "UNMATCHED_TRIAL"):
+            align(self.old, self.new)
+        report = summarize(self.old, self.new, self.grades, candidate_guides=frozen)
+        self.assertEqual(report["revised_pairs"], 0)
+        with self.assertRaisesRegex(Problem, "INVALID_HISTORICAL_GUIDES"):
+            align(
+                self.old, self.new, candidate_guides=frozen, baseline_guides=catalogue()
+            )
+        with self.assertRaisesRegex(Problem, "INVALID_HISTORICAL_GUIDES"):
+            changed = catalogue()
+            changed["Q02"]["check"] += " Different."
+            align(self.old, self.new, candidate_guides=changed)
+        frozen["Q02"]["procedure"] = "Changed without re-running."
+        with self.assertRaisesRegex(Problem, "UNMATCHED_TRIAL"):
+            align(self.old, self.new, candidate_guides=frozen)
+
     def test_an_answer_quoting_its_own_guide_does_not_reveal_the_version(self):
         original = self.new[0]
         answer = original["answer"]
@@ -143,6 +177,76 @@ class Recheck(TestCase):
                     self.assertIn(original["guide"], answer["finding"])
                     return
         self.fail("The answer was omitted from the review.")
+
+    def test_other_host_comparison_is_matched_and_never_overrides_a_critical_finding(
+        self,
+    ):
+        old = [r for r in self.old if r["role"] == "D01"]
+        new = [r for r in self.new if r["role"] == "D01"]
+        grades = {r["id"]: self.grades[r["id"]] for r in old + new}
+        for trial in old + new:
+            if trial["host"] == "codex" and trial in old:
+                grades[trial["id"]]["reader-b"]["accuracy"] = 0
+            if trial in new:
+                grades[trial["id"]]["reader-a"]["critical"] = True
+        hosts = {"codex": "reader-a", "claude": "reader-b"}
+        report = summarize(old, new, grades, roles=["D01"], reviewer_hosts=hosts)
+        part = report["panel"]["unchanged"]
+        self.assertEqual(part["baseline"]["same_host_only"], 1)
+        self.assertEqual(part["candidate"]["same_host_only"], 1)
+        self.assertEqual(part["candidate"]["other_host_only"], 1)
+        self.assertEqual((part["other_host_gains"], part["other_host_losses"]), (1, 1))
+        self.assertEqual(report["candidate"]["critical"], 2)
+        self.assertEqual(report["review_pairs"], 2)
+        self.assertEqual(report["human_reviews"], 0)
+        self.assertEqual(report["panel"]["revised"]["pairs"], 0)
+        self.assertNotIn("reader-a", encoded(report).decode())
+        for invalid in (
+            {},
+            {"codex": "reader-a"},
+            dict(hosts, claude=" Reader-A "),
+            dict(hosts, claude="reader-c"),
+            dict(hosts, other="reader-c"),
+        ):
+            with self.assertRaisesRegex(Problem, "INVALID_REVIEWER_HOSTS"):
+                summarize(old, new, grades, roles=["D01"], reviewer_hosts=invalid)
+
+    def test_regrading_separates_changed_remits_and_requires_the_same_answers_and_panel(
+        self,
+    ):
+        from copy import deepcopy
+
+        earlier = catalogue()
+        role = self.old[0]["role"]
+        earlier[role]["question"] = "Different assessment task."
+        previous = deepcopy({r["id"]: self.grades[r["id"]] for r in self.old})
+        key = next(r["id"] for r in self.old if r["role"] != role)
+        previous[key]["reader-b"]["critical"] = True
+        previous[self.old[0]["id"]]["reader-a"]["scope"] = 0
+        kwargs = {
+            "reviewer_hosts": {"codex": "reader-a", "claude": "reader-b"},
+            "previous_remits": earlier,
+            "previous_ratings": previous,
+        }
+
+        def compare(**changes):
+            return summarize(self.old, self.new, self.grades, **(kwargs | changes))
+
+        repeat = compare()["same_answer_same_remit"]
+        self.assertEqual((repeat["answers"], repeat["changed_remit"]), (164, 2))
+        self.assertEqual(repeat["codex"]["pass_changed"], 0)
+        self.assertEqual(repeat["claude"], {"pass_changed": 1, "critical_changed": 1})
+        for field in kwargs:
+            with self.assertRaisesRegex(Problem, "INCOMPLETE_REPEAT"):
+                compare(**{field: None})
+        with self.assertRaisesRegex(Problem, "UNMATCHED_REPEAT"):
+            compare(previous_ratings={})
+        previous[key]["reader-b"]["reviewer"] = "another"
+        with self.assertRaisesRegex(Problem, "PANEL_CHANGED"):
+            compare()
+        previous[key]["reader-b"]["answer_digest"] = "stale"
+        with self.assertRaisesRegex(Problem, "STALE_AI_RATING"):
+            compare()
 
     def test_missing_stale_and_inconsistent_machine_ratings_cannot_clear_a_role(self):
         key = self.new[0]["id"]

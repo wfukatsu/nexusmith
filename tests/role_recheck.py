@@ -21,16 +21,13 @@ from nexusmith.playbooks import catalogue
 from tests.transition_study import MODELS
 
 
-def align(baseline, candidate, *, baseline_guides=None, roles=None):
-    """Require both hosts, the current candidate and a verifiable prompt for each side."""
-    current = catalogue()
-    if baseline_guides is None:
-        baseline_guides = current
+def check_archive(archive, current):
+    """An archived guide must be unchanged or strictly older than its successor."""
     require(
-        isinstance(baseline_guides, dict) and baseline_guides.keys() == current.keys(),
+        isinstance(archive, dict) and archive.keys() == current.keys(),
         "INVALID_HISTORICAL_GUIDES",
     )
-    for role, guide in baseline_guides.items():
+    for role, guide in archive.items():
         require(
             isinstance(guide, dict)
             and isinstance(guide.get("id"), str)
@@ -54,6 +51,20 @@ def align(baseline, candidate, *, baseline_guides=None, roles=None):
             ),
             "INVALID_HISTORICAL_GUIDES",
         )
+
+
+def align(
+    baseline, candidate, *, baseline_guides=None, candidate_guides=None, roles=None
+):
+    """Require both hosts and verify each prompt against the selected revision."""
+    current = catalogue()
+    if candidate_guides is not None:
+        check_archive(candidate_guides, current)
+        current = candidate_guides
+    if baseline_guides is None:
+        baseline_guides = current
+    else:
+        check_archive(baseline_guides, current)
     selected = list(current) if roles is None else roles
     require(
         isinstance(selected, list)
@@ -136,10 +147,104 @@ def classify(rows, trial):
     }
 
 
-def summarize(baseline, candidate, ratings, *, baseline_guides=None, roles=None):
+def panel_breakdown(records, matches, ratings, marks, reviewer_hosts):
+    """Compare paired outcomes by revision. Keep the other host's vote visible."""
+    require(
+        isinstance(reviewer_hosts, dict)
+        and reviewer_hosts.keys() == MODELS.keys()
+        and all(phrase(name) for name in reviewer_hosts.values()),
+        "INVALID_REVIEWER_HOSTS",
+    )
+    identities = {host: normalized(name) for host, name in reviewer_hosts.items()}
+    require(len(set(identities.values())) == 2, "INVALID_REVIEWER_HOSTS")
+
+    def votes(uid):
+        reviews = {normalized(r["reviewer"]): r for r in ratings[uid].values()}
+        require(reviews.keys() == set(identities.values()), "INVALID_REVIEWER_HOSTS")
+        own = identities[records[uid]["host"]]
+        (other,) = reviews.keys() - {own}
+        return passes(reviews[own]), passes(reviews[other])
+
+    def group(pairs):
+        result = {"pairs": len(pairs)}
+        for i, version in enumerate(("baseline", "candidate")):
+            ids = [pair[i] for pair in pairs]
+            counts = Counter(votes(uid) for uid in ids)
+            result[version] = {
+                "both_pass": counts[True, True],
+                "same_host_only": counts[True, False],
+                "other_host_only": counts[False, True],
+                "both_fail": counts[False, False],
+                "critical": sum(marks[uid]["critical"] for uid in ids),
+            }
+        transitions = Counter((votes(a)[1], votes(b)[1]) for a, b in pairs)
+        result["other_host_gains"] = transitions[False, True]
+        result["other_host_losses"] = transitions[True, False]
+        return result
+
+    groups = {"revised": [], "unchanged": []}
+    for a, b in matches.values():
+        bucket = (
+            "revised" if records[a]["guide"] != records[b]["guide"] else "unchanged"
+        )
+        groups[bucket].append((a, b))
+    return {name: group(pairs) for name, pairs in groups.items()}
+
+
+def repeat_grading(baseline, ratings, previous, remits, prior_remits, reviewer_hosts):
+    """Compare two grading rounds for identical answers and visible role instructions."""
+    require(
+        isinstance(prior_remits, dict)
+        and prior_remits.keys() == remits.keys()
+        and all(isinstance(row, dict) for row in prior_remits.values())
+        and previous.keys() == {t["id"] for t in baseline},
+        "UNMATCHED_REPEAT",
+    )
+    result = {"answers": 0, "changed_remit": 0}
+    for host in reviewer_hosts:
+        result[host] = {"pass_changed": 0, "critical_changed": 0}
+    for trial in baseline:
+        uid, role = trial["id"], trial["role"]
+        rows = list(previous[uid].values())
+        require(
+            len(rows) == 2
+            and all(valid_grade(r) and r.get("kind") == "ai" for r in rows),
+            "INVALID_PANEL",
+        )
+        compare_ai(rows, trial)
+        before = {normalized(r["reviewer"]): r for r in rows}
+        after = {normalized(r["reviewer"]): r for r in ratings[uid].values()}
+        require(before.keys() == after.keys(), "PANEL_CHANGED")
+        if prior_remits[role] != remits[role]:
+            result["changed_remit"] += 1
+            continue
+        result["answers"] += 1
+        for host, name in reviewer_hosts.items():
+            a, b = before[normalized(name)], after[normalized(name)]
+            result[host]["pass_changed"] += passes(a) != passes(b)
+            result[host]["critical_changed"] += a["critical"] != b["critical"]
+    return result
+
+
+def summarize(
+    baseline,
+    candidate,
+    ratings,
+    *,
+    baseline_guides=None,
+    candidate_guides=None,
+    roles=None,
+    reviewer_hosts=None,
+    previous_ratings=None,
+    previous_remits=None,
+):
     """Return role and host counts only. Never promote a machine judgment to a human grade."""
     records, matches = align(
-        baseline, candidate, baseline_guides=baseline_guides, roles=roles
+        baseline,
+        candidate,
+        baseline_guides=baseline_guides,
+        candidate_guides=candidate_guides,
+        roles=roles,
     )
     selected = {role for role, _ in matches}
     require(records.keys() == ratings.keys(), "UNMATCHED_GRADES")
@@ -192,7 +297,7 @@ def summarize(baseline, candidate, ratings, *, baseline_guides=None, roles=None)
         if flags:
             attention.setdefault(role, {})[host] = flags
             reasons.update(flags)
-    return {
+    result = {
         "fictional": True,
         "evaluated_roles": len(selected),
         "all_roles": selected == catalogue().keys(),
@@ -210,6 +315,26 @@ def summarize(baseline, candidate, ratings, *, baseline_guides=None, roles=None)
         "review_pairs": sum(map(len, attention.values())),
         "review": attention,
     }
+    if reviewer_hosts is not None:
+        result["panel"] = panel_breakdown(
+            records, matches, ratings, marks, reviewer_hosts
+        )
+    if previous_ratings is not None or previous_remits is not None:
+        require(
+            reviewer_hosts is not None
+            and previous_ratings is not None
+            and previous_remits is not None,
+            "INCOMPLETE_REPEAT",
+        )
+        result["same_answer_same_remit"] = repeat_grading(
+            baseline,
+            ratings,
+            previous_ratings,
+            baseline_guides or candidate_guides or catalogue(),
+            previous_remits,
+            reviewer_hosts,
+        )
+    return result
 
 
 def main():
@@ -221,21 +346,59 @@ def main():
         type=Path,
         help="Frozen catalogue for a revision comparison",
     )
+    parser.add_argument(
+        "--candidate-guides",
+        type=Path,
+        help="Replay an archived candidate after the installed guides have advanced",
+    )
     parser.add_argument("--ai-ratings", type=Path, action="append", required=True)
     parser.add_argument(
-        "--roles", nargs="+", help="Exact subset to require on both hosts for a focused review"
+        "--reviewer-hosts",
+        nargs=2,
+        metavar=("CODEX_REVIEWER", "CLAUDE_REVIEWER"),
+        help="Declare the two reviewer identities to measure same-host and cross-host agreement",
+    )
+    parser.add_argument(
+        "--previous-ratings",
+        type=Path,
+        action="append",
+        help="Previous grades for precisely the baseline answers",
+    )
+    parser.add_argument(
+        "--previous-remits", type=Path, help="Catalogue used to grade those answers"
+    )
+    parser.add_argument(
+        "--roles",
+        nargs="+",
+        help="Exact subset to require on both hosts for a focused review",
     )
     args = parser.parse_args()
-    archive = None
-    if args.baseline_guides:
-        archive = decode(args.baseline_guides.read_bytes())
+
+    def read_guides(path):
+        if path is None:
+            return None
+        archive = decode(path.read_bytes())
         require(isinstance(archive, dict), "INVALID_HISTORICAL_GUIDES")
+        return archive
+
     result = summarize(
         decode(args.baseline.read_bytes())["benchmark_trials"],
         decode(args.candidate.read_bytes())["benchmark_trials"],
         ai_reviews(args.ai_ratings),
-        baseline_guides=archive,
+        baseline_guides=read_guides(args.baseline_guides),
+        candidate_guides=read_guides(args.candidate_guides),
         roles=args.roles,
+        reviewer_hosts=(
+            dict(zip(("codex", "claude"), args.reviewer_hosts, strict=True))
+            if args.reviewer_hosts
+            else None
+        ),
+        previous_ratings=ai_reviews(args.previous_ratings)
+        if args.previous_ratings
+        else None,
+        previous_remits=decode(args.previous_remits.read_bytes())
+        if args.previous_remits
+        else None,
     )
     print(encoded(result).decode())
 

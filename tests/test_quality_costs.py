@@ -39,9 +39,9 @@ class EvidenceGuides(unittest.TestCase):
                 guide, prompt = assignment(role)
                 self.assertEqual(guide, guides[role])
                 versions = {
-                    3: "A04 B01 B07 D04 D07 D11 D12 D13 F02 I02 Q04 R02 U02 U03",
-                    4: "A03 AD01 AD02 AD07 AD08 I05 Q02 S06 T05",
-                    5: "A06 D05 I06",
+                    3: "A04 AD06 B01 D04 D07 D11 D12 D13 F02 I02 Q04 R02 U02 U03",
+                    4: "A03 AD01 AD02 AD07 AD08 D03 I05 Q02 S06 T05",
+                    5: "A06 B07 D05 I06",
                     6: "B03 B04 I01",
                 }
                 expected_version = next((n for n, ids in versions.items() if role in ids.split()), 2)
@@ -49,7 +49,34 @@ class EvidenceGuides(unittest.TestCase):
                 self.assertIn(check, guide["check"])
                 self.assertIn(check, prompt)
         self.assertIn("counsel", guides["B07"]["referral"])
-        self.assertEqual(guides["A01"]["id"], "A01@2")
+        self.assertEqual(guides["A01"]["id"], "A01@3")
+
+    def test_evidence_boundaries_reach_the_revised_assignments(self):
+        from nexusmith.playbooks import EVIDENCE_REVISIONS
+
+        expected = {
+            "AD06": (3, "sample membership"), "B07": (5, "completed work"),
+            "D01": (7, "individual measurements"), "D08": (4, "supplied excerpt"),
+            "D03": (4, "arrivals from completions"),
+            **dict.fromkeys(("A01", "F04", "F05"), (3, "bundled")),
+        }
+        self.assertEqual(EVIDENCE_REVISIONS.keys(), expected.keys())
+        self.assertIn("3,000 characters", assignment("D01")[1])
+        self.assertIn("each metric separately", assignment("D01")[1])
+        self.assertIn("each alternative independently", assignment("D01")[1])
+        self.assertIn("prerequisite is shared", assignment("D01")[1])
+        self.assertIn("zero effects for an ineligible request", assignment("D08")[1])
+        self.assertIn("one per authorized operation", assignment("D08")[1])
+        for role in ("B07", "D08"):
+            self.assertIn("sample membership", assignment(role)[1])
+        for role, (revision, phrase) in expected.items():
+            with self.subTest(role=role):
+                guide, prompt = assignment(role)
+                self.assertEqual(guide["id"], f"{role}@{revision}")
+                self.assertIn(phrase, guide["procedure"])
+                self.assertIn(phrase, prompt)
+                if role in {"D03", "A01", "F04", "F05", "B07"}:
+                    self.assertIn("successful retries", prompt)
 
     def test_role_specific_checks_limit_unverified_inferences(self):
         for role, check in {
