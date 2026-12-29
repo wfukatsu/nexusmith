@@ -1,0 +1,46 @@
+{
+  "fictional": true,
+  "human_approvals": 0,
+  "live_provider_verified": false,
+  "providers": {
+    "box": {
+      "cycles": [
+        {
+          "changed_while_revoked": false,
+          "correction_reviewed": false,
+          "exported_files": 7,
+          "lookup_event": "revoked",
+          "source_count_after_retry": 1
+        },
+        {
+          "changed_while_revoked": true,
+          "correction_reviewed": true,
+          "exported_files": 7,
+          "lookup_event": "revoked",
+          "source_count_after_retry": 1
+        }
+      ],
+      "interruption_resumed": true
+    },
+    "github": {
+      "cycles": [
+        {
+          "changed_while_revoked": false,
+          "correction_reviewed": false,
+          "exported_files": 7,
+          "lookup_event": "unavailable",
+          "source_count_after_retry": 1
+        },
+        {
+          "changed_while_revoked": true,
+          "correction_reviewed": true,
+          "exported_files": 7,
+          "lookup_event": "unavailable",
+          "source_count_after_retry": 1
+        }
+      ],
+      "interruption_resumed": true
+    }
+  },
+  "scope": "offline_mock"
+}
