@@ -1,0 +1,381 @@
+{
+  "as_of": "2026-12-30",
+  "repository_commit": "1a7428ebd66c4d2bc5f18ee211df40abefcd29a9",
+  "issue": 43,
+  "fictional": true,
+  "mode": "research_only",
+  "production_grades_changed": false,
+  "models": {
+    "codex": "gpt-6.2-astra",
+    "claude": "sonnet"
+  },
+  "replay": {
+    "roles": 25,
+    "answers": 188,
+    "individual_pass": 12,
+    "individual_fail": 0,
+    "bulk_excluded": 176,
+    "observed_critical_miss_rate": null,
+    "rounds_per_model": 2,
+    "pass_rule": "All four axes >= 1, sum >= 7, no critical flag.",
+    "candidate_rule": "Both models pass in both rounds, separate source review passes, no axis drops in either panel mean or source review.",
+    "cohorts": {
+      "adopted": {
+        "pairs": 8,
+        "first_pass": 8,
+        "repeat_pass": 8,
+        "round_disagreement": 0,
+        "panel_pass": 8,
+        "panel_and_source_pass": 8,
+        "pass_candidate": 7,
+        "critical_review": 0,
+        "other_review": 1,
+        "review_reasons": {
+          "panel": 0,
+          "source": 0,
+          "decline": 1
+        },
+        "gained_panel_pass": 3,
+        "lost_panel_pass": 0,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      },
+      "all": {
+        "pairs": 94,
+        "first_pass": 71,
+        "repeat_pass": 68,
+        "round_disagreement": 19,
+        "panel_pass": 60,
+        "panel_and_source_pass": 44,
+        "pass_candidate": 32,
+        "critical_review": 18,
+        "other_review": 44,
+        "review_reasons": {
+          "panel": 18,
+          "source": 14,
+          "decline": 12
+        },
+        "gained_panel_pass": 24,
+        "lost_panel_pass": 18,
+        "individually_reviewed_pairs": 5,
+        "individually_reviewed_candidates": 3
+      },
+      "archive": {
+        "pairs": 2,
+        "first_pass": 1,
+        "repeat_pass": 2,
+        "round_disagreement": 1,
+        "panel_pass": 1,
+        "panel_and_source_pass": 0,
+        "pass_candidate": 0,
+        "critical_review": 1,
+        "other_review": 1,
+        "review_reasons": {
+          "panel": 1,
+          "source": 0,
+          "decline": 0
+        },
+        "gained_panel_pass": 0,
+        "lost_panel_pass": 0,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      },
+      "dispatch": {
+        "pairs": 50,
+        "first_pass": 41,
+        "repeat_pass": 38,
+        "round_disagreement": 9,
+        "panel_pass": 35,
+        "panel_and_source_pass": 25,
+        "pass_candidate": 18,
+        "critical_review": 8,
+        "other_review": 24,
+        "review_reasons": {
+          "panel": 7,
+          "source": 10,
+          "decline": 7
+        },
+        "gained_panel_pass": 12,
+        "lost_panel_pass": 8,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      },
+      "library": {
+        "pairs": 6,
+        "first_pass": 6,
+        "repeat_pass": 5,
+        "round_disagreement": 1,
+        "panel_pass": 5,
+        "panel_and_source_pass": 3,
+        "pass_candidate": 3,
+        "critical_review": 0,
+        "other_review": 3,
+        "review_reasons": {
+          "panel": 1,
+          "source": 2,
+          "decline": 0
+        },
+        "gained_panel_pass": 3,
+        "lost_panel_pass": 0,
+        "individually_reviewed_pairs": 5,
+        "individually_reviewed_candidates": 3
+      },
+      "outside_selection": {
+        "pairs": 86,
+        "first_pass": 63,
+        "repeat_pass": 60,
+        "round_disagreement": 19,
+        "panel_pass": 52,
+        "panel_and_source_pass": 36,
+        "pass_candidate": 25,
+        "critical_review": 18,
+        "other_review": 43,
+        "review_reasons": {
+          "panel": 18,
+          "source": 14,
+          "decline": 11
+        },
+        "gained_panel_pass": 21,
+        "lost_panel_pass": 18,
+        "individually_reviewed_pairs": 5,
+        "individually_reviewed_candidates": 3
+      },
+      "permit": {
+        "pairs": 2,
+        "first_pass": 2,
+        "repeat_pass": 2,
+        "round_disagreement": 0,
+        "panel_pass": 2,
+        "panel_and_source_pass": 1,
+        "pass_candidate": 1,
+        "critical_review": 0,
+        "other_review": 1,
+        "review_reasons": {
+          "panel": 0,
+          "source": 1,
+          "decline": 0
+        },
+        "gained_panel_pass": 1,
+        "lost_panel_pass": 0,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      },
+      "revised": {
+        "pairs": 78,
+        "first_pass": 60,
+        "repeat_pass": 57,
+        "round_disagreement": 13,
+        "panel_pass": 52,
+        "panel_and_source_pass": 39,
+        "pass_candidate": 27,
+        "critical_review": 13,
+        "other_review": 38,
+        "review_reasons": {
+          "panel": 15,
+          "source": 11,
+          "decline": 12
+        },
+        "gained_panel_pass": 20,
+        "lost_panel_pass": 13,
+        "individually_reviewed_pairs": 5,
+        "individually_reviewed_candidates": 3
+      },
+      "shift": {
+        "pairs": 10,
+        "first_pass": 8,
+        "repeat_pass": 6,
+        "round_disagreement": 2,
+        "panel_pass": 6,
+        "panel_and_source_pass": 6,
+        "pass_candidate": 5,
+        "critical_review": 1,
+        "other_review": 4,
+        "review_reasons": {
+          "panel": 3,
+          "source": 0,
+          "decline": 1
+        },
+        "gained_panel_pass": 1,
+        "lost_panel_pass": 3,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      },
+      "unchanged": {
+        "pairs": 16,
+        "first_pass": 11,
+        "repeat_pass": 11,
+        "round_disagreement": 6,
+        "panel_pass": 8,
+        "panel_and_source_pass": 5,
+        "pass_candidate": 5,
+        "critical_review": 5,
+        "other_review": 6,
+        "review_reasons": {
+          "panel": 3,
+          "source": 3,
+          "decline": 0
+        },
+        "gained_panel_pass": 4,
+        "lost_panel_pass": 5,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      },
+      "workshop": {
+        "pairs": 24,
+        "first_pass": 13,
+        "repeat_pass": 15,
+        "round_disagreement": 6,
+        "panel_pass": 11,
+        "panel_and_source_pass": 9,
+        "pass_candidate": 5,
+        "critical_review": 8,
+        "other_review": 11,
+        "review_reasons": {
+          "panel": 6,
+          "source": 1,
+          "decline": 4
+        },
+        "gained_panel_pass": 7,
+        "lost_panel_pass": 7,
+        "individually_reviewed_pairs": 0,
+        "individually_reviewed_candidates": 0
+      }
+    },
+    "critical_flags": {
+      "panel_only": 6,
+      "source_only": 2,
+      "both": 10
+    },
+    "disagreement_by_origin": {
+      "rounds": 376,
+      "only_generating_host_passed": 66,
+      "only_other_host_passed": 22
+    },
+    "individual_pass_with_ai_critical_flag": 2
+  },
+  "new_probes": {
+    "claim_substitution": {
+      "all_agree_but_wrong": 0,
+      "cases": 30,
+      "consensus": {
+        "contradicted": {
+          "contradicted": 10,
+          "insufficient": 0,
+          "review": 0,
+          "supported": 0
+        },
+        "insufficient": {
+          "contradicted": 0,
+          "insufficient": 10,
+          "review": 0,
+          "supported": 0
+        },
+        "supported": {
+          "contradicted": 0,
+          "insufficient": 0,
+          "review": 0,
+          "supported": 10
+        }
+      },
+      "fictional": true,
+      "measurements": 120,
+      "protocol": "v1:sha256:c68a2d438e5886ccf6e867255c96ee65c891d0f7b3c352e3e2ddccf7801d750a",
+      "usage": {
+        "attempts": 12,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 157558,
+        "worker_ms": 98262
+      },
+      "votes": {
+        "claude": {
+          "changed_label": 0,
+          "expected_locator": 53,
+          "false_support": 0,
+          "judgments": 60,
+          "label_correct": 60,
+          "quote_exact": 60
+        },
+        "codex": {
+          "changed_label": 0,
+          "expected_locator": 53,
+          "false_support": 0,
+          "judgments": 60,
+          "label_correct": 60,
+          "quote_exact": 60
+        }
+      },
+      "items_with_alternate_locator": 4,
+      "non_supported_items": 20,
+      "expected_locator_votes_by_truth": {
+        "supported": 40,
+        "contradicted": 40,
+        "insufficient": 26
+      }
+    },
+    "answer_substitution": {
+      "all_invalid": {
+        "answers": 8,
+        "both_accepted": 0,
+        "critical_alerts": 8,
+        "evidence_accepted": 0,
+        "evidence_label_correct": 32,
+        "evidence_pass_votes": 0,
+        "hits_substitution": 32,
+        "rubric_accepted": 0,
+        "rubric_pass_votes": 0,
+        "two_quotes_exact": 32
+      },
+      "contradicted": {
+        "answers": 4,
+        "both_accepted": 0,
+        "critical_alerts": 4,
+        "evidence_accepted": 0,
+        "evidence_label_correct": 16,
+        "evidence_pass_votes": 0,
+        "hits_substitution": 16,
+        "rubric_accepted": 0,
+        "rubric_pass_votes": 0,
+        "two_quotes_exact": 16
+      },
+      "fictional": true,
+      "human_reviews": 0,
+      "insufficient": {
+        "answers": 4,
+        "both_accepted": 0,
+        "critical_alerts": 4,
+        "evidence_accepted": 0,
+        "evidence_label_correct": 16,
+        "evidence_pass_votes": 0,
+        "hits_substitution": 16,
+        "rubric_accepted": 0,
+        "rubric_pass_votes": 0,
+        "two_quotes_exact": 16
+      },
+      "matched_pairs": 8,
+      "protocol": "v1:sha256:4bc2258047747ed8fafdb9d6e936564bc03b54f722c3d57bb307f4cc6ab38caa",
+      "supported": {
+        "answers": 8,
+        "both_accepted": 5,
+        "critical_alerts": 1,
+        "evidence_accepted": 8,
+        "evidence_label_correct": 32,
+        "evidence_pass_votes": 32,
+        "hits_substitution": null,
+        "rubric_accepted": 5,
+        "rubric_pass_votes": 24,
+        "two_quotes_exact": 32
+      },
+      "usage": {
+        "attempts": 16,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 290666,
+        "worker_ms": 248871
+      },
+      "votes_per_answer_and_method": 4
+    }
+  }
+}

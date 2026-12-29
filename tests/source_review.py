@@ -8,13 +8,16 @@ from pathlib import Path
 from nexusmith.brief import decode, digest, encoded, require
 from nexusmith.discovery import TEXT, choice, obj
 from nexusmith.evaluation import RUBRIC, passes
+from nexusmith.judge_policy import classify, compare_human, summary
 from nexusmith.specialists import Host
 from tests.advice_metrics import burden
 from tests.dispatch_review import (
     GRADE,
     MODELS,
     REVIEW,
+    ROUNDS,
     grade_packets,
+    individual_review,
     replay_answers,
     run_call,
 )
@@ -68,14 +71,36 @@ def verify_anchor(answer, mark):
     )
 
 
-def review(study, folder, *, live=False):
+def shadow(plan, records, pairs, grades, marks, ratings):
+    """Older receipts support triage but lack dual anchors required for promotion."""
+    human = individual_review(plan, records, pairs, ratings=ratings, return_marks=True)
+
+    def panel(uid):
+        return {
+            "source": marks[uid],
+            **{
+                f"{host}-{i}": grades[phase][uid][host]
+                for i, phase in enumerate(ROUNDS, 1) for host in MODELS
+            },
+        }
+
+    rows = []
+    for before, after in pairs.values():
+        verdict = classify(panel(before), panel(after))
+        comparison = compare_human(verdict, human.get(before), human.get(after))
+        rows.append({"verdict": verdict, "human": comparison})
+    return {"mode": "shadow", "ai_approved": 0, **summary(rows)}
+
+
+def review(study, folder, *, live=False, paired=False, ratings=None):
+    require(not (ratings and not paired) and not (paired and live), "OFFLINE_DETAILS_ONLY")
     if live:
         require(
             not os.environ.get("NEXUSMITH_AUTHORITY"),
             "AUTHORITY_REQUIRED",
             status="denied",
         )
-    plan, records, pairs = replay_answers(study)
+    plan, records, pairs, grades = replay_answers(study, with_grades=True)
     jobs = []
     for key, host, prompt, _, names in grade_packets(
         records, plan["baseline"], "codex", "source-check", case=plan["case"]
@@ -123,6 +148,7 @@ def review(study, folder, *, live=False):
         "pairs": len(pairs),
         "usage": burden(rows),
         **aggregate(pairs, marks),
+        **({"paired": shadow(plan, records, pairs, grades, marks, ratings)} if paired else {}),
     }
 
 
@@ -135,8 +161,12 @@ if __name__ == "__main__":
     mode.add_argument("--out", type=Path)
     mode.add_argument("--check", type=Path)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--paired", action="store_true", help="Replay paired AI triage offline")
+    parser.add_argument("--ratings", type=Path, help="Optional individual ratings for --paired")
     args = parser.parse_args()
     if bool(args.out) != args.live:
         parser.error("--live and --out are required together")
     os.umask(0o077)
-    print(encoded(review(args.study, args.check or args.out, live=args.live)).decode())
+    result = review(args.study, args.check or args.out, live=args.live,
+                    paired=args.paired, ratings=args.ratings)
+    print(encoded(result).decode())
