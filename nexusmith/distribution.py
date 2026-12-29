@@ -2,13 +2,14 @@
 
 import os
 import re
+import shutil
 import sys
 import tomllib
 from collections import Counter
 from dataclasses import replace
 from datetime import date
 from hashlib import sha256
-from importlib.metadata import distribution
+from importlib.metadata import PackageNotFoundError, distribution
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo
@@ -46,7 +47,52 @@ MODULES = [
 ]
 
 
+OPTIONAL_TOOLS = {
+    "visual-qa": ("soffice", "drawio", "pdftotext", "pdftoppm", "pdffonts"),
+    "film": ("ffmpeg", "ffprobe"),
+    "codex": ("codex",),
+    "claude": ("claude",),
+}
+
+
+def doctor(args):
+    """Report local installation problems without touching a case or starting a host."""
+    from .playbooks import catalogue
+
+    missing = {feature: [name for name in tools if not shutil.which(name)]
+               for feature, tools in OPTIONAL_TOOLS.items()}
+    required = sorted({tool for feature in args.require for tool in missing[feature]})
+    version = None
+    packages = {}
+    issues = []
+    try:
+        installed = distribution("nexusmith")
+        version = installed.version
+        require(installed.requires, "MISSING_DEPENDENCY_METADATA")
+        components, _ = inventory(installed.requires)
+        packages = {item.name: item.version for item in components}
+        require("pillow" in packages, "MISSING_DEPENDENCY_METADATA")
+    except PackageNotFoundError:
+        issues.append("PACKAGE_NOT_INSTALLED")
+    except Problem as error:
+        issues.append(error.code)
+
+    pillow = packages.get("pillow")
+    affected = None if not pillow else PILLOW_ADVISORY.specifier.contains(pillow, prereleases=True)
+    return {
+        "status": "needs_input" if issues or required else "ok",
+        "python": sys.version.split()[0], "version": version, "roles": len(catalogue()),
+        "packages_checked": len(packages), "installation_issues": issues,
+        "missing_tools": missing, "required_but_missing": required,
+        "pillow": {"version": pillow, "in_reviewed_range": affected},
+        "distribution": "held", "authorization": "none",
+    }
+
+
 def configure(commands):
+    diagnostic = commands.add_parser("doctor", help="Check installed dependencies and optional tools offline")
+    diagnostic.add_argument("--require", action="append", default=[], choices=sorted(OPTIONAL_TOOLS))
+    diagnostic.set_defaults(handler=doctor)
     p = commands.add_parser(
         "candidate", help="Build or check a private plugin archive, inventory and release holds"
     )

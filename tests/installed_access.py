@@ -47,6 +47,14 @@ def check(plugin):
         results[label] = actual
 
     try:
+        diagnostic = subprocess.run(
+            ["sh", "scripts/nexusmith", "doctor"], cwd=plugin, env=env,
+            capture_output=True, timeout=40, check=True,
+        )
+        report = json.loads(diagnostic.stdout)
+        if (report["status"] != "ok" or report["roles"] != 83 or report["distribution"] != "held"
+                or not report["pillow"]["version"] or report["authorization"] != "none"):
+            raise RuntimeError("Inconsistent installation diagnostic")
         case = fixture.case
         scope = ("--customer", "client", "--project", "alpha")
         expect("preflight", "read_edit_verified", "access-check", *scope)

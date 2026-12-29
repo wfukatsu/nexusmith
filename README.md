@@ -26,6 +26,7 @@ git clone https://github.com/wfukatsu/nexusmith.git
 cd nexusmith
 python3 -m venv .venv
 .venv/bin/python -m pip install .
+.venv/bin/nexusmith doctor
 case_dir="$(mktemp -d)/maintenance"
 .venv/bin/nexusmith demo --out "$case_dir"
 .venv/bin/nexusmith verify "$case_dir"
