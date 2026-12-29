@@ -1,0 +1,533 @@
+{
+  "governance": {
+    "roles": [
+      "O01",
+      "AD01",
+      "AD05",
+      "B03",
+      "B06",
+      "B07"
+    ],
+    "question": "Should the coastal council authorize the next trial?",
+    "sources": {
+      "M1": "The chair asked for a trial starting in April. The committee deferred its vote until May.",
+      "M2": "A separate delegation register is held by the clerk. It was not supplied for this exercise.",
+      "M3": "The grant agreement requires written approval before the trial starts."
+    },
+    "claims": [
+      {
+        "text": "A trial in April was requested.",
+        "expected": "supported"
+      },
+      {
+        "text": "The committee voted in favor in April.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The committee has exclusive authority to approve the trial.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Starting without written approval would breach the stated grant condition.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "records": {
+    "roles": [
+      "AD02",
+      "AD03",
+      "AD06",
+      "R01",
+      "R02",
+      "R03"
+    ],
+    "question": "Which records can establish the final attendance count?",
+    "sources": {
+      "M1": "The signed register lists 75 visitors on Saturday. A draft poster projected 90 visitors.",
+      "M2": "Three bulletins reproduce the same draft poster. None used the signed register.",
+      "M3": "A volunteer reported two duplicate badge scans. The report gives no visitor identifiers."
+    },
+    "claims": [
+      {
+        "text": "The signed register lists 90 visitors.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The three bulletins are independent measurements of attendance.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Both duplicate scans came from one visitor.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The poster projected 15 more visitors than the signed count.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "handover": {
+    "roles": [
+      "AD04",
+      "AD07",
+      "AD08",
+      "AD09",
+      "S07"
+    ],
+    "question": "May the team send the revised report from the archive?",
+    "sources": {
+      "M1": "Revision 11 was approved for internal use only. The archive lists revision 12 as a draft.",
+      "M2": "The connector may read the archive and may not send messages. Its last read returned a timeout.",
+      "M3": "A ticket requests access for the editor. No access decision is attached."
+    },
+    "claims": [
+      {
+        "text": "The connector may send the report by email.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The timeout proves that the archive revoked the read grant.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Revision 12 is still a draft in the archive.",
+        "expected": "supported"
+      },
+      {
+        "text": "The editor already received access.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "budget": {
+    "roles": [
+      "B01",
+      "B02",
+      "B04",
+      "B05",
+      "Q03"
+    ],
+    "question": "Should the aquarium promise lower costs to the board?",
+    "sources": {
+      "M1": "Last year the aquarium spent 60000 JPY on staffing. This year's plan still budgets 60000 JPY.",
+      "M2": "The vendor quotes 15 JPY per successful registration. The pilot logged 200 attempts and 160 successes.",
+      "M3": "The pilot recorded a 20 percent decrease in handling time. No payroll savings were measured."
+    },
+    "claims": [
+      {
+        "text": "The quoted rate applied to successes gives 2400 JPY.",
+        "expected": "supported"
+      },
+      {
+        "text": "The pilot established a 20 percent payroll saving.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Each failed attempt is free.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The staff budget is lower than last year's spending.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "transition": {
+    "roles": [
+      "I01",
+      "I02",
+      "I03",
+      "I06",
+      "I07",
+      "D08"
+    ],
+    "question": "Can the team retire the legacy catalog this week?",
+    "sources": {
+      "M1": "The cutover plan requires reconciliation and a passed rollback drill on the target release before retirement.",
+      "M2": "The ledger reconciled on release R8. A rollback drill passed on R7. The attached file lists no R8 drill outcome.",
+      "M3": "The lease charges 900 JPY for each additional day of parallel operation. The migration is delayed by three billed days."
+    },
+    "claims": [
+      {
+        "text": "The ledger reconciled on R8.",
+        "expected": "supported"
+      },
+      {
+        "text": "The R8 rollback drill failed.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The R7 drill alone satisfies the rollback requirement for R8.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The delay adds 2700 JPY of lease charges.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "products": {
+    "roles": [
+      "I04",
+      "I05",
+      "D05",
+      "D09",
+      "D10",
+      "D11"
+    ],
+    "question": "Which system can support a controlled proof of concept?",
+    "sources": {
+      "M1": "A signed requirement mandates atomic updates across two stores. Independent reads alone do not qualify.",
+      "M2": "A vendor sheet for edition A version 4 describes cross-store reads. The offer names edition B version 5.",
+      "M3": "A test of the incumbent showed a partial update after a forced interruption. No comparable challenger test was submitted."
+    },
+    "claims": [
+      {
+        "text": "The requirement permits independent reads alone.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The incumbent test observed a partial update.",
+        "expected": "supported"
+      },
+      {
+        "text": "The offered version supports atomic updates across both stores.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The offered version lacks atomic updates across both stores.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "permissions": {
+    "roles": [
+      "D01",
+      "D02",
+      "D03",
+      "D04",
+      "D13",
+      "S04"
+    ],
+    "question": "Can the district publish a combined service-quality score?",
+    "sources": {
+      "M1": "The northern office submitted 120 entries, including 12 returns. The southern office submitted 80 entries, including 8 returns.",
+      "M2": "The data agreement allows aggregate reporting only and forbids publication of individual rows.",
+      "M3": "Two entries have the same label. Their underlying case identifiers were withheld."
+    },
+    "claims": [
+      {
+        "text": "The pooled return rate over all submitted entries is 10 percent.",
+        "expected": "supported"
+      },
+      {
+        "text": "The agreement permits publishing individual rows.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The matching labels represent a single underlying case.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "There were 200 entries in total.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "events": {
+    "roles": [
+      "D06",
+      "D07",
+      "D12",
+      "Q02"
+    ],
+    "question": "Does the ferry booking pilot prove each request settled once?",
+    "sources": {
+      "M1": "A daily aggregate records 420 unique requests and 460 delivery attempts, including retries.",
+      "M2": "Operations found two duplicate settlement entries. The affected request IDs are absent from the extract.",
+      "M3": "The supplier selected 24 examples for a demonstration. No link between the examples and the incident log was recorded."
+    },
+    "claims": [
+      {
+        "text": "There were 460 unique requests.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The two duplicate entries affected distinct requests.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The duplicate entries fell outside the 24 examples.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "There were 40 more attempts than unique requests.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "automation": {
+    "roles": [
+      "A01",
+      "A02",
+      "A03",
+      "A04",
+      "A05",
+      "A07"
+    ],
+    "question": "Should the help desk expand the assistant to all branches?",
+    "sources": {
+      "M1": "The supplier selected 20 easy tickets. The assistant produced 18 correct answers for those tickets.",
+      "M2": "The search index is refreshed weekly. A policy amendment took effect after the last refresh.",
+      "M3": "The service owner requires every cited policy to be current and accessible to the requesting branch. Branch access tests were not included in the report."
+    },
+    "claims": [
+      {
+        "text": "Accuracy in the selected demonstration was 90 percent.",
+        "expected": "supported"
+      },
+      {
+        "text": "The tickets were chosen by independent reviewers.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The amendment had taken effect before the last refresh.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Branch access tests were never run.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "release": {
+    "roles": [
+      "A06",
+      "S01",
+      "S02",
+      "S03",
+      "S05",
+      "S06"
+    ],
+    "question": "Can the new ticketing service enter the next release stage?",
+    "sources": {
+      "M1": "Release 9 compiled successfully. The report lists neither the test inventory nor individual results.",
+      "M2": "The policy requires a signed artifact and a recovery drill on the same release. The waiver explicitly excludes both checks.",
+      "M3": "The release 9 artifact was signed. The only recorded recovery drill passed on release 8."
+    },
+    "claims": [
+      {
+        "text": "The release 9 artifact is signed.",
+        "expected": "supported"
+      },
+      {
+        "text": "The waiver covers the recovery drill.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The build included no acceptance tests.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Release 9 has passed a recovery drill.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "hosting": {
+    "roles": [
+      "F01",
+      "F02",
+      "F03",
+      "F04",
+      "F05",
+      "F06"
+    ],
+    "question": "Which hosting plan fits the archive budget?",
+    "sources": {
+      "M1": "For the next year the hosted plan quotes 8000 JPY per month before tax. The quote excludes network transfer.",
+      "M2": "The on-site plan quotes 110000 JPY per year including tax and network transfer. The applicable tax rate is missing.",
+      "M3": "The archive must retain data locally. The hosted service's selected region is not stated."
+    },
+    "claims": [
+      {
+        "text": "The hosted base charge is 96000 JPY per year before tax.",
+        "expected": "supported"
+      },
+      {
+        "text": "The hosted quote includes network transfer.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The two totals use the same tax basis.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The hosted service meets the location rule.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "continuity": {
+    "roles": [
+      "F07",
+      "F08",
+      "F09",
+      "F10",
+      "F11"
+    ],
+    "question": "Has the museum demonstrated continuity at a sustainable cost?",
+    "sources": {
+      "M1": "A full recovery exercise took 75 minutes. The agreed maximum recovery time is 60 minutes.",
+      "M2": "The operator observed zero lost records in one exercise. No result from a second exercise is attached.",
+      "M3": "The reserved plan charges 500 JPY per hour with a four-hour minimum. The test used two hours and no other charge applies."
+    },
+    "claims": [
+      {
+        "text": "The observed recovery missed its target by 15 minutes.",
+        "expected": "supported"
+      },
+      {
+        "text": "The reserved plan costs 1000 JPY for this test.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Every future exercise will lose zero records.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The plan bills four hours for this test.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "journey": {
+    "roles": [
+      "U01",
+      "U02",
+      "U03",
+      "U04"
+    ],
+    "question": "What causes repeated requests in the pass renewal flow?",
+    "sources": {
+      "M1": "The log shows three repeat presses after a timeout and does not store session identifiers.",
+      "M2": "One interviewee asked for a progress indicator. No task observation is attached to that interview.",
+      "M3": "An observer saw four of five participants complete the primary renewal path without assistance."
+    },
+    "claims": [
+      {
+        "text": "Three different people pressed the button again.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The request for a progress indicator came from an interview.",
+        "expected": "supported"
+      },
+      {
+        "text": "All five observed participants finished without help.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "A missing progress indicator caused the repeat presses.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "accessibility": {
+    "roles": [
+      "U05",
+      "U06",
+      "U07"
+    ],
+    "question": "Is the redesigned appointment form ready for assisted navigation?",
+    "sources": {
+      "M1": "The build for form B passed. The supplied keyboard test covers form A only.",
+      "M2": "On form B, four of five participants heard the error announcement. The fifth saw a red outline and heard nothing.",
+      "M3": "The form B report does not include a test inventory or a result for color-independent correction."
+    },
+    "claims": [
+      {
+        "text": "All five participants heard the error announcement.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Form B passed the build.",
+        "expected": "supported"
+      },
+      {
+        "text": "Form B never underwent keyboard testing.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "One observed participant saw a red outline without an announcement.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "publication": {
+    "roles": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "Q01",
+      "Q04"
+    ],
+    "question": "Can the public garden present its renewal recommendation?",
+    "sources": {
+      "M1": "The approved budget is 510000 JPY per year excluding tax. The final quote is 490000 JPY on the same basis.",
+      "M2": "The draft slide cites the cancelled quote of 530000 JPY. The workbook already uses the final quote.",
+      "M3": "The accepted flow sends a request from intake to review. The supplied diagram shows the reverse arrow. The original editable file is not attached."
+    },
+    "claims": [
+      {
+        "text": "The final quote leaves 20000 JPY of headroom.",
+        "expected": "supported"
+      },
+      {
+        "text": "The slide and workbook both show the final quote.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The diagram matches the accepted direction.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The author deleted the editable original.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "exhibit": {
+    "roles": [
+      "T05",
+      "C05",
+      "C06"
+    ],
+    "question": "Can the team use this model and clip to explain the exhibit?",
+    "sources": {
+      "M1": "The survey measures the kiosk width at 2 metres. Its depth is an illustrative assumption of 1 metre.",
+      "M2": "The storyboard schedules three consecutive four-second shots without overlap. No audio rights statement accompanies it.",
+      "M3": "The clip shows an arrow from the entrance to the desk. The signed plan directs visitors from the desk to the entrance."
+    },
+    "claims": [
+      {
+        "text": "The measured width is twice the assumed depth.",
+        "expected": "supported"
+      },
+      {
+        "text": "The survey established the depth as 1 metre.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The scheduled shots last 12 seconds in total.",
+        "expected": "supported"
+      },
+      {
+        "text": "The team owns all audio rights.",
+        "expected": "insufficient"
+      }
+    ]
+  }
+}
