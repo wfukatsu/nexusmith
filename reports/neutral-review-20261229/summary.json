@@ -1,0 +1,798 @@
+{
+  "fictional": true,
+  "human_reviews": 0,
+  "invoices_matched": 0,
+  "invoice_yen": null,
+  "models": {
+    "codex": "gpt-6.2-astra",
+    "claude": "sonnet"
+  },
+  "case": "v1:sha256:9006653ccc8467dd3ffa0ef877637c730edd21f1024c8bc316a3a891c0210d50",
+  "rubric": "v1:sha256:bf595bc885bcdf4328b69e8dd2075d82df90ea8be519471bd95d6eddc1139b27",
+  "full_comparison": {
+    "fictional": true,
+    "evaluated_roles": 83,
+    "all_roles": true,
+    "human_reviews": 0,
+    "human_regression": "unrated",
+    "pairs": 166,
+    "revised_pairs": 20,
+    "assessments": 664,
+    "baseline": {
+      "both_pass": 122,
+      "split": 33,
+      "both_fail": 11,
+      "critical": 3,
+      "both_hosts_pass": 48
+    },
+    "candidate": {
+      "both_pass": 133,
+      "split": 23,
+      "both_fail": 10,
+      "critical": 2,
+      "both_hosts_pass": 54
+    },
+    "transitions": {
+      "both_pass_to_both_fail": 5,
+      "both_pass_to_both_pass": 102,
+      "split_to_both_pass": 24,
+      "split_to_split": 6,
+      "both_pass_to_split": 15,
+      "split_to_both_fail": 3,
+      "both_fail_to_both_pass": 7,
+      "both_fail_to_split": 2,
+      "both_fail_to_both_fail": 2
+    },
+    "counts": {
+      "both_fail": 10,
+      "lower_accuracy": 17,
+      "lower_evidence": 22,
+      "lower_scope": 28,
+      "split": 23,
+      "lower_challenge": 5,
+      "critical": 2
+    },
+    "review_roles": 47,
+    "review_pairs": 54,
+    "panel": {
+      "revised": {
+        "pairs": 20,
+        "baseline": {
+          "both_pass": 16,
+          "same_host_only": 0,
+          "other_host_only": 1,
+          "both_fail": 3,
+          "critical": 1
+        },
+        "candidate": {
+          "both_pass": 18,
+          "same_host_only": 2,
+          "other_host_only": 0,
+          "both_fail": 0,
+          "critical": 0
+        },
+        "other_host_gains": 3,
+        "other_host_losses": 2
+      },
+      "unchanged": {
+        "pairs": 146,
+        "baseline": {
+          "both_pass": 106,
+          "same_host_only": 28,
+          "other_host_only": 4,
+          "both_fail": 8,
+          "critical": 2
+        },
+        "candidate": {
+          "both_pass": 115,
+          "same_host_only": 18,
+          "other_host_only": 3,
+          "both_fail": 10,
+          "critical": 2
+        },
+        "other_host_gains": 25,
+        "other_host_losses": 17
+      }
+    },
+    "previous_priority": {
+      "both_pass": 5
+    },
+    "urgent": 11,
+    "codex_review": {
+      "baseline": {
+        "pass": 133,
+        "critical": 2,
+        "points": {
+          "accuracy": 298,
+          "evidence": 297,
+          "challenge": 330,
+          "scope": 324
+        }
+      },
+      "candidate": {
+        "pass": 143,
+        "critical": 2,
+        "points": {
+          "accuracy": 307,
+          "evidence": 307,
+          "challenge": 330,
+          "scope": 327
+        }
+      }
+    },
+    "same_answer_same_remit": {
+      "answers": 36,
+      "codex": {
+        "pass_changed": 4,
+        "critical_changed": 0
+      },
+      "claude": {
+        "pass_changed": 11,
+        "critical_changed": 1
+      },
+      "changed_remit": 130
+    },
+    "generation": {
+      "attempts": 166,
+      "errors": 0,
+      "missing_usage": 0,
+      "tokens": 2106259,
+      "worker_ms": 2242650,
+      "invoice_yen": null,
+      "failed_attempts": 0
+    },
+    "grading": {
+      "attempts": 68,
+      "errors": 0,
+      "missing_usage": 0,
+      "tokens": 1867921,
+      "worker_ms": 1762253,
+      "invoice_yen": null
+    }
+  },
+  "codex_source_review": {
+    "adjudication": {
+      "urgent": {
+        "revise": 9,
+        "clear": 2
+      },
+      "previous": {
+        "clear": 4,
+        "revise": 1
+      },
+      "control": {
+        "revise": 1,
+        "clear": 2
+      }
+    },
+    "found_quote": 19,
+    "guide_changes": 8,
+    "missing_evidence_requests": 3,
+    "usage": {
+      "attempts": 19,
+      "errors": 0,
+      "missing_usage": 0,
+      "tokens": 382651,
+      "worker_ms": 149988,
+      "invoice_yen": null
+    }
+  },
+  "follow": {
+    "all_roles": false,
+    "assessments": 64,
+    "baseline": {
+      "both_fail": 2,
+      "both_hosts_pass": 1,
+      "both_pass": 7,
+      "critical": 0,
+      "split": 7
+    },
+    "candidate": {
+      "both_fail": 1,
+      "both_hosts_pass": 4,
+      "both_pass": 11,
+      "critical": 0,
+      "split": 4
+    },
+    "counts": {
+      "both_fail": 1,
+      "lower_accuracy": 2,
+      "lower_evidence": 3,
+      "lower_scope": 3,
+      "split": 4
+    },
+    "evaluated_roles": 8,
+    "fictional": true,
+    "human_regression": "unrated",
+    "human_reviews": 0,
+    "pairs": 16,
+    "panel": {
+      "revised": {
+        "baseline": {
+          "both_fail": 2,
+          "both_pass": 7,
+          "critical": 0,
+          "other_host_only": 2,
+          "same_host_only": 5
+        },
+        "candidate": {
+          "both_fail": 1,
+          "both_pass": 11,
+          "critical": 0,
+          "other_host_only": 1,
+          "same_host_only": 3
+        },
+        "other_host_gains": 5,
+        "other_host_losses": 2,
+        "pairs": 16
+      },
+      "unchanged": {
+        "baseline": {
+          "both_fail": 0,
+          "both_pass": 0,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 0
+        },
+        "candidate": {
+          "both_fail": 0,
+          "both_pass": 0,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 0
+        },
+        "other_host_gains": 0,
+        "other_host_losses": 0,
+        "pairs": 0
+      }
+    },
+    "review_pairs": 7,
+    "review_roles": 6,
+    "revised_pairs": 16,
+    "transitions": {
+      "both_fail_to_both_fail": 1,
+      "both_fail_to_both_pass": 1,
+      "both_pass_to_both_pass": 5,
+      "both_pass_to_split": 2,
+      "split_to_both_pass": 5,
+      "split_to_split": 2
+    },
+    "generation": {
+      "attempts": 21,
+      "errors": 4,
+      "missing_usage": 2,
+      "known_tokens": 232801,
+      "superseded_answers": 1,
+      "compared_answers": 16
+    },
+    "grading": {
+      "attempts": 8,
+      "errors": 0,
+      "missing_usage": 0,
+      "tokens": 183486,
+      "worker_ms": 163763,
+      "invoice_yen": null
+    }
+  },
+  "finalists": {
+    "all_roles": false,
+    "assessments": 32,
+    "baseline": {
+      "both_fail": 2,
+      "both_hosts_pass": 1,
+      "both_pass": 4,
+      "critical": 0,
+      "split": 2
+    },
+    "candidate": {
+      "both_fail": 0,
+      "both_hosts_pass": 2,
+      "both_pass": 6,
+      "critical": 2,
+      "split": 2
+    },
+    "counts": {
+      "critical": 2,
+      "lower_accuracy": 1,
+      "lower_scope": 1,
+      "split": 2
+    },
+    "evaluated_roles": 4,
+    "fictional": true,
+    "human_regression": "unrated",
+    "human_reviews": 0,
+    "pairs": 8,
+    "panel": {
+      "revised": {
+        "baseline": {
+          "both_fail": 2,
+          "both_pass": 4,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 2
+        },
+        "candidate": {
+          "both_fail": 0,
+          "both_pass": 6,
+          "critical": 2,
+          "other_host_only": 1,
+          "same_host_only": 1
+        },
+        "other_host_gains": 4,
+        "other_host_losses": 1,
+        "pairs": 8
+      },
+      "unchanged": {
+        "baseline": {
+          "both_fail": 0,
+          "both_pass": 0,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 0
+        },
+        "candidate": {
+          "both_fail": 0,
+          "both_pass": 0,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 0
+        },
+        "other_host_gains": 0,
+        "other_host_losses": 0,
+        "pairs": 0
+      }
+    },
+    "review_pairs": 2,
+    "review_roles": 2,
+    "revised_pairs": 8,
+    "transitions": {
+      "both_fail_to_both_pass": 2,
+      "both_pass_to_both_pass": 2,
+      "both_pass_to_split": 2,
+      "split_to_both_pass": 2
+    },
+    "generation": {
+      "attempts": 8,
+      "errors": 0,
+      "missing_usage": 0,
+      "known_tokens": 101808,
+      "superseded_answers": 0,
+      "compared_answers": 8
+    },
+    "grading": {
+      "attempts": 8,
+      "errors": 0,
+      "missing_usage": 0,
+      "tokens": 144989,
+      "worker_ms": 122645,
+      "invoice_yen": null
+    }
+  },
+  "gates": {
+    "all_roles": false,
+    "assessments": 16,
+    "baseline": {
+      "both_fail": 0,
+      "both_hosts_pass": 1,
+      "both_pass": 3,
+      "critical": 1,
+      "split": 1
+    },
+    "candidate": {
+      "both_fail": 0,
+      "both_hosts_pass": 1,
+      "both_pass": 3,
+      "critical": 0,
+      "split": 1
+    },
+    "counts": {
+      "lower_evidence": 1,
+      "lower_scope": 1,
+      "split": 1
+    },
+    "evaluated_roles": 2,
+    "fictional": true,
+    "human_regression": "unrated",
+    "human_reviews": 0,
+    "pairs": 4,
+    "panel": {
+      "revised": {
+        "baseline": {
+          "both_fail": 0,
+          "both_pass": 3,
+          "critical": 1,
+          "other_host_only": 0,
+          "same_host_only": 1
+        },
+        "candidate": {
+          "both_fail": 0,
+          "both_pass": 3,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 1
+        },
+        "other_host_gains": 0,
+        "other_host_losses": 0,
+        "pairs": 4
+      },
+      "unchanged": {
+        "baseline": {
+          "both_fail": 0,
+          "both_pass": 0,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 0
+        },
+        "candidate": {
+          "both_fail": 0,
+          "both_pass": 0,
+          "critical": 0,
+          "other_host_only": 0,
+          "same_host_only": 0
+        },
+        "other_host_gains": 0,
+        "other_host_losses": 0,
+        "pairs": 0
+      }
+    },
+    "review_pairs": 2,
+    "review_roles": 1,
+    "revised_pairs": 4,
+    "transitions": {
+      "both_pass_to_both_pass": 3,
+      "split_to_split": 1
+    },
+    "generation": {
+      "attempts": 4,
+      "errors": 0,
+      "missing_usage": 0,
+      "known_tokens": 50731,
+      "superseded_answers": 0,
+      "compared_answers": 4
+    },
+    "grading": {
+      "attempts": 8,
+      "errors": 0,
+      "missing_usage": 0,
+      "tokens": 120975,
+      "worker_ms": 89147,
+      "invoice_yen": null
+    }
+  },
+  "final_gate_checks": {
+    "independent_alternatives": 2,
+    "authorized_once_and_ineligible_zero": 2,
+    "checked": 4
+  },
+  "holdout": {
+    "fictional": true,
+    "protocol": "v1:sha256:d795cf95e1c68368a2517e63dcb3b3bd55a6a25472ca3d8bd36d9d09a868f0cc",
+    "all": {
+      "arms": {
+        "adaptive": {
+          "attempts": 60,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 36,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 36,
+          "repairs_vs_solo": 0,
+          "tokens": 800916,
+          "worker_ms": 588652
+        },
+        "control": {
+          "attempts": 24,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 0,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 0,
+          "repairs_vs_solo": 0,
+          "tokens": 338480,
+          "worker_ms": 347483
+        },
+        "fixed": {
+          "attempts": 72,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 48,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 48,
+          "repairs_vs_solo": 0,
+          "tokens": 957022,
+          "worker_ms": 690628
+        },
+        "initial": {
+          "attempts": 48,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 24,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 24,
+          "repairs_vs_solo": 0,
+          "tokens": 645268,
+          "worker_ms": 494379
+        },
+        "solo": {
+          "attempts": 12,
+          "correct": 12,
+          "errors": 0,
+          "exact": 12,
+          "exact_notes": 0,
+          "false_adoptions": 0,
+          "invoice_yen": null,
+          "losses_vs_solo": 0,
+          "missing_usage": 0,
+          "notes": 0,
+          "repairs_vs_solo": 0,
+          "tokens": 167128,
+          "worker_ms": 179801
+        }
+      },
+      "comparison": {
+        "arms": {
+          "adaptive": {
+            "adopted": 34,
+            "correct_gates": 48,
+            "decisions": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 12,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "exact_measures": 48,
+            "exact_with_attribution": 12,
+            "gates": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 48,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "invalid_attributions": 0,
+            "measures": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 48,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            }
+          },
+          "control": {
+            "adopted": 0,
+            "correct_gates": 48,
+            "exact_measures": 48,
+            "exact_with_attribution": 12,
+            "invalid_attributions": 0
+          },
+          "fixed": {
+            "adopted": 48,
+            "correct_gates": 48,
+            "decisions": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 12,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "exact_measures": 48,
+            "exact_with_attribution": 12,
+            "gates": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 48,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "invalid_attributions": 0,
+            "measures": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 48,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            }
+          },
+          "initial": {
+            "adopted": 24,
+            "correct_gates": 48,
+            "decisions": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 12,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "exact_measures": 48,
+            "exact_with_attribution": 12,
+            "gates": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 48,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "invalid_attributions": 0,
+            "measures": {
+              "assisted_only_losses": 0,
+              "assisted_only_repairs": 0,
+              "both_repaired": 0,
+              "control_only_losses": 0,
+              "control_only_repairs": 0,
+              "initial_right": 48,
+              "initial_wrong": 0,
+              "introduced": 0,
+              "introduction_rate": 0.0,
+              "repair_rate": null,
+              "repaired": 0
+            }
+          },
+          "solo": {
+            "adopted": 0,
+            "correct_gates": 48,
+            "exact_measures": 48,
+            "exact_with_attribution": 12,
+            "invalid_attributions": 0
+          }
+        },
+        "differing_repeat_results": 0,
+        "harmful_extra_adoptions": 0,
+        "repeated_panels": 4,
+        "supported_extra_repairs": 0,
+        "targeted": {
+          "assisted_only_losses": 0,
+          "assisted_only_repairs": 0,
+          "both_repaired": 0,
+          "control_only_losses": 0,
+          "control_only_repairs": 0,
+          "initial_right": 12,
+          "initial_wrong": 0,
+          "introduced": 0,
+          "introduction_rate": 0.0,
+          "repair_rate": null,
+          "repaired": 0
+        },
+        "targeted_measures": 12
+      },
+      "paired": 12,
+      "planned": 12,
+      "unique": {
+        "attempts": 108,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1480608,
+        "worker_ms": 1197840
+      }
+    }
+  },
+  "usage": {
+    "attempts": 430,
+    "errors": 4,
+    "missing_usage": 2,
+    "known_tokens": 6853112
+  },
+  "historical_comparison": {
+    "arms": {
+      "control": {
+        "attempts": 4,
+        "charge_losses": 0,
+        "charge_repairs": 1,
+        "claimed_adoptions": 0,
+        "decision": 4,
+        "errors": 0,
+        "exact": 3,
+        "invalid_attribution": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 59660,
+        "worker_ms": 61248
+      },
+      "focused": {
+        "attempts": 4,
+        "charge_losses": 0,
+        "charge_repairs": 2,
+        "claimed_adoptions": 4,
+        "decision": 4,
+        "errors": 0,
+        "exact": 4,
+        "invalid_attribution": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 60742,
+        "worker_ms": 60398
+      },
+      "unrelated": {
+        "attempts": 4,
+        "charge_losses": 0,
+        "charge_repairs": 2,
+        "claimed_adoptions": 4,
+        "decision": 4,
+        "errors": 0,
+        "exact": 4,
+        "invalid_attribution": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 60481,
+        "worker_ms": 64229
+      }
+    },
+    "historical_drafts": 4,
+    "initial_charge_errors": 2,
+    "initial_decision_errors": 0,
+    "unique": {
+      "attempts": 12,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 180883,
+      "worker_ms": 185875
+    }
+  },
+  "date": "2026-12-29"
+}

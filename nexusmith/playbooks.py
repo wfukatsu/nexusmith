@@ -430,6 +430,45 @@ DOMAIN_CHECKS = {
 PRICE_CHECKS = {
     "Q01", "A02", "AD07", "D07", "F06", "F09", "F11", "R01", "T05", "U02", "U03",
 }
+BUNDLED_COSTS = CHARGE_SCOPE.strip() + (
+    " Verify which costs are bundled in a success price before declaring any cost excluded."
+)
+# Each entry preserves the order of the separately evaluated prompt revisions.
+EVIDENCE_REVISIONS = {
+    "B07": (
+        "Keep intake volume distinct from completed work when assessing a proposed commitment.",
+        SAMPLE_SCOPE + CHARGE_SCOPE,
+    ),
+    "D01": (
+        "A missing baseline does not establish that no individual measurements exist.",
+        (
+            "Keep the finding under 3,000 characters. Use one concise line per stage with its "
+            "owner and pass criterion. Put evidence requests in the missing field."
+        ),
+        (
+            "Check the evidence for each metric separately. If only a time baseline is missing, "
+            "leave the measurement status of other metrics open."
+        ),
+        (
+            "Apply the same gates to each alternative independently. A failed alternative cannot "
+            "disqualify another unless the failed prerequisite is shared. Retain a no-go outcome."
+        ),
+    ),
+    "D03": (
+        BUNDLED_COSTS,
+        "Separate arrivals from completions. Cite only the source that supports each quantity.",
+    ),
+    "D08": (
+        (
+            "Separate omissions in the supplied excerpt from defects in the full proposal. "
+            "Ask for the record owner and authoritative writer if the excerpt does not identify them."
+        ),
+        SAMPLE_SCOPE,
+        EFFECTS + " Reconcile the effect count against the authorization for each request.",
+    ),
+    "AD06": (SAMPLE_SCOPE + " Request the record that links each incident to a particular test case.",),
+    **dict.fromkeys(("A01", "F04", "F05"), (BUNDLED_COSTS,)),
+}
 
 # A guide revision identifies the complete prompt, including the roster check.
 VERSION_TWO = {
@@ -463,6 +502,8 @@ def playbook(role):
     # A second review tightened the data roles after their initial pilot.
     if role in DATA_REVIEW:
         version += 1
+    revisions = EVIDENCE_REVISIONS.get(role, ())
+    version += len(revisions)
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],
@@ -483,6 +524,8 @@ def playbook(role):
         guide["procedure"] += " " + DOMAIN_CHECKS[role]
     if role in OUTCOME_CHECKS:
         guide["procedure"] += " " + OUTCOME_CHECKS[role]
+    for revision in revisions:
+        guide["procedure"] += " " + revision
     if role in PRICE_CHECKS:
         guide["check"] += CHARGE_SCOPE
     if (role in FOLLOW_UP or role in DOMAIN_CHECKS) and SAMPLE_SCOPE not in guide["procedure"]:
