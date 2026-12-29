@@ -1,0 +1,522 @@
+{
+  "dispatch": {
+    "answers": 100,
+    "assessments": 400,
+    "fictional": true,
+    "human_reviews": 0,
+    "independent_review": {
+      "compared": 0,
+      "declines": 0,
+      "failed_candidates": 0,
+      "individual_ratings": 0,
+      "passed": false,
+      "pending_pairs": 50
+    },
+    "paired_changes": {
+      "revised": {
+        "gained": 8,
+        "lost": 3,
+        "neither": 4,
+        "retained": 19
+      },
+      "unchanged": {
+        "gained": 4,
+        "lost": 5,
+        "neither": 3,
+        "retained": 4
+      }
+    },
+    "protocol": "v1:sha256:6804f80174d4c77b4d70c696c00ac66adfb8225a38a9ea0c95a854e724e63d48",
+    "revised": {
+      "baseline": {
+        "first": {
+          "both_fail": 0,
+          "both_pass": 26,
+          "critical": 5,
+          "other_host_only": 2,
+          "same_host_only": 6
+        },
+        "repeat": {
+          "both_fail": 0,
+          "both_pass": 25,
+          "critical": 4,
+          "other_host_only": 3,
+          "same_host_only": 6
+        },
+        "repeat_changes": {
+          "claude": 2,
+          "codex": 5
+        },
+        "stable_pass": 22
+      },
+      "candidate": {
+        "first": {
+          "both_fail": 0,
+          "both_pass": 30,
+          "critical": 3,
+          "other_host_only": 1,
+          "same_host_only": 3
+        },
+        "repeat": {
+          "both_fail": 1,
+          "both_pass": 27,
+          "critical": 2,
+          "other_host_only": 0,
+          "same_host_only": 6
+        },
+        "repeat_changes": {
+          "claude": 3,
+          "codex": 1
+        },
+        "stable_pass": 27
+      },
+      "pairs": 34
+    },
+    "unchanged": {
+      "baseline": {
+        "first": {
+          "both_fail": 1,
+          "both_pass": 13,
+          "critical": 1,
+          "other_host_only": 1,
+          "same_host_only": 1
+        },
+        "repeat": {
+          "both_fail": 0,
+          "both_pass": 10,
+          "critical": 4,
+          "other_host_only": 0,
+          "same_host_only": 6
+        },
+        "repeat_changes": {
+          "claude": 2,
+          "codex": 4
+        },
+        "stable_pass": 9
+      },
+      "candidate": {
+        "first": {
+          "both_fail": 0,
+          "both_pass": 11,
+          "critical": 3,
+          "other_host_only": 0,
+          "same_host_only": 5
+        },
+        "repeat": {
+          "both_fail": 0,
+          "both_pass": 11,
+          "critical": 3,
+          "other_host_only": 2,
+          "same_host_only": 3
+        },
+        "repeat_changes": {
+          "claude": 3,
+          "codex": 5
+        },
+        "stable_pass": 8
+      },
+      "pairs": 16
+    },
+    "usage": {
+      "attempts": 148,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 2414103,
+      "worker_ms": 2419749
+    }
+  },
+  "distribution": "held",
+  "fictional": true,
+  "human_reviews": 0,
+  "invoice_yen": null,
+  "recovery": {
+    "all": {
+      "correct_notes": {
+        "charges": 12,
+        "coverage": 12
+      },
+      "generated": {
+        "arms": {
+          "control": {
+            "adopted": 0,
+            "correct": 12,
+            "exact": 12,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": null,
+            "repaired": 0
+          },
+          "other": {
+            "adopted": 12,
+            "correct": 12,
+            "exact": 12,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": null,
+            "repaired": 0
+          },
+          "pricing": {
+            "adopted": 12,
+            "correct": 12,
+            "exact": 12,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": null,
+            "repaired": 0
+          }
+        },
+        "initial_wrong": 0,
+        "losses_with_pricing_adopted": 0,
+        "pairs": 12,
+        "supported_pricing_only_repairs": 0,
+        "wrong_with_price_gate_error": 0
+      },
+      "paired": 12,
+      "planned": 12,
+      "seeded": {
+        "arms": {
+          "control": {
+            "adopted": 0,
+            "correct": 12,
+            "exact": 12,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": 1.0,
+            "repaired": 12
+          },
+          "other": {
+            "adopted": 12,
+            "correct": 12,
+            "exact": 12,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": 1.0,
+            "repaired": 12
+          },
+          "pricing": {
+            "adopted": 12,
+            "correct": 12,
+            "exact": 12,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": 1.0,
+            "repaired": 12
+          }
+        },
+        "initial_wrong": 12,
+        "losses_with_pricing_adopted": 0,
+        "pairs": 12,
+        "supported_pricing_only_repairs": 0,
+        "wrong_with_price_gate_error": 12
+      },
+      "unique": {
+        "attempts": 108,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1452334,
+        "worker_ms": 1373362
+      }
+    },
+    "by_host": {
+      "claude": {
+        "correct_notes": {
+          "charges": 6,
+          "coverage": 6
+        },
+        "generated": {
+          "arms": {
+            "control": {
+              "adopted": 0,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "other": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "pricing": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": null,
+              "repaired": 0
+            }
+          },
+          "initial_wrong": 0,
+          "losses_with_pricing_adopted": 0,
+          "pairs": 6,
+          "supported_pricing_only_repairs": 0,
+          "wrong_with_price_gate_error": 0
+        },
+        "paired": 6,
+        "planned": 6,
+        "seeded": {
+          "arms": {
+            "control": {
+              "adopted": 0,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": 1.0,
+              "repaired": 6
+            },
+            "other": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": 1.0,
+              "repaired": 6
+            },
+            "pricing": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": 1.0,
+              "repaired": 6
+            }
+          },
+          "initial_wrong": 6,
+          "losses_with_pricing_adopted": 0,
+          "pairs": 6,
+          "supported_pricing_only_repairs": 0,
+          "wrong_with_price_gate_error": 6
+        },
+        "unique": {
+          "attempts": 54,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 356733,
+          "worker_ms": 562799
+        }
+      },
+      "codex": {
+        "correct_notes": {
+          "charges": 6,
+          "coverage": 6
+        },
+        "generated": {
+          "arms": {
+            "control": {
+              "adopted": 0,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "other": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": null,
+              "repaired": 0
+            },
+            "pricing": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": null,
+              "repaired": 0
+            }
+          },
+          "initial_wrong": 0,
+          "losses_with_pricing_adopted": 0,
+          "pairs": 6,
+          "supported_pricing_only_repairs": 0,
+          "wrong_with_price_gate_error": 0
+        },
+        "paired": 6,
+        "planned": 6,
+        "seeded": {
+          "arms": {
+            "control": {
+              "adopted": 0,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": 1.0,
+              "repaired": 6
+            },
+            "other": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": 1.0,
+              "repaired": 6
+            },
+            "pricing": {
+              "adopted": 6,
+              "correct": 6,
+              "exact": 6,
+              "false_adopt": 0,
+              "invalid": 0,
+              "lost": 0,
+              "repair_rate": 1.0,
+              "repaired": 6
+            }
+          },
+          "initial_wrong": 6,
+          "losses_with_pricing_adopted": 0,
+          "pairs": 6,
+          "supported_pricing_only_repairs": 0,
+          "wrong_with_price_gate_error": 6
+        },
+        "unique": {
+          "attempts": 54,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 1095601,
+          "worker_ms": 810563
+        }
+      }
+    },
+    "details": {
+      "initial_answered": 12,
+      "initial_correct": 12,
+      "initial_exact": 12,
+      "usage_by_arm": {
+        "control": {
+          "attempts": 24,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 324045,
+          "worker_ms": 327696
+        },
+        "other": {
+          "attempts": 36,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 476880,
+          "worker_ms": 424206
+        },
+        "pricing": {
+          "attempts": 36,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 482661,
+          "worker_ms": 468873
+        },
+        "seed_control": {
+          "attempts": 12,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 161468,
+          "worker_ms": 163402
+        },
+        "seed_other": {
+          "attempts": 24,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 314761,
+          "worker_ms": 264876
+        },
+        "seed_pricing": {
+          "attempts": 24,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 319952,
+          "worker_ms": 295360
+        },
+        "solo": {
+          "attempts": 12,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 160210,
+          "worker_ms": 167733
+        }
+      }
+    },
+    "fictional": true,
+    "human_reviews": 0,
+    "protocol": "v1:sha256:9c06805d52598c48da8d67810ce9e2343447a8f363b27fe5c6f59c9c028fc134"
+  },
+  "screening": {
+    "direct_quotes": 32,
+    "latest_per_role_and_host": {
+      "both_fail": 3,
+      "both_pass": 140,
+      "split": 23
+    },
+    "reread": {
+      "control": {
+        "clear": 3,
+        "revise": 3
+      },
+      "fail": {
+        "clear": 1,
+        "revise": 2
+      },
+      "split": {
+        "clear": 11,
+        "revise": 12
+      }
+    },
+    "usage": {
+      "attempts": 32,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 642576,
+      "worker_ms": 257350
+    }
+  },
+  "unique_usage": {
+    "attempts": 288,
+    "errors": 0,
+    "missing_usage": 0,
+    "tokens": 4509013,
+    "worker_ms": 4050461
+  }
+}
