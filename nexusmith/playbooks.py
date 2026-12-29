@@ -523,6 +523,44 @@ ACCEPTANCE_CHECKS = {
 }
 
 # A guide revision identifies the complete prompt, including the roster check.
+EVIDENCE_BOUNDARIES = {
+    "A05": (
+        "Tie each retrieval design choice to a cited constraint. Specify chunk boundaries and version "
+        "links, retrieval and embedding choices, and whether graph traversal adds value over a simpler "
+        "index. State what would justify those choices, how permissions apply and what test would "
+        "stop deployment. Label proposed thresholds separately from approved ones."
+    ),
+    "D09": (
+        "Classify only explicit product requirements against the named edition and version. Report "
+        "build observations, missing measurements and governance decisions separately. If the product "
+        "or terms are unspecified, identify the licensing and fit evidence needed for each alternative. "
+        "Give a scenario that reverses the preferred option and a test that distinguishes the two."
+    ),
+    "S04": (
+        "List observed participants separately from owners with proven authority. Trace a disputed "
+        "effect to the original request, authorization, actor and audit events before attributing a "
+        "cause. Label hypothetical sequences explicitly and keep unobserved outcomes out of the facts."
+    ),
+}
+
+TEST_SCOPE = {
+    "D09": (
+        "Keep a separate observation list. Never put a build, packaging or demonstration in the "
+        "fit table unless that exact result is required. Do not attach a sample size, version or "
+        "population to a test merely because it appears nearby. For each option, sketch the proposed "
+        "authoritative write and failure behavior even if compatibility remains unknown."
+    ),
+}
+
+DECISION_RIGHTS = {
+    "D09": (
+        "Apply the same evidence standard to the existing system and every alternative. Missing "
+        "test records mean the outcome is unknown, not that testing never occurred. A requested "
+        "date or job title does not establish decision authority. Cite a delegation or identify the "
+        "decision owner as unconfirmed, and mark any suggested responsibility as a proposal."
+    ),
+}
+
 VERSION_TWO = {
     "A04", "A07", "AD01", "AD06", "AD07", "AD08", "B01", "B03",
     "D03", "D04", "D05", "D07", "D09", "D10", "D11", "D12", "D13", "F02", "F10",
@@ -560,6 +598,12 @@ def playbook(role):
         version += 1
     if role in ACCEPTANCE_CHECKS:
         version += 1
+    refinements = [
+        group[role]
+        for group in (EVIDENCE_BOUNDARIES, TEST_SCOPE, DECISION_RIGHTS)
+        if role in group
+    ]
+    version += len(refinements)
     guide = {
         "id": f"{role}@{version}",
         "question": entry["question"],
@@ -586,6 +630,8 @@ def playbook(role):
         guide["procedure"] += " " + SOURCE_LIMITS[role]
     if role in ACCEPTANCE_CHECKS:
         guide["procedure"] += " " + ACCEPTANCE_CHECKS[role]
+    for instruction in refinements:
+        guide["procedure"] += " " + instruction
     if role in PRICE_CHECKS:
         guide["check"] += CHARGE_SCOPE
     if (role in FOLLOW_UP or role in DOMAIN_CHECKS) and SAMPLE_SCOPE not in guide["procedure"]:

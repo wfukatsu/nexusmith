@@ -1,0 +1,379 @@
+{
+  "fictional": true,
+  "prior_pr_145_usage_excluded": {
+    "attempts": 12,
+    "errors": 0,
+    "invoice_yen": null,
+    "missing_usage": 0,
+    "tokens": 151824,
+    "worker_ms": 98619
+  },
+  "quality": {
+    "archive": {
+      "answers": 4,
+      "assessments": 16,
+      "by_revised_role": {
+        "D09": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 1,
+          "retained": 1
+        }
+      },
+      "fictional": true,
+      "human_reviews": 0,
+      "paired_changes": {
+        "revised": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 1,
+          "retained": 1
+        },
+        "unchanged": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 0
+        }
+      },
+      "protocol": "v1:sha256:8228160a5e9aee04e8652c92ad40d3ea562d1c421ad280ce26e65acc13436954",
+      "revised": {
+        "baseline": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 1,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 1
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 2,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 1
+          },
+          "stable_pass": 1
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 1,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 1
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 2,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 1
+          },
+          "stable_pass": 1
+        },
+        "pairs": 2
+      },
+      "usage": {
+        "attempts": 20,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 275038,
+        "worker_ms": 160828
+      }
+    },
+    "library": {
+      "answers": 12,
+      "assessments": 48,
+      "by_revised_role": {
+        "A05": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        },
+        "D09": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 1,
+          "retained": 0
+        },
+        "S04": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        }
+      },
+      "fictional": true,
+      "human_reviews": 0,
+      "paired_changes": {
+        "revised": {
+          "gained": 3,
+          "lost": 0,
+          "neither": 1,
+          "retained": 2
+        },
+        "unchanged": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 0
+        }
+      },
+      "protocol": "v1:sha256:a4bdd71641ce3adc4a5c931091874021b5b68a9c0a646d765ee8a9eca8259886",
+      "revised": {
+        "baseline": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 4,
+            "critical": 1,
+            "other_host_only": 0,
+            "same_host_only": 2
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 4,
+            "critical": 1,
+            "other_host_only": 0,
+            "same_host_only": 2
+          },
+          "repeat_changes": {
+            "claude": 1,
+            "codex": 3
+          },
+          "stable_pass": 2
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 6,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 5,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 1
+          },
+          "repeat_changes": {
+            "claude": 1,
+            "codex": 0
+          },
+          "stable_pass": 5
+        },
+        "pairs": 6
+      },
+      "usage": {
+        "attempts": 28,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 430750,
+        "worker_ms": 393243
+      }
+    },
+    "permit": {
+      "answers": 4,
+      "assessments": 16,
+      "by_revised_role": {
+        "D09": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        }
+      },
+      "fictional": true,
+      "human_reviews": 0,
+      "paired_changes": {
+        "revised": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        },
+        "unchanged": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 0
+        }
+      },
+      "protocol": "v1:sha256:7add99156d5c27bce63a0fce855463baf920a3b9a3640de0cd05fd5a566363f2",
+      "revised": {
+        "baseline": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 2,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 1,
+            "both_pass": 1,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 1,
+            "codex": 1
+          },
+          "stable_pass": 1
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 2,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 2,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 0
+          },
+          "stable_pass": 2
+        },
+        "pairs": 2
+      },
+      "usage": {
+        "attempts": 20,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 282307,
+        "worker_ms": 194122
+      }
+    }
+  },
+  "rolling": {
+    "all": {
+      "correct_notes": {
+        "charges": 8,
+        "coverage": 8
+      },
+      "generated": {
+        "arms": {
+          "control": {
+            "adopted": 0,
+            "correct": 8,
+            "exact": 8,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": 1.0,
+            "repaired": 1
+          },
+          "other": {
+            "adopted": 8,
+            "correct": 8,
+            "exact": 8,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": 1.0,
+            "repaired": 1
+          },
+          "pricing": {
+            "adopted": 8,
+            "correct": 8,
+            "exact": 8,
+            "false_adopt": 0,
+            "invalid": 0,
+            "lost": 0,
+            "repair_rate": 1.0,
+            "repaired": 1
+          }
+        },
+        "initial_wrong": 1,
+        "losses_with_pricing_adopted": 0,
+        "pairs": 8,
+        "supported_pricing_only_repairs": 0,
+        "wrong_with_price_gate_error": 1
+      },
+      "initial_exact": 7,
+      "paired": 8,
+      "planned": 8,
+      "unique": {
+        "attempts": 48,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 654771,
+        "worker_ms": 653833
+      }
+    },
+    "details": {
+      "initial_answered": 8,
+      "initial_correct": 7,
+      "initial_exact": 7,
+      "usage_by_arm": {
+        "control": {
+          "attempts": 16,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 220991,
+          "worker_ms": 250908
+        },
+        "other": {
+          "attempts": 24,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 322665,
+          "worker_ms": 311557
+        },
+        "pricing": {
+          "attempts": 24,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 329627,
+          "worker_ms": 348474
+        },
+        "solo": {
+          "attempts": 8,
+          "errors": 0,
+          "invoice_yen": null,
+          "missing_usage": 0,
+          "tokens": 109256,
+          "worker_ms": 128553
+        }
+      }
+    },
+    "fictional": true,
+    "human_reviews": 0,
+    "protocol": "v1:sha256:b25ff69e3126004f37715fa5ca068ac15c8d314569cf253654bcd2a0093391b5"
+  },
+  "unique": {
+    "attempts": 116,
+    "errors": 0,
+    "invoice_yen": null,
+    "missing_usage": 0,
+    "tokens": 1642866,
+    "worker_ms": 1402026
+  }
+}
