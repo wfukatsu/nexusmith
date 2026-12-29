@@ -299,6 +299,24 @@ def _assess(case, option, rate):
     }
 
 
+def _fee_limits(case, ai, passing):
+    """Vary only the model price. Ties favor the eligible non-AI alternative."""
+    attempts = ai["counts"]["executions"] + ai["counts"]["retries"]
+    other = [cost for key, cost in ai["_parts"].items() if key != "model"]
+    if not attempts or None in other:
+        return None
+    fixed = sum(other)
+    budget = Fraction(case["success"]["max_cost_per_request"]) * ai["counts"]["requests"]
+    alternative = next((row for row in passing if row["kind"] != "ai"), None)
+    return {
+        "attempts": attempts,
+        "other_costs": exact(fixed),
+        "budget_at_most": exact((budget - fixed) / attempts),
+        "alternative": alternative["option"] if alternative else None,
+        "cheaper_below": exact((alternative["_total"] - fixed) / attempts) if alternative else None,
+    }
+
+
 def analyze(data):
     with translate_failures("INVALID_AI_STRATEGY"):
         return _analyze(data)
@@ -331,6 +349,8 @@ def _analyze(data):
                           "evaluation_set": case["evaluation_set"], "success": dict(case["success"]),
                           "recommended": chosen and chosen["option"], "ai": verdict,
                           "ai_reasons": list(ai["reasons"])})
+        if "trial" in case:
+            decisions[-1]["fee_limits"] = _fee_limits(case, ai, passing)
         option = next(o for o in case["options"] if o["kind"] == "ai")
         plan = option["rollout"]
         allowed = plan["allowed_inputs"]
@@ -413,6 +433,21 @@ def _analyze(data):
     if evidence_rows:
         tables.append({"name": "Trial checks", "headers": ["Case", "Option", "Group", "Check", "Status",
                                                           "Observed set", "Source"], "rows": evidence_rows})
+        limits = []
+        for decision in decisions:
+            if "fee_limits" not in decision:
+                continue
+            values = decision["fee_limits"]
+            if values is None:
+                limits.append([decision["case"], currency, *([UNKNOWN] * 5)])
+                continue
+            limits.append([decision["case"], currency, values["attempts"], values["other_costs"],
+                           values["budget_at_most"], values["alternative"] or "none",
+                           values["cheaper_below"] or "not applicable"])
+        tables.append({"name": "Fee limits", "headers": [
+            "Case", "Currency", "Billable runs", "Other costs", "Budget allows fee <=",
+            "Eligible alternative", "Cheaper only if fee <",
+        ], "rows": limits})
     for row in rows:
         for key in ("_per", "_accuracy", "_parts", "_total", "_ratio"):
             del row[key]

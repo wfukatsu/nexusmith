@@ -190,6 +190,8 @@ AI 支援の案が条件を満たしても、ほかの案のほうが安けれ�
 - `effects` では本番の書き込み `writes`、業務の実行依頼 `dispatch`、通知 `notifications` を分け、各行に遮断の確認 `blocked`、実際に観測した本番への影響件数 `live_events`、`evaluation_set`、`ref` を記録します。事前に遮断を確認し、実行後の件数がゼロであることを照合します。未計測は null とします。
 - 案件と異なる評価版、記録の欠落、未確認や失敗があれば AI 案を保留し、条件を満たす別案を比較します。`options[].trial_checks` と「Trial checks」表に判定と出典を残します。原典の真正性や試験範囲の十分性は担当者が照合します。
 
+「Fee limits」表と `decisions[].fee_limits` では、再試行を含む実行回数とモデル以外の費用を固定し、1実行あたりの単価だけを変えます。予算内に収まる上限 `budget_at_most` は同額を含みます。適格な代替案より安くなる境界 `cheaper_below` は同額を含みません。回数がゼロまたは他の費用が不明なら両方を未確定にします。境界が負なら非負の単価では条件を満たせません。単価が不明でも境界を試算できる場合がありますが、導入の保留は解除しません。
+
 ## 不正な入力
 
 キーの過不足、型の違い、範囲外の値は `Problem` で拒否します。`code` は `INVALID_ROLES`、`INVALID_MIGRATION`、`INVALID_COUNTS`、`INVALID_ROLLOUT`、`INVALID_GATES` のように対象を表す固定の文字列で、入力の値は含みません。想定外の失敗は `INVALID_DATA_STRATEGY` または `INVALID_AI_STRATEGY` にまとめます。
