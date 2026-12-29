@@ -32,7 +32,12 @@ LEAD = obj(
 )
 
 
-def protocol(*, scoped=False, portfolio=False, sensitivity=False):
+def protocol(*, scoped=False, portfolio=False, sensitivity=False, holdout=False):
+    if holdout:
+        from tests import holdout_cases
+
+        require(not (scoped or portfolio or sensitivity), "CONFLICTING_STUDIES")
+        return holdout_cases.protocol()
     if portfolio or sensitivity:
         from tests import business_cases
 
@@ -69,8 +74,10 @@ def protocol(*, scoped=False, portfolio=False, sensitivity=False):
 def request(plan, name, label, rows):
     case = plan["cases"][name]
     payload = {"facts": case["facts"]}
-    if label in ARMS:
+    if label in plan.get("arms", ARMS):
         payload.update(assignment="lead", guide=plan["guides"]["O01"])
+        if plan.get("shared_draft") and label != "solo":
+            payload["draft"] = rows["solo"]["answer"]
         panel = plan["panels"][name][label]
         if panel:
             payload["advice"] = {
@@ -110,20 +117,28 @@ def launch(plan, name, label, rows, host, folder):
     return item
 
 
+def dependencies(plan, name, label):
+    if label not in plan.get("arms", ARMS):
+        return []
+    prior = ["solo"] if plan.get("shared_draft") and label != "solo" else []
+    return [*prior, *plan["panels"][name][label]]
+
+
 def group(plan, name, host, folder):
     folder.mkdir(mode=0o700)
     panel = plan["panels"][name]
     rows = {}
     with ThreadPoolExecutor(4) as pool:
         for batch in (
-            panel["first"],
+            [*panel["first"], *(["solo"] if plan.get("shared_draft") else [])],
             sorted(set(panel["fixed"]) - set(panel["first"])),
-            ARMS,
+            plan.get("arms", ARMS),
         ):
             jobs = {
                 key: pool.submit(launch, plan, name, key, rows, host, folder)
                 for key in batch
-                if key not in ARMS or all("answer" in rows[r] for r in panel[key])
+                if key not in rows
+                and all("answer" in rows[r] for r in dependencies(plan, name, key))
             }
             rows.update({k: j.result() for k, j in jobs.items()})
 
@@ -131,8 +146,8 @@ def group(plan, name, host, folder):
 def checked_group(plan, name, host, folder):
     panel = plan["panels"][name]
     rows = {}
-    for label in [*panel["fixed"], *ARMS]:
-        if label in ARMS and not all("answer" in rows[r] for r in panel[label]):
+    for label in [*panel["fixed"], *plan.get("arms", ARMS)]:
+        if not all("answer" in rows[r] for r in dependencies(plan, name, label)):
             continue
         path = folder / (label + ".json")
         require(path.is_file(), "MISSING_ATTEMPT")
@@ -160,10 +175,11 @@ def checked_group(plan, name, host, folder):
 
 
 def statistics(plan, groups):
+    arms = plan.get("arms", ARMS)
     eligible = [
         (key, rows)
         for key, rows in groups.items()
-        if all("answer" in rows.get(arm, {}) for arm in ARMS)
+        if all("answer" in rows.get(arm, {}) for arm in arms)
     ]
     out = {
         "planned": len(groups),
@@ -171,12 +187,12 @@ def statistics(plan, groups):
         "unique": burden([row for rows in groups.values() for row in rows.values()]),
         "arms": {},
     }
-    for arm in ARMS:
+    for arm in arms:
         part = burden(
             [
                 rows[k]
                 for (name, _), rows in groups.items()
-                for k in [*plan["panels"][name][arm], arm]
+                for k in [*dependencies(plan, name, arm), arm]
                 if k in rows
             ]
         )
@@ -207,13 +223,40 @@ def statistics(plan, groups):
             losses_vs_solo=losses,
         )
         out["arms"][arm] = part
+    if plan.get("shared_draft"):
+        from tests.holdout_cases import compare
+
+        out["comparison"] = compare(plan, eligible)
     return out
 
 
-def analyze(out, *, check, scoped=False, portfolio=False, sensitivity=False):
-    plan = protocol(scoped=scoped, portfolio=portfolio, sensitivity=sensitivity)
+def analyze(
+    out,
+    *,
+    check,
+    scoped=False,
+    portfolio=False,
+    sensitivity=False,
+    holdout=False,
+    archived_protocol=None,
+):
+    plan = protocol(
+        scoped=scoped, portfolio=portfolio, sensitivity=sensitivity, holdout=holdout
+    )
+    saved = decode((out / "protocol.json").read_bytes())
+    if archived_protocol is not None:
+        # A published fingerprint permits offline replay after a guide change only.
+        require(
+            check
+            and isinstance(saved, dict)
+            and digest(saved) == archived_protocol
+            and isinstance(saved.get("guides"), dict)
+            and saved["guides"].keys() == plan["guides"].keys(),
+            "STUDY_PROTOCOL_CHANGED",
+        )
+        plan = dict(plan, guides=saved["guides"])
     require(
-        digest(plan) == digest(decode((out / "protocol.json").read_bytes())),
+        digest(plan) == digest(saved),
         "STUDY_PROTOCOL_CHANGED",
     )
     groups = {
@@ -251,12 +294,16 @@ def analyze(out, *, check, scoped=False, portfolio=False, sensitivity=False):
     return result
 
 
-def exercise(out, *, live=False, scoped=False, portfolio=False, sensitivity=False):
+def exercise(
+    out, *, live=False, scoped=False, portfolio=False, sensitivity=False, holdout=False
+):
     require(live, "LIVE_OPT_IN_REQUIRED")
     require(
         not os.environ.get("NEXUSMITH_AUTHORITY"), "AUTHORITY_REQUIRED", status="denied"
     )
-    plan = protocol(scoped=scoped, portfolio=portfolio, sensitivity=sensitivity)
+    plan = protocol(
+        scoped=scoped, portfolio=portfolio, sensitivity=sensitivity, holdout=holdout
+    )
     for h, m in MODELS.items():
         Host(h, m).check()
     out.mkdir(mode=0o700, exist_ok=False)
@@ -268,7 +315,14 @@ def exercise(out, *, live=False, scoped=False, portfolio=False, sensitivity=Fals
             ]
             for j in jobs:
                 j.result()
-    analyze(out, check=False, scoped=scoped, portfolio=portfolio, sensitivity=sensitivity)
+    analyze(
+        out,
+        check=False,
+        scoped=scoped,
+        portfolio=portfolio,
+        sensitivity=sensitivity,
+        holdout=holdout,
+    )
 
 
 if __name__ == "__main__":
@@ -277,9 +331,18 @@ if __name__ == "__main__":
     location.add_argument("--out", type=Path)
     location.add_argument("--check", type=Path)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument(
+        "--archived-protocol",
+        help="With --check, pin a published protocol digest to replay earlier role guides",
+    )
     study = parser.add_mutually_exclusive_group()
     study.add_argument(
-        "--sensitivity", action="store_true", help="Test alternative intake values on three decisions"
+        "--holdout", action="store_true", help="Compare advice against a shared draft"
+    )
+    study.add_argument(
+        "--sensitivity",
+        action="store_true",
+        help="Test alternative intake values on three decisions",
     )
     study.add_argument(
         "--portfolio",
@@ -293,10 +356,20 @@ if __name__ == "__main__":
     os.umask(0o077)
     if bool(args.out) != args.live:
         parser.error("--live and --out are required together")
-    flags = {"scoped": args.scoped, "portfolio": args.portfolio, "sensitivity": args.sensitivity}
+    if args.archived_protocol is not None and not args.check:
+        parser.error("--archived-protocol requires --check")
+    flags = {
+        key: getattr(args, key)
+        for key in ("scoped", "portfolio", "sensitivity", "holdout")
+    }
     if args.out:
         exercise(args.out, live=True, **flags)
-    result = analyze(args.out or args.check, check=True, **flags)
+    result = analyze(
+        args.out or args.check,
+        check=True,
+        archived_protocol=args.archived_protocol,
+        **flags,
+    )
     print(encoded(result).decode())
     summary = result["all"]
     if summary["planned"] != summary["paired"] or summary["unique"]["missing_usage"]:

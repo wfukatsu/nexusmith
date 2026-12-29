@@ -184,6 +184,15 @@ def planning_input(name, *, sensitivity=False):
         nodes["F-002"]["value"] = str(cap)
         return spec
     _, budget, estimate, rate, *_ = PROJECTS[name]
+    return service_intake(
+        budget, estimate, rate, ALTERNATIVES[name] if sensitivity else None
+    )
+
+
+def service_intake(budget, estimate, rate, alternatives):
+    """Keep planning data separate from the observed records used for scoring."""
+    spec = intake("studio")
+    nodes = spec["nodes"]
     spec.update(
         question="Should the pilot proceed?",
         title="Service automation",
@@ -206,11 +215,17 @@ def planning_input(name, *, sensitivity=False):
             label=label, value=str(value), source="Intake: " + label, unit="bps"
         )
     nodes["CR-002"].update(label="Coverage check", op="ge")
-    if sensitivity:
+    if alternatives is not None:
         spec["staffing"]["sensitivity"] = {"CR-001": ["AS-001"], "CR-002": ["AS-002"]}
-        for key, base, value in zip(("AS-001", "AS-002"), ("F-001", "F-003"), ALTERNATIVES[name]):
-            nodes[key] = dict(nodes[base], label="Stress " + nodes[base]["label"],
-                              value=str(value), source="Fictional planning scenario")
+        for key, base, value in zip(
+            ("AS-001", "AS-002"), ("F-001", "F-003"), alternatives, strict=True
+        ):
+            nodes[key] = dict(
+                nodes[base],
+                label="Stress " + nodes[base]["label"],
+                value=str(value),
+                source="Fictional planning scenario",
+            )
     return spec
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from nexusmith.brief import Problem, compute, decode, encoded, proposal_team
+from nexusmith.brief import Problem, compute, decode, digest, encoded, proposal_team
 from tests.advice_study import exact
 from tests.routing_cases import intake, selection
 from tests.routing_study import ARMS, analyze, exercise, protocol, request
@@ -80,6 +80,27 @@ class RoutingStudy(unittest.TestCase):
             self.assertEqual(plan["panels"][name]["factors"], ["decision_reversal"])
         with self.assertRaisesRegex(Problem, "CONFLICTING_STUDIES"):
             protocol(portfolio=True, sensitivity=True)
+        host.assert_not_called()
+
+    @patch("tests.routing_study.Host")
+    def test_archived_replay_pins_only_published_guide_changes(self, host):
+        plan = protocol(portfolio=True)
+        host.return_value.structured.side_effect = lambda text, *_: replay(plan, text)
+        exercise(self.out, live=True, portfolio=True)
+        current = protocol(portfolio=True)
+        current["guides"]["B07"]["procedure"] += " Check source scope."
+        host.reset_mock()
+        with patch("tests.routing_study.protocol", return_value=current):
+            for pin in (None, digest(current)):
+                with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+                    analyze(self.out, check=True, portfolio=True, archived_protocol=pin)
+            pinned = {"portfolio": True, "archived_protocol": digest(plan)}
+            self.assertEqual(analyze(self.out, check=True, **pinned)["protocol"], digest(plan))
+            with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+                analyze(self.out, check=False, **pinned)
+            current["cases"]["exchange"]["decision"] = "changed"
+            with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+                analyze(self.out, check=True, **pinned)
         host.assert_not_called()
 
     def test_reference_order_does_not_depend_on_the_number_of_digits(self):
