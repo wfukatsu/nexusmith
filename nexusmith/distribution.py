@@ -43,7 +43,7 @@ MODULES = [
     "strategy_graph", "strategy_output", "visuals", "visual_qa", "dissent",
     "ai_strategy", "data_strategy", "finops", "risk_review",
     "media_set", "film", "model_scene", "media_fonts",
-    "dashboard", "readiness", "staffing", "ux_trial",
+    "dashboard", "readiness", "staffing", "ux_trial", "judge_policy", "judging",
 ]
 
 

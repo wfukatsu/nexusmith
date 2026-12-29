@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>専門家の回答をどこまで自動判定できるか · nexusmith</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172f38;--green:#096c61;--red:#b44b32;--slate:#577183;--line:#d8e2e1}
+body{background:#f5f7f4;color:var(--ink);font:16px/1.7 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:965px;margin:auto;padding:35px 24px}
+header,.controls,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-size:14px;color:var(--green);font-weight:650;letter-spacing:.04em}
+h1{font-size:clamp(23px,4vw,35px);line-height:1.4;letter-spacing:-.03em;margin:23px 0 9px}
+h2{font-size:19px;margin:0 0 14px}
+p{margin:0}select{color:inherit;background:white;font:inherit;font-weight:600;border:1px solid #79918f;border-radius:7px;padding:9px 14px;min-width:260px}
+.controls{justify-content:flex-start;margin:22px 0 12px;flex-wrap:wrap}
+.card{padding:25px 30px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.score{font-size:clamp(39px,6vw,61px);line-height:1.1;color:var(--green);font-weight:700;letter-spacing:-.04em}
+.suffix{font-size:16px;font-weight:600;margin-left:14px}
+.bar,.track{background:#e9efef;border-radius:5px;display:flex;overflow:hidden}
+.bar{height:22px;margin:19px 0 12px}
+.bar span,.track span{display:block;height:100%}
+.legend{display:flex;gap:6px 25px;flex-wrap:wrap;font-size:15px}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:2px;background:var(--tone)}
+#context{padding:12px 0 0;color:#425b64;font-size:14px}
+hr{margin:23px 0;border:0;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:265px minmax(0,1fr) 62px;gap:15px;margin:13px 0;font-size:15px}
+.row strong{text-align:right}
+.track{height:13px}.track span{background:var(--slate)}
+.row:last-child .track span{background:var(--green)}
+#change{background:#eff5f5;padding:13px 16px;border-radius:6px;margin-top:21px;font-size:14px}
+footer{align-items:flex-start;margin-top:17px;font-size:14px;color:#425b64;flex-wrap:wrap}
+a{color:var(--green);text-underline-offset:4px}
+@media(max-width:650px){
+main{padding:20px 15px}.card{padding:20px 16px}.row{grid-template-columns:1fr auto;gap:6px;margin:16px 0}
+.track{grid-area:2/1/3/3;height:10px}.suffix{font-size:14px;margin-left:8px}.legend{display:grid}
+select{width:100%;min-width:0}.controls{gap:4px}header{font-size:12px}footer{font-size:13px}}
+</style>
+<main>
+<header><span>nexusmith　/　品質評価 #43</span><span>2026.12.30</span></header>
+<h1>専門家の回答をどこまで自動判定できるか</h1>
+<p>同じ案件・役・生成ホストでそろえた新旧の回答を1組とし、比較先が条件を満たした割合を示します。</p>
+<div class="controls"><label for="group">比較する範囲</label>
+<select id="group">
+<option value="all">6案件すべて</option>
+<optgroup label="手順の変更"><option value="revised">手順を改訂</option><option value="unchanged">同じ手順で再生成</option></optgroup>
+<optgroup label="前回の重点確認"><option value="adopted">採用した2役の8組</option><option value="outside_selection">重点確認の8組を除く</option></optgroup>
+<optgroup label="案件別"><option value="library">図書館</option><option value="archive">公文書</option><option value="permit">公園</option><option value="dispatch">集荷</option><option value="workshop">博物館</option><option value="shift">シフト交代</option></optgroup>
+</select></div>
+<noscript>この画面を使うにはJavaScriptを有効にしてください。調査報告書にも集計表があります。</noscript>
+<div class="card" aria-live="polite" aria-atomic="true">
+<div><span class="score" id="share"></span><span class="suffix" id="count"></span></div>
+<div class="bar" aria-hidden="true"><span style="background:var(--green)"></span><span style="background:var(--red)"></span><span style="background:var(--slate)"></span></div>
+<div class="legend"><span style="--tone:var(--green)">合格候補 <b id="pass"></b></span><span style="--tone:var(--red)">重大指摘の確認 <b id="urgent"></b></span><span style="--tone:var(--slate)">その他の再確認 <b id="check"></b></span></div>
+<p id="context"></p>
+<hr>
+<h2>判定条件を追加したときに残る組数</h2>
+<div id="steps"></div>
+<p id="change"></p>
+</div>
+<footer><span>架空案件の試算です。合格候補の割合から、正解率や削減時間は分かりません。</span><span><a href="./README.md">調査報告書</a>　<a href="./summary.json">匿名集計</a></span></footer>
+</main>
+<script id="data" type="application/json">{"adopted":{"pairs":8,"first_pass":8,"repeat_pass":8,"round_disagreement":0,"panel_pass":8,"panel_and_source_pass":8,"pass_candidate":7,"critical_review":0,"other_review":1,"review_reasons":{"panel":0,"source":0,"decline":1},"gained_panel_pass":3,"lost_panel_pass":0,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0},"all":{"pairs":94,"first_pass":71,"repeat_pass":68,"round_disagreement":19,"panel_pass":60,"panel_and_source_pass":44,"pass_candidate":32,"critical_review":18,"other_review":44,"review_reasons":{"panel":18,"source":14,"decline":12},"gained_panel_pass":24,"lost_panel_pass":18,"individually_reviewed_pairs":5,"individually_reviewed_candidates":3},"archive":{"pairs":2,"first_pass":1,"repeat_pass":2,"round_disagreement":1,"panel_pass":1,"panel_and_source_pass":0,"pass_candidate":0,"critical_review":1,"other_review":1,"review_reasons":{"panel":1,"source":0,"decline":0},"gained_panel_pass":0,"lost_panel_pass":0,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0},"dispatch":{"pairs":50,"first_pass":41,"repeat_pass":38,"round_disagreement":9,"panel_pass":35,"panel_and_source_pass":25,"pass_candidate":18,"critical_review":8,"other_review":24,"review_reasons":{"panel":7,"source":10,"decline":7},"gained_panel_pass":12,"lost_panel_pass":8,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0},"library":{"pairs":6,"first_pass":6,"repeat_pass":5,"round_disagreement":1,"panel_pass":5,"panel_and_source_pass":3,"pass_candidate":3,"critical_review":0,"other_review":3,"review_reasons":{"panel":1,"source":2,"decline":0},"gained_panel_pass":3,"lost_panel_pass":0,"individually_reviewed_pairs":5,"individually_reviewed_candidates":3},"outside_selection":{"pairs":86,"first_pass":63,"repeat_pass":60,"round_disagreement":19,"panel_pass":52,"panel_and_source_pass":36,"pass_candidate":25,"critical_review":18,"other_review":43,"review_reasons":{"panel":18,"source":14,"decline":11},"gained_panel_pass":21,"lost_panel_pass":18,"individually_reviewed_pairs":5,"individually_reviewed_candidates":3},"permit":{"pairs":2,"first_pass":2,"repeat_pass":2,"round_disagreement":0,"panel_pass":2,"panel_and_source_pass":1,"pass_candidate":1,"critical_review":0,"other_review":1,"review_reasons":{"panel":0,"source":1,"decline":0},"gained_panel_pass":1,"lost_panel_pass":0,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0},"revised":{"pairs":78,"first_pass":60,"repeat_pass":57,"round_disagreement":13,"panel_pass":52,"panel_and_source_pass":39,"pass_candidate":27,"critical_review":13,"other_review":38,"review_reasons":{"panel":15,"source":11,"decline":12},"gained_panel_pass":20,"lost_panel_pass":13,"individually_reviewed_pairs":5,"individually_reviewed_candidates":3},"shift":{"pairs":10,"first_pass":8,"repeat_pass":6,"round_disagreement":2,"panel_pass":6,"panel_and_source_pass":6,"pass_candidate":5,"critical_review":1,"other_review":4,"review_reasons":{"panel":3,"source":0,"decline":1},"gained_panel_pass":1,"lost_panel_pass":3,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0},"unchanged":{"pairs":16,"first_pass":11,"repeat_pass":11,"round_disagreement":6,"panel_pass":8,"panel_and_source_pass":5,"pass_candidate":5,"critical_review":5,"other_review":6,"review_reasons":{"panel":3,"source":3,"decline":0},"gained_panel_pass":4,"lost_panel_pass":5,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0},"workshop":{"pairs":24,"first_pass":13,"repeat_pass":15,"round_disagreement":6,"panel_pass":11,"panel_and_source_pass":9,"pass_candidate":5,"critical_review":8,"other_review":11,"review_reasons":{"panel":6,"source":1,"decline":4},"gained_panel_pass":7,"lost_panel_pass":7,"individually_reviewed_pairs":0,"individually_reviewed_candidates":0}}</script>
+<script>
+const element=id=>document.getElementById(id);
+const groups=JSON.parse(element('data').textContent);
+const put=(id,value)=>element(id).textContent=value;
+const stages=[
+  ['初回に両モデルが合格','first_pass'],
+  ['再採点でも両モデルが合格','panel_pass'],
+  ['追加の原典照合にも合格','panel_and_source_pass'],
+  ['4観点すべてで点数の低下なし','pass_candidate']
+];
+function render(){
+  const key=element('group').value;
+  const group=groups[key];
+  const total=group.pairs;
+  const fraction=count=>100*count/total;
+  put('share',fraction(group.pass_candidate).toFixed(1)+'%');
+  put('count','合格候補 '+group.pass_candidate+' / '+total+' 組');
+  const counts=[group.pass_candidate,group.critical_review,group.other_review];
+  document.querySelectorAll('.bar span').forEach((part,i)=>part.style.width=fraction(counts[i])+'%');
+  ['pass','urgent','check'].forEach((name,i)=>put(name,counts[i]+'組'));
+  const details=group.review_reasons;
+  put('context','その他の再確認には、反復採点で外れた'+details.panel+'組、原典照合で外れた'+details.source+'組、点数が下がった'+details.decline+'組を含みます。重大指摘があった組は別に数えています。');
+  element('steps').replaceChildren();
+  for(const [title,field] of stages){
+    const row=document.createElement('div');
+    row.className='row';
+    const label=document.createElement('span');
+    label.textContent=title;
+    const track=document.createElement('div');
+    track.className='track';
+    const fill=document.createElement('span');
+    fill.style.width=fraction(group[field])+'%';
+    track.append(fill);
+    const number=document.createElement('strong');
+    number.textContent=group[field]+'組';
+    row.append(label,track,number);
+    element('steps').append(row);
+  }
+  const note=key==='adopted'?'採用済みの2役を選んだ後の集計です。':key==='unchanged'?'手順が同じでも、回答を作り直すと4回とも合格するかが'+(group.gained_panel_pass+group.lost_panel_pass)+'組で変わりました。':'';
+  put('change',note+'同じ回答を採点し直しただけで両モデル合格の判定が変わったのは'+total+'組中'+group.round_disagreement+'組です。人が新旧とも個別に採点したのは'+group.individually_reviewed_pairs+'組です。');
+}
+element('group').addEventListener('change',render);
+render();
+</script>
+</html>

@@ -17,7 +17,7 @@ OFFLINE = [
     "pilot", "parallel --dry-run", "retention-audit", "candidate", "readiness",
 ]
 SEALED = ["run --sealed", "run --authority", "access-check", "ingest", "extract", "export", "source-check"]
-LIVE = ["discover", "parallel", "benchmark"]
+LIVE = ["discover", "parallel", "benchmark", "judge --live"]
 
 # Terms shown with every report. docs/readiness.md explains them for first-time users.
 TIERS = {

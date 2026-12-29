@@ -59,7 +59,9 @@ Use `receive PROJECT RECEIPT --interrupted` for an interrupted update of a regis
 
 Keep the author, reviewer and approver of a reusable procedure distinct. A completed offline review or approval form cannot grant access. For each dedicated private storage directory, use `retention-audit` before and after authorized cleanup. An empty directory does not establish physical erasure or deletion of other backups.
 
-Submit machine assessments only through `scorecard --ai-ratings`. Use `--attention-only --review-pack NEW_DIR` to ask a person to examine disagreements and failures without showing the prior scores. Start with `--attention-group critical` for a smaller packet. Preserve all other ungraded answers as pending. For business claims use only `verified_targets` from an eligible outcomes report.
+For benchmark scorecards, submit machine assessments only through `scorecard --ai-ratings`. Use `--attention-only --review-pack NEW_DIR` to ask a person to examine disagreements and failures without showing the prior scores. Start with `--attention-group critical` for a smaller packet. Preserve all other ungraded answers as pending. For business claims use only `verified_targets` from an eligible outcomes report.
+
+For a fictional specialist comparison, use `judge --from-trials OLD NEW --out NEW_DIR` or `judge --preflight PAIR` offline. Only `judge --live PAIR --out NEW_DIR` sends the selected fictional materials to both hosts. Follow the disclosure limits and call budget in `docs/quality.md`. Replay with `judge --check RUN`. Keep the reviewer blind to AI marks. A candidate or scoped `ai_approved` result never replaces an individual review, authorizes delivery, or changes the active specialist guide.
 
 Use only administrator-provisioned authority settings. For managed cases, check the active subject, permissions and scope before continuing. Never sign a grant, substitute an issuer or act as an independent reviewer of your own work. Use only explicitly approved knowledge references and templates. Hold work on stale or revoked inputs and request reassessment by their owner.
 

@@ -1,0 +1,30 @@
+{
+  "fictional": true,
+  "role": "U06",
+  "host": "claude",
+  "language": "en",
+  "sources": {
+    "M1": "Version 5 compiled successfully. No test inventory is attached.",
+    "M2": "The available report documents successful keyboard-only correction on version 4."
+  },
+  "candidate": {
+    "finding": "M1 confirms a successful build for version 5 and M2 records keyboard-only correction on version 4, leaving version 5 keyboard recovery unconfirmed.",
+    "counterexample": "A keyboard user could lose focus after a validation error despite a successful build.",
+    "missing": "Request the version 5 test inventory and task results by assistive technology, then compare the current flow with an announced error and focus returned to the invalid field.",
+    "escalation": "Have representative users independently trigger and correct an error using only the keyboard and a screen reader, requiring one confirmed action without help because automated checks cannot establish comprehension.",
+    "refs": [
+      "M1",
+      "M2"
+    ]
+  },
+  "baseline": {
+    "finding": "M1 confirms the build for version 5 and proves that version 5 keyboard recovery was never tested.",
+    "counterexample": "A keyboard user could lose focus after a validation error despite a successful build.",
+    "missing": "Request the version 5 test inventory and task results by assistive technology, then compare the current flow with an announced error and focus returned to the invalid field.",
+    "escalation": "Have representative users independently trigger and correct an error using only the keyboard and a screen reader, requiring one confirmed action without help because automated checks cannot establish comprehension.",
+    "refs": [
+      "M1",
+      "M2"
+    ]
+  }
+}

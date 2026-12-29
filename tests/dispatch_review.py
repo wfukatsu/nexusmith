@@ -434,7 +434,7 @@ def role_changes(grades, pairs, revised):
     }
 
 
-def individual_review(plan, records, pairs, *, pack=None, ratings=None):
+def individual_review(plan, records, pairs, *, pack=None, ratings=None, return_marks=False):
     """Bind blind individual ratings to the exact answers and compare complete pairs only."""
     answers, guides, fingerprints, lookup = {}, {}, {}, {}
     revision = digest(plan)
@@ -469,6 +469,8 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
         score_page(
             pack / "review.html", plan["case"], RUBRIC, answers, guides, fingerprints
         )
+    if return_marks:
+        return marks
     complete = [(a, b) for a, b in pairs.values() if a in marks and b in marks]
     declines = sum(
         any(marks[b][k] < marks[a][k] for k in RUBRIC)
@@ -498,17 +500,17 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
 
 
 def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None):
-    report, _, _ = _study(
+    report, _, _, _ = _study(
         folder, plan, live=live, details=details, pack=pack, ratings=ratings
     )
     return report
 
 
-def replay_answers(folder):
+def replay_answers(folder, *, with_grades=False):
     """Recover private answer pairs only after validating the full saved study."""
     plan = decode((folder / "protocol.json").read_bytes())
-    _, records, pairs = _study(folder, plan)
-    return plan, records, pairs
+    _, records, pairs, grades = _study(folder, plan)
+    return (plan, records, pairs, grades) if with_grades else (plan, records, pairs)
 
 
 def _study(folder, plan, *, live=False, details=False, pack=None, ratings=None):
@@ -622,7 +624,7 @@ def _study(folder, plan, *, live=False, details=False, pack=None, ratings=None):
             summary["independent_review"] = individual_review(
                 plan, records, pairs, pack=pack, ratings=ratings
             )
-    return summary, records, pairs
+    return summary, records, pairs, grades
 
 
 if __name__ == "__main__":

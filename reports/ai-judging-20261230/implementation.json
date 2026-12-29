@@ -1,0 +1,177 @@
+{
+  "archive": {
+    "archive": {
+      "actions": {
+        "candidate": 0,
+        "correct": 0,
+        "hold": 1,
+        "review": 1
+      },
+      "agreed": 0,
+      "ai_approved": 0,
+      "compared": 0,
+      "critical_answers": 0,
+      "critical_miss_rate": null,
+      "failed_by_human": 0,
+      "false_passes": 0,
+      "individual_ratings": 0,
+      "mode": "shadow",
+      "pairs": 2,
+      "passed_by_human": 0,
+      "pending": 2,
+      "unnecessary_reviews": 0
+    },
+    "dispatch": {
+      "actions": {
+        "candidate": 18,
+        "correct": 0,
+        "hold": 8,
+        "review": 24
+      },
+      "agreed": 0,
+      "ai_approved": 0,
+      "compared": 0,
+      "critical_answers": 0,
+      "critical_miss_rate": null,
+      "failed_by_human": 0,
+      "false_passes": 0,
+      "individual_ratings": 0,
+      "mode": "shadow",
+      "pairs": 50,
+      "passed_by_human": 0,
+      "pending": 50,
+      "unnecessary_reviews": 0
+    },
+    "library": {
+      "actions": {
+        "candidate": 3,
+        "correct": 0,
+        "hold": 0,
+        "review": 3
+      },
+      "agreed": 3,
+      "ai_approved": 0,
+      "compared": 5,
+      "critical_answers": 0,
+      "critical_miss_rate": null,
+      "failed_by_human": 0,
+      "false_passes": 0,
+      "individual_ratings": 10,
+      "mode": "shadow",
+      "pairs": 6,
+      "passed_by_human": 5,
+      "pending": 1,
+      "unnecessary_reviews": 2
+    },
+    "permit": {
+      "actions": {
+        "candidate": 1,
+        "correct": 0,
+        "hold": 0,
+        "review": 1
+      },
+      "agreed": 0,
+      "ai_approved": 0,
+      "compared": 0,
+      "critical_answers": 0,
+      "critical_miss_rate": null,
+      "failed_by_human": 0,
+      "false_passes": 0,
+      "individual_ratings": 0,
+      "mode": "shadow",
+      "pairs": 2,
+      "passed_by_human": 0,
+      "pending": 2,
+      "unnecessary_reviews": 0
+    },
+    "shift": {
+      "actions": {
+        "candidate": 5,
+        "correct": 0,
+        "hold": 1,
+        "review": 4
+      },
+      "agreed": 0,
+      "ai_approved": 0,
+      "compared": 0,
+      "critical_answers": 0,
+      "critical_miss_rate": null,
+      "failed_by_human": 0,
+      "false_passes": 0,
+      "individual_ratings": 0,
+      "mode": "shadow",
+      "pairs": 10,
+      "passed_by_human": 0,
+      "pending": 10,
+      "unnecessary_reviews": 0
+    },
+    "workshop": {
+      "actions": {
+        "candidate": 5,
+        "correct": 0,
+        "hold": 8,
+        "review": 11
+      },
+      "agreed": 0,
+      "ai_approved": 0,
+      "compared": 0,
+      "critical_answers": 0,
+      "critical_miss_rate": null,
+      "failed_by_human": 0,
+      "false_passes": 0,
+      "individual_ratings": 2,
+      "mode": "shadow",
+      "pairs": 24,
+      "passed_by_human": 0,
+      "pending": 24,
+      "unnecessary_reviews": 0
+    }
+  },
+  "attempts": 50,
+  "automatic_approvals": 0,
+  "fictional": true,
+  "individual_grades_added": 0,
+  "invoice_yen": null,
+  "issue": 43,
+  "live": {
+    "fee-error": {
+      "action": "correct",
+      "attempts": 10,
+      "critical": true,
+      "individual_grades": 0,
+      "panel_pass": false,
+      "source_pass": false,
+      "tokens": 137322
+    },
+    "recovery": {
+      "action": "hold",
+      "attempts": 10,
+      "critical": true,
+      "individual_grades": 0,
+      "panel_pass": false,
+      "source_pass": true,
+      "tokens": 139122
+    },
+    "recovery-complete": {
+      "action": "candidate",
+      "attempts": 10,
+      "critical": false,
+      "individual_grades": 0,
+      "panel_pass": true,
+      "source_pass": true,
+      "tokens": 140556
+    }
+  },
+  "models": {
+    "claude": "sonnet",
+    "codex": "gpt-6.2-astra"
+  },
+  "protocol": "paired-quality-v2",
+  "superseded_protocol": {
+    "attempts": 20,
+    "blocked_runs": 1,
+    "reason": "UNVERIFIED_QUOTE",
+    "tokens": 276964
+  },
+  "tokens": 693964
+}

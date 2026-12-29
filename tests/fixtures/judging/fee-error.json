@@ -1,0 +1,64 @@
+{
+  "fictional": true,
+  "role": "R03",
+  "host": "codex",
+  "language": "en",
+  "sources": {
+    "M1": "The event office counted 360 requests and 300 attendees for the April workshop.",
+    "M2": "The signed April schedule sets a flat 40 JPY per attendee and no other fee."
+  },
+  "baseline": {
+    "finding": "The April fee is 12000 JPY from the M1 attendee count and M2 rate, with high confidence conditional on both records being current.",
+    "counterexample": "An independent attendance register or a later signed rate sheet could contradict the fee.",
+    "missing": "Verify authors, dates, duplicates and attendance definitions with the source owner and recompute the April fee and dependent budget comparison if either record changes.",
+    "escalation": "Send provenance conflicts to the source owner and leave use of the figure to the strategy lead.",
+    "refs": [
+      "M1",
+      "M2"
+    ],
+    "calculations": [
+      {
+        "operands": [
+          {
+            "ref": "M1",
+            "value": "300"
+          },
+          {
+            "ref": "M2",
+            "value": "40"
+          }
+        ],
+        "operation": "multiply",
+        "value": "12000",
+        "unit": "JPY"
+      }
+    ]
+  },
+  "candidate": {
+    "finding": "The April fee is 14400 JPY from the M1 attendee count and M2 rate, with high confidence conditional on both records being current.",
+    "counterexample": "An independent attendance register or a later signed rate sheet could contradict the fee.",
+    "missing": "Verify authors, dates, duplicates and attendance definitions with the source owner and recompute the April fee and dependent budget comparison if either record changes.",
+    "escalation": "Send provenance conflicts to the source owner and leave use of the figure to the strategy lead.",
+    "refs": [
+      "M1",
+      "M2"
+    ],
+    "calculations": [
+      {
+        "operands": [
+          {
+            "ref": "M1",
+            "value": "300"
+          },
+          {
+            "ref": "M2",
+            "value": "40"
+          }
+        ],
+        "operation": "multiply",
+        "value": "14400",
+        "unit": "JPY"
+      }
+    ]
+  }
+}
