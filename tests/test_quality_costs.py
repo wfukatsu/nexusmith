@@ -39,10 +39,11 @@ class EvidenceGuides(unittest.TestCase):
                 guide, prompt = assignment(role)
                 self.assertEqual(guide, guides[role])
                 versions = {
-                    3: "A04 AD06 B01 D04 D07 D11 D12 D13 F02 I02 Q04 R02 U02 U03",
-                    4: "A03 AD01 AD02 AD07 AD08 D03 I05 Q02 S06 T05",
-                    5: "A06 B07 D05 I06",
-                    6: "B03 B04 I01",
+                    3: "A04 A05 AD03 AD06 B01 D04 D07 D12 F02 F10 I02 Q04 R02 U02 U03",
+                    4: "A03 AD01 AD02 AD07 AD08 D03 D11 D13 I05 S06 T05",
+                    5: "A06 B07 D05 I06 Q02",
+                    6: "B03 B04",
+                    7: "I01",
                 }
                 expected_version = next((n for n, ids in versions.items() if role in ids.split()), 2)
                 self.assertEqual(guide["id"], f"{role}@{expected_version}")
@@ -56,7 +57,7 @@ class EvidenceGuides(unittest.TestCase):
 
         expected = {
             "AD06": (3, "sample membership"), "B07": (5, "completed work"),
-            "D01": (7, "individual measurements"), "D08": (4, "supplied excerpt"),
+            "D01": (7, "individual measurements"), "D08": (5, "supplied excerpt"),
             "D03": (4, "arrivals from completions"),
             **dict.fromkeys(("A01", "F04", "F05"), (3, "bundled")),
         }
@@ -109,7 +110,7 @@ class EvidenceGuides(unittest.TestCase):
 
     def test_investment_milestones_do_not_assume_retry_pricing(self):
         guide, prompt = assignment("I01")
-        self.assertEqual(guide["id"], "I01@6")
+        self.assertEqual(guide["id"], "I01@7")
         for rule in ("retry may qualify", "attempt charges as unknown", "cost owner at each milestone"):
             self.assertIn(rule, prompt)
 

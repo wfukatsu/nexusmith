@@ -912,7 +912,7 @@ class Followup(unittest.TestCase):
         current = [r for r in rows if r["prompt"] == prompts[r["role"]]]
         self.assertCountEqual(
             [r["role"] for r in current],
-            ["C05", "D09", "S01", "S05", "U01", "U04", "D09"] * 2,
+            ["C05", "U01"] * 2,
         )
         self.assertEqual(result["current_sessions"], len(current))
         revised = ROSTER.keys() - {r["role"] for r in current}
