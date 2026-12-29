@@ -121,7 +121,7 @@ def update(workspace, state, fresh, report):
     saved = state.get("baseline")
     previous = state.get("bundle")
     require(saved and previous and previous["rev"] < state["content_rev"], "BASELINE_REQUIRED")
-    if previous.get("visuals") is True and saved["spec"].get("profile") != "technical":
+    if previous.get("visuals") in (True, 2) and saved["spec"].get("profile") != "technical":
         require(False, "FULL_REBUILD_REQUIRED", "visuals")
     old = compute(saved["spec"], saved["versions"])
     # Text-only merging cannot move slide highlights, replace a diagram or

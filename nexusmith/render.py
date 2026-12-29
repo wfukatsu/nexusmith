@@ -231,7 +231,7 @@ def pages(spec, report):
     )
 
 
-def deck(path, spec, report, *, visual=True, prior_design=False):
+def deck(path, spec, report, *, visual=True, prior_design=False, overview=True):
     accent = report.get("template", {}).get("accent", TEAL)
     book = Presentation()
     book.slide_width, book.slide_height = Inches(13.333), Inches(7.5)
@@ -266,15 +266,18 @@ def deck(path, spec, report, *, visual=True, prior_design=False):
     for number, (section, title, content) in enumerate(pages(spec, report), 1):
         slide = book.slides.add_slide(book.slide_layouts[6])
         prefix = f"page-{number}."
+        show_summary = (section == "Decision summary" and visual and overview and not prior_design
+                        and spec.get("profile") != "technical")
         box(prefix + "accent", .75, .37, .08, .45, accent)
         box(prefix + "rule", .75, 6.85, 11.82, .012, "C3D8D8")
         label(
-            prefix + "section", f"{number:02d}     /     {section}", 1, 0.4, 9.6, 0.36, 14, accent, True
+            prefix + "section", f"{number:02d}     /     {section}", 1, 0.4,
+            5.96 if show_summary else 9.6, 0.36, 14, accent, True
         )
         title_size = 29 if width(title) <= 48 else 21 if width(title) <= 90 else 14
         label(prefix + "title", title, 0.74, 0.91, 11.95, 0.95, title_size, INK, True)
         if visual and illustrate(spec, report, section, content, prefix, box, label, accent,
-                                 prior_design=prior_design):
+                                 prior_design=prior_design, overview=overview):
             content = []
         for i, (key, title, body) in enumerate(content):
             y = 2.12 + i * 1.51

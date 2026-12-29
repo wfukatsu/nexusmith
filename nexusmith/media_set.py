@@ -86,7 +86,7 @@ def configure(commands):
     cmd.set_defaults(handler=run)
 
 
-def elements(spec, report, revision, *, formula_links=True, prior_design=False):
+def elements(spec, report, revision, *, formula_links=True, prior_design=False, overview=True):
     snapshot = ledger(spec, report, revision, media=True, formula_links=formula_links)
     entries = snapshot["entries"]
     rows = report["rows"]
@@ -125,7 +125,8 @@ def elements(spec, report, revision, *, formula_links=True, prior_design=False):
         links[f"flow.drawio#n{i}"] = {"refs": [flow_refs[i]], "content": digest(node)}
         if i:
             links[f"flow.drawio#e{i}"] = {"refs": flow_refs[i - 1:i + 1], "content": digest([i - 1, i])}
-    for name, (_, shape) in graphics(deck(None, spec, report, prior_design=prior_design)).items():
+    presentation = deck(None, spec, report, prior_design=prior_design, overview=overview)
+    for name, (_, shape) in graphics(presentation).items():
         metadata = decode(shape._element.nvSpPr.cNvPr.get("descr"))
         basis = [item["ref"].split("@")[0] for item in metadata["basis"]]
         locator = "proposal.pptx#" + name
@@ -182,6 +183,7 @@ def review_files(workspace, state):
     links = elements(
         state["brief"], result(state), state["content_rev"], formula_links=has_formula_links(state["bundle"]),
         prior_design=state["bundle"].get("visuals") is True,
+        overview=state["bundle"].get("visuals") == 3,
     )
     files["elements.json"] = encoded(links)
     files["media-index.json"] = encoded({
