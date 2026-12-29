@@ -5,6 +5,62 @@
   ],
   "date": "2026-12-30",
   "fictional": true,
+  "human_ratings": {
+    "by_study": {
+      "library": {
+        "bulk": 7,
+        "individual": 5,
+        "individually_compared": 0,
+        "pairs": 6,
+        "recorded": 12
+      },
+      "archive": {
+        "bulk": 4,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 2,
+        "recorded": 4
+      },
+      "permit": {
+        "bulk": 4,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 2,
+        "recorded": 4
+      },
+      "dispatch": {
+        "bulk": 100,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 50,
+        "recorded": 100
+      },
+      "workshop": {
+        "bulk": 48,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 24,
+        "recorded": 48
+      },
+      "shift": {
+        "bulk": 20,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 10,
+        "recorded": 20
+      }
+    },
+    "totals": {
+      "bulk": 183,
+      "individual": 5,
+      "individually_compared": 0,
+      "pairs": 94,
+      "recorded": 188
+    },
+    "all_dimensions_at_maximum": 188,
+    "critical_omissions_reported": 0,
+    "regression_assessed": false
+  },
   "individual_comparisons_at_first_check": {
     "additional": {
       "compared": 0,
