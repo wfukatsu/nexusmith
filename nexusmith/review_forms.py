@@ -180,17 +180,26 @@ def score_page(path, case, rubric, answers, guides, fingerprints):
 <label>Resume from a downloaded file<input id="resume" type="file" accept=".json"></label>
 """,
         {"case": case, "rubric": rubric, "answers": answers, "guides": guides, "fingerprints": fingerprints},
-        """
+        r"""
 const ids = Object.keys(data.answers), scores = Object.create(null), form = byId("score");
 let index = 0;
+function displayValue(value) {
+  if (Array.isArray(value) && value.every(v => typeof v === "string")) return value.join(", ");
+  return value !== null && typeof value === "object" ? JSON.stringify(value, null, 2) : value;
+}
 function render(id, obj) {
   const box = byId(id);
   box.replaceChildren();
   for (const [key, text] of Object.entries(obj)) {
     const label = document.createElement("small"), paragraph = document.createElement("p");
     label.textContent = key.replaceAll("_"," ").toUpperCase();
-    paragraph.textContent = Array.isArray(text) ? text.join(", ") : text;
-    box.append(label, paragraph);
+    paragraph.textContent = displayValue(text);
+    if (text && typeof text === "object" && !Array.isArray(text)) {
+      const details = document.createElement("details"), title = document.createElement("summary");
+      title.append(label);
+      details.append(title, paragraph);
+      box.append(details);
+    } else box.append(label, paragraph);
   }
 }
 render("sources", data.case);
@@ -227,10 +236,14 @@ byId("pending").onclick = () => {
   show(index);
   message("All answers recorded. Download your scores.");
 };
+function validReviewer(name) {
+  return typeof name==="string" && name.trim() && [...name].length<=100 &&
+    !/[\p{C}\p{Z}]/u.test(name.replaceAll(" ","").replaceAll("\u3000",""));
+}
 form.onsubmit = event => {
   event.preventDefault();
   const key = ids[index], reviewer = form.elements.reviewer.value.trim();
-  if (!reviewer) return message("Enter your reviewer identifier.");
+  if (!validReviewer(reviewer)) return message("Enter your reviewer identifier using printable characters.");
   const entry = {reviewer, review_method:"individual", critical:form.elements.critical.value==="true",
                  answer_digest:data.fingerprints[key]};
   for (const k of data.rubric) entry[k] = Number(form.elements[k].value);
@@ -238,19 +251,24 @@ form.onsubmit = event => {
   byId("pending").click();
 };
 byId("download").onclick = () => save("ratings.json",scores);
+const fields = [...data.rubric,"reviewer","review_method","critical","answer_digest"];
+function validEntry(key, row) {
+  return ids.includes(key) && row && typeof row==="object" && !Array.isArray(row) &&
+    Object.keys(row).length===fields.length && fields.every(k=>Object.hasOwn(row,k)) &&
+    row.answer_digest===data.fingerprints[key] && row.review_method==="individual" &&
+    validReviewer(row.reviewer) &&
+    typeof row.critical==="boolean" && data.rubric.every(k=>[0,1,2].includes(row[k])) &&
+    (!scores[key] || fields.every(k=>scores[key][k]===row[k]));
+}
 byId("resume").onchange = async event => {
   try {
     const incoming = JSON.parse(await event.target.files[0].text());
     if (!incoming || typeof incoming!=="object" || Array.isArray(incoming)) throw Error();
-    for (const [key,r] of Object.entries(incoming)) {
-      if (!ids.includes(key) || r.answer_digest !== data.fingerprints[key] ||
-          typeof r.reviewer!=="string" || !r.reviewer.trim() || typeof r.critical!=="boolean" ||
-          data.rubric.some(k=>![0,1,2].includes(r[k])) ||
-          (scores[key] && JSON.stringify(scores[key])!==JSON.stringify(r))) throw Error();
-    }
+    for (const [key,r] of Object.entries(incoming)) if (!validEntry(key,r)) throw Error();
     Object.assign(scores,incoming);
     show(Math.max(0,ids.findIndex(id=>!scores[id])));
   } catch { message("Invalid, conflicting or stale scores. Nothing imported."); }
+  finally { event.target.value = ""; }
 };
 show(0);
 """,

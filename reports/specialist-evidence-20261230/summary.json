@@ -1,0 +1,685 @@
+{
+  "adopted": [
+    "R03@3",
+    "U06@4"
+  ],
+  "date": "2026-12-30",
+  "fictional": true,
+  "human_ratings": {
+    "by_study": {
+      "library": {
+        "bulk": 7,
+        "individual": 5,
+        "individually_compared": 0,
+        "pairs": 6,
+        "recorded": 12
+      },
+      "archive": {
+        "bulk": 4,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 2,
+        "recorded": 4
+      },
+      "permit": {
+        "bulk": 4,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 2,
+        "recorded": 4
+      },
+      "dispatch": {
+        "bulk": 100,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 50,
+        "recorded": 100
+      },
+      "workshop": {
+        "bulk": 48,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 24,
+        "recorded": 48
+      },
+      "shift": {
+        "bulk": 20,
+        "individual": 0,
+        "individually_compared": 0,
+        "pairs": 10,
+        "recorded": 20
+      }
+    },
+    "totals": {
+      "bulk": 183,
+      "individual": 5,
+      "individually_compared": 0,
+      "pairs": 94,
+      "recorded": 188
+    },
+    "all_dimensions_at_maximum": 188,
+    "critical_omissions_reported": 0,
+    "regression_assessed": false
+  },
+  "individual_comparisons_at_first_check": {
+    "additional": {
+      "compared": 0,
+      "individual_ratings": 0,
+      "pairs": 34
+    },
+    "previous": {
+      "compared": 0,
+      "individual_ratings": 1,
+      "pairs": 60
+    }
+  },
+  "new_studies": {
+    "shift": {
+      "answers": 20,
+      "assessments": 80,
+      "by_revised_role": {
+        "AD07": {
+          "gained": 0,
+          "lost": 1,
+          "neither": 0,
+          "retained": 1
+        },
+        "C05": {
+          "gained": 0,
+          "lost": 1,
+          "neither": 0,
+          "retained": 1
+        },
+        "R03": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 2
+        },
+        "U04": {
+          "gained": 0,
+          "lost": 1,
+          "neither": 1,
+          "retained": 0
+        },
+        "U06": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        }
+      },
+      "fictional": true,
+      "human_reviews": 0,
+      "paired_changes": {
+        "revised": {
+          "gained": 1,
+          "lost": 3,
+          "neither": 1,
+          "retained": 5
+        },
+        "unchanged": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 0
+        }
+      },
+      "protocol": "v1:sha256:d035dd79a60c3821bc4e7770a26d5e5b922d95ed35dfb3a10e5442a959f65f52",
+      "revised": {
+        "baseline": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 9,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 1
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 8,
+            "critical": 0,
+            "other_host_only": 1,
+            "same_host_only": 1
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 1
+          },
+          "stable_pass": 8
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 8,
+            "critical": 1,
+            "other_host_only": 0,
+            "same_host_only": 2
+          },
+          "repeat": {
+            "both_fail": 1,
+            "both_pass": 6,
+            "critical": 0,
+            "other_host_only": 1,
+            "same_host_only": 2
+          },
+          "repeat_changes": {
+            "claude": 1,
+            "codex": 2
+          },
+          "stable_pass": 6
+        },
+        "pairs": 10
+      },
+      "unchanged": {
+        "baseline": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 0
+          },
+          "stable_pass": 0
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 0
+          },
+          "stable_pass": 0
+        },
+        "pairs": 0
+      },
+      "usage": {
+        "attempts": 36,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 538449,
+        "worker_ms": 512053
+      }
+    },
+    "workshop": {
+      "answers": 48,
+      "assessments": 192,
+      "by_revised_role": {
+        "AD03": {
+          "gained": 0,
+          "lost": 1,
+          "neither": 1,
+          "retained": 0
+        },
+        "AD07": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 1,
+          "retained": 0
+        },
+        "AD09": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 2,
+          "retained": 0
+        },
+        "B06": {
+          "gained": 1,
+          "lost": 1,
+          "neither": 0,
+          "retained": 0
+        },
+        "C05": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 1,
+          "retained": 0
+        },
+        "D09": {
+          "gained": 1,
+          "lost": 1,
+          "neither": 0,
+          "retained": 0
+        },
+        "F10": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 2
+        },
+        "O01": {
+          "gained": 0,
+          "lost": 2,
+          "neither": 0,
+          "retained": 0
+        },
+        "R03": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        },
+        "S01": {
+          "gained": 0,
+          "lost": 2,
+          "neither": 0,
+          "retained": 0
+        },
+        "U04": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 1,
+          "retained": 0
+        },
+        "U06": {
+          "gained": 1,
+          "lost": 0,
+          "neither": 0,
+          "retained": 1
+        }
+      },
+      "fictional": true,
+      "human_reviews": 0,
+      "paired_changes": {
+        "revised": {
+          "gained": 7,
+          "lost": 7,
+          "neither": 6,
+          "retained": 4
+        },
+        "unchanged": {
+          "gained": 0,
+          "lost": 0,
+          "neither": 0,
+          "retained": 0
+        }
+      },
+      "protocol": "v1:sha256:38fd76389470d2c96fbd3a2e40ec0428d2b6d87b48f8b607789728abf82921f9",
+      "revised": {
+        "baseline": {
+          "first": {
+            "both_fail": 2,
+            "both_pass": 14,
+            "critical": 4,
+            "other_host_only": 3,
+            "same_host_only": 5
+          },
+          "repeat": {
+            "both_fail": 3,
+            "both_pass": 14,
+            "critical": 6,
+            "other_host_only": 2,
+            "same_host_only": 5
+          },
+          "repeat_changes": {
+            "claude": 4,
+            "codex": 5
+          },
+          "stable_pass": 11
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 5,
+            "both_pass": 13,
+            "critical": 3,
+            "other_host_only": 2,
+            "same_host_only": 4
+          },
+          "repeat": {
+            "both_fail": 2,
+            "both_pass": 15,
+            "critical": 5,
+            "other_host_only": 4,
+            "same_host_only": 3
+          },
+          "repeat_changes": {
+            "claude": 4,
+            "codex": 5
+          },
+          "stable_pass": 11
+        },
+        "pairs": 24
+      },
+      "unchanged": {
+        "baseline": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 0
+          },
+          "stable_pass": 0
+        },
+        "candidate": {
+          "first": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat": {
+            "both_fail": 0,
+            "both_pass": 0,
+            "critical": 0,
+            "other_host_only": 0,
+            "same_host_only": 0
+          },
+          "repeat_changes": {
+            "claude": 0,
+            "codex": 0
+          },
+          "stable_pass": 0
+        },
+        "pairs": 0
+      },
+      "usage": {
+        "attempts": 72,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1189098,
+        "worker_ms": 1267608
+      }
+    }
+  },
+  "release_scans": [
+    {
+      "created": "2026-12-30T00:59:33.535769+09:00",
+      "distribution": "held",
+      "findings": [
+        {
+          "FixedVersion": null,
+          "InstalledVersion": "13.0.0",
+          "PkgName": "pillow",
+          "Severity": "MEDIUM",
+          "VulnerabilityID": "CVE-2026-137940"
+        }
+      ],
+      "mit_notice_verified": true,
+      "package_count": 18,
+      "png_round_trip": true,
+      "python": "3.11.15",
+      "sbom_sha256": "c00f004e7ae566fc672efe2ff3d568386b3fcdc8fd0c55ee921af83b5d22c77a",
+      "sha256": "0ce6f71699d9981ec98a33d6616efc7eac33f81f489f3763c1a0267a3233975a",
+      "tiers": {
+        "customer_trial": "held",
+        "fictional": "allowed",
+        "internal": "held"
+      },
+      "tool": "Trivy 0.72.0",
+      "wheel_sha256": "1bb477817b09379ae2beb7a01259708b5c4fba0a0957b8c9fa87800bc5220f49"
+    },
+    {
+      "created": "2026-12-30T00:59:36.195463+09:00",
+      "distribution": "held",
+      "findings": [
+        {
+          "FixedVersion": null,
+          "InstalledVersion": "13.0.0",
+          "PkgName": "pillow",
+          "Severity": "MEDIUM",
+          "VulnerabilityID": "CVE-2026-137940"
+        }
+      ],
+      "mit_notice_verified": true,
+      "package_count": 18,
+      "png_round_trip": true,
+      "python": "3.14.7",
+      "sbom_sha256": "c00f004e7ae566fc672efe2ff3d568386b3fcdc8fd0c55ee921af83b5d22c77a",
+      "sha256": "0ce6f71699d9981ec98a33d6616efc7eac33f81f489f3763c1a0267a3233975a",
+      "tiers": {
+        "customer_trial": "held",
+        "fictional": "allowed",
+        "internal": "held"
+      },
+      "tool": "Trivy 0.72.0",
+      "wheel_sha256": "1bb477817b09379ae2beb7a01259708b5c4fba0a0957b8c9fa87800bc5220f49"
+    }
+  ],
+  "source_checks": {
+    "archive": {
+      "baseline": {
+        "critical": 2,
+        "passed": 0
+      },
+      "candidate": {
+        "critical": 1,
+        "passed": 0
+      },
+      "declines_by_dimension": {
+        "accuracy": 0,
+        "challenge": 0,
+        "evidence": 0,
+        "scope": 0
+      },
+      "fictional": true,
+      "gained": 0,
+      "human_reviews": 0,
+      "lost": 0,
+      "machine_reviews": 4,
+      "masked_only_quotes": 0,
+      "pairs": 2,
+      "protocol": "v1:sha256:8228160a5e9aee04e8652c92ad40d3ea562d1c421ad280ce26e65acc13436954",
+      "usage": {
+        "attempts": 4,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 83382,
+        "worker_ms": 31827
+      },
+      "verified_quotes": 4
+    },
+    "dispatch": {
+      "baseline": {
+        "critical": 6,
+        "passed": 31
+      },
+      "candidate": {
+        "critical": 3,
+        "passed": 32
+      },
+      "declines_by_dimension": {
+        "accuracy": 11,
+        "challenge": 0,
+        "evidence": 11,
+        "scope": 1
+      },
+      "fictional": true,
+      "gained": 12,
+      "human_reviews": 0,
+      "lost": 11,
+      "machine_reviews": 100,
+      "masked_only_quotes": 0,
+      "pairs": 50,
+      "protocol": "v1:sha256:6804f80174d4c77b4d70c696c00ac66adfb8225a38a9ea0c95a854e724e63d48",
+      "usage": {
+        "attempts": 12,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 335782,
+        "worker_ms": 295776
+      },
+      "verified_quotes": 100
+    },
+    "library": {
+      "baseline": {
+        "critical": 3,
+        "passed": 1
+      },
+      "candidate": {
+        "critical": 0,
+        "passed": 3
+      },
+      "declines_by_dimension": {
+        "accuracy": 0,
+        "challenge": 0,
+        "evidence": 0,
+        "scope": 0
+      },
+      "fictional": true,
+      "gained": 2,
+      "human_reviews": 0,
+      "lost": 0,
+      "machine_reviews": 12,
+      "masked_only_quotes": 0,
+      "pairs": 6,
+      "protocol": "v1:sha256:a4bdd71641ce3adc4a5c931091874021b5b68a9c0a646d765ee8a9eca8259886",
+      "usage": {
+        "attempts": 4,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 92590,
+        "worker_ms": 55976
+      },
+      "verified_quotes": 12
+    },
+    "permit": {
+      "baseline": {
+        "critical": 1,
+        "passed": 1
+      },
+      "candidate": {
+        "critical": 0,
+        "passed": 1
+      },
+      "declines_by_dimension": {
+        "accuracy": 1,
+        "challenge": 0,
+        "evidence": 1,
+        "scope": 0
+      },
+      "fictional": true,
+      "gained": 1,
+      "human_reviews": 0,
+      "lost": 1,
+      "machine_reviews": 4,
+      "masked_only_quotes": 0,
+      "pairs": 2,
+      "protocol": "v1:sha256:7add99156d5c27bce63a0fce855463baf920a3b9a3640de0cd05fd5a566363f2",
+      "usage": {
+        "attempts": 4,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 84146,
+        "worker_ms": 33780
+      },
+      "verified_quotes": 4
+    },
+    "shift": {
+      "baseline": {
+        "critical": 0,
+        "passed": 7
+      },
+      "candidate": {
+        "critical": 1,
+        "passed": 7
+      },
+      "declines_by_dimension": {
+        "accuracy": 2,
+        "challenge": 0,
+        "evidence": 2,
+        "scope": 1
+      },
+      "fictional": true,
+      "gained": 2,
+      "human_reviews": 0,
+      "lost": 2,
+      "machine_reviews": 20,
+      "masked_only_quotes": 0,
+      "pairs": 10,
+      "protocol": "v1:sha256:d035dd79a60c3821bc4e7770a26d5e5b922d95ed35dfb3a10e5442a959f65f52",
+      "usage": {
+        "attempts": 4,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 95423,
+        "worker_ms": 73015
+      },
+      "verified_quotes": 20
+    },
+    "workshop": {
+      "baseline": {
+        "critical": 3,
+        "passed": 19
+      },
+      "candidate": {
+        "critical": 7,
+        "passed": 10
+      },
+      "declines_by_dimension": {
+        "accuracy": 10,
+        "challenge": 0,
+        "evidence": 10,
+        "scope": 0
+      },
+      "fictional": true,
+      "gained": 1,
+      "human_reviews": 0,
+      "lost": 10,
+      "machine_reviews": 48,
+      "masked_only_quotes": 1,
+      "pairs": 24,
+      "protocol": "v1:sha256:38fd76389470d2c96fbd3a2e40ec0428d2b6d87b48f8b607789728abf82921f9",
+      "usage": {
+        "attempts": 6,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 168452,
+        "worker_ms": 144210
+      },
+      "verified_quotes": 48
+    }
+  },
+  "usage": {
+    "attempts": 142,
+    "errors": 0,
+    "invoice_yen": null,
+    "matched_invoices": 0,
+    "missing_usage": 0,
+    "tokens": 2587322,
+    "worker_ms": 2414245
+  }
+}

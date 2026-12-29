@@ -561,6 +561,17 @@ DECISION_RIGHTS = {
     ),
 }
 
+RECORD_SCOPE = {
+    "R03": (
+        "Trace a missing vote separately from the approval status. Verify who holds authority, "
+        "whether that vote is necessary and whether an alternative authorization exists."
+    ),
+    "U06": (
+        "A successful build alone establishes neither inclusion nor exclusion of accessibility "
+        "checks. Ask for the test inventory and results by task and assistive technology."
+    ),
+}
+
 VERSION_TWO = {
     "A04", "A07", "AD01", "AD06", "AD07", "AD08", "B01", "B03",
     "D03", "D04", "D05", "D07", "D09", "D10", "D11", "D12", "D13", "F02", "F10",
@@ -600,7 +611,7 @@ def playbook(role):
         version += 1
     refinements = [
         group[role]
-        for group in (EVIDENCE_BOUNDARIES, TEST_SCOPE, DECISION_RIGHTS)
+        for group in (EVIDENCE_BOUNDARIES, TEST_SCOPE, DECISION_RIGHTS, RECORD_SCOPE)
         if role in group
     ]
     version += len(refinements)

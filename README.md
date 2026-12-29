@@ -66,6 +66,7 @@ case_dir="$(mktemp -d)/maintenance"
 
 | 文書 | 読みどころ |
 |---|---|
+| [専門家12役の改訂案と原典の照合](./reports/specialist-evidence-20261230/README.md) | 保存済み120回答を確認。架空の2案件で追試し、出典管理とアクセシビリティの手順を改訂 |
 | [専門家3役の再検証と、繰越契約の判断訂正](./reports/specialist-recheck-20261229/README.md) | 根拠の読み違いが残った役の手順を改訂。モデル自身の誤判定を、同じ初回案から3条件で再検討 |
 | [請求システムのAI試行と配布前検査](./reports/billing-pilot-20261229/README.md) | 専門家3役の新旧比較、見積訂正で提言が変わる条件、配布を保留した理由 |
 | [GitHub・Boxの権限変更の模擬試験](./reports/provider-rehearsal-20261229/README.md) | 追加アカウントを使わずに、権限取消時の保留、再認可、見積訂正後の再制作を検証 |
