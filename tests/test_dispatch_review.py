@@ -95,6 +95,66 @@ class Transfer(unittest.TestCase):
             study.execute(self.folder, study.followup_protocol(study.LIBRARY))
 
     @patch("tests.dispatch_review.Host")
+    def test_workshop_changes_only_the_selected_roles_and_preserves_replay(self, host):
+        host.return_value.structured.side_effect = respond
+        plan = study.followup_protocol(study.WORKSHOP_CASE)
+        self.assertEqual(
+            plan["baseline"], study.followup_protocol(study.PERMIT_CASE)["candidate"]
+        )
+        self.assertEqual(digest(plan["baseline"]), study.PERMIT_BASELINE)
+        self.assertEqual(
+            set(plan["roles"]),
+            {
+                "AD03",
+                "AD07",
+                "AD09",
+                "B06",
+                "C05",
+                "D09",
+                "F10",
+                "O01",
+                "R03",
+                "S01",
+                "U04",
+                "U06",
+            },
+        )
+        for role in plan["roles"]:
+            old = plan["baseline"][role]
+            new = plan["candidate"][role]
+            self.assertEqual(
+                int(new["id"].split("@")[1]), int(old["id"].split("@")[1]) + 1
+            )
+            self.assertEqual(
+                new["procedure"], old["procedure"] + " " + study.WORKSHOP_DRAFTS[role]
+            )
+        result = study.execute(self.folder, plan, live=True)
+        self.assertEqual((result["answers"], result["assessments"]), (48, 192))
+        host.reset_mock()
+        self.assertEqual(study.execute(self.folder, plan), result)
+        forged = deepcopy(plan)
+        forged["case"]["M3"] = "Other observations."
+        with self.assertRaisesRegex(Problem, "STUDY_PROTOCOL_CHANGED"):
+            study.execute(self.folder, forged, live=True)
+        host.assert_not_called()
+
+    @patch("tests.dispatch_review.Host")
+    def test_shift_study_preserves_drafts_outside_production(self, host):
+        host.return_value.structured.side_effect = respond
+        plan = study.followup_protocol(study.SHIFT_CASE)
+        workshop = study.followup_protocol(study.WORKSHOP_CASE)
+        self.assertEqual(plan["roles"], ["AD07", "C05", "R03", "U04", "U06"])
+        self.assertEqual(plan["baseline"], workshop["baseline"])
+        for role in plan["roles"]:
+            self.assertEqual(plan["candidate"][role], workshop["candidate"][role])
+        self.assertEqual(catalogue(), study.draft_guides(["R03", "U06"]))
+        result = study.execute(self.folder, plan, live=True)
+        self.assertEqual((result["answers"], result["assessments"]), (20, 80))
+        host.reset_mock()
+        self.assertEqual(study.execute(self.folder, plan), result)
+        host.assert_not_called()
+
+    @patch("tests.dispatch_review.Host")
     def test_lending_case_preserves_history_and_blinds_all_four_answers_per_role(
         self, host
     ):
@@ -103,7 +163,7 @@ class Transfer(unittest.TestCase):
         self.assertEqual(digest(plan["baseline"]), study.TRIAL_BASELINE)
         self.assertEqual(plan["roles"], ["A05", "D09", "S04"])
         self.assertEqual(
-            {r for r, g in catalogue().items() if plan["baseline"][r] != g},
+            {r for r, g in study.library_guides().items() if plan["baseline"][r] != g},
             set(plan["roles"]),
         )
         result = study.execute(self.folder, plan, live=True)
@@ -199,6 +259,7 @@ class Transfer(unittest.TestCase):
         key, value = entries.popitem()
         partial = check()
         self.assertEqual((partial["compared"], partial["pending_pairs"]), (49, 1))
+        self.assertEqual(partial["partially_reviewed_pairs"], 1)
         self.assertFalse(partial["passed"])
         entries[key] = dict(value, review_method="batch")
         with self.assertRaisesRegex(Problem, "INVALID_INDIVIDUAL_RATING"):
@@ -213,6 +274,44 @@ class Transfer(unittest.TestCase):
             row["critical"] = True
         self.assertEqual(check()["failed_candidates"], 50)
         host.assert_not_called()
+
+    def test_decline_dimensions_count_matched_pairs_only(self):
+        plan = study.followup_protocol(study.PERMIT_CASE)
+        records = {
+            k: {"role": "D09", "answer": {"finding": k}}
+            for k in ("old", "new", "other_old", "other_new")
+        }
+        pairs = {("D09", "a"): ("old", "new"), ("D09", "b"): ("other_old", "other_new")}
+        pack = self.folder.parent / "grades"
+        study.individual_review(plan, records, pairs, pack=pack)
+        page = (pack / "review.html").read_text()
+        data = decode(page.split('id="payload">')[1].split("</script>")[0].encode())
+        entries = {}
+        for alias, row in data["answers"].items():
+            label = row["answer"]["finding"]
+            if label == "other_old":
+                continue
+            entries[alias] = dict(
+                **dict.fromkeys(RUBRIC, 2),
+                reviewer="fixture",
+                review_method="individual",
+                critical=label.endswith("new"),
+                answer_digest=data["fingerprints"][alias],
+            )
+            if label.endswith("new"):
+                entries[alias].update(evidence=1, scope=0)
+        path = pack / "ratings.json"
+        path.write_bytes(encoded(entries))
+        report = study.individual_review(plan, records, pairs, ratings=path)
+        self.assertEqual(report["compared"], 1)
+        self.assertEqual(report["declines"], 1)
+        self.assertEqual(
+            report["declines_by_dimension"],
+            {"accuracy": 0, "scope": 1, "challenge": 0, "evidence": 1},
+        )
+        self.assertEqual(report["new_critical_omissions"], 1)
+        self.assertEqual(report["failed_candidates"], 1)
+        self.assertFalse(report["passed"])
 
     def test_scope_and_grading_drift_stay_separate(self):
         good = {**dict.fromkeys(RUBRIC, 2), "critical": False}

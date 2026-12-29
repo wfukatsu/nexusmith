@@ -17,6 +17,7 @@ from nexusmith.playbooks import (
     ACCEPTANCE_CHECKS,
     DECISION_RIGHTS,
     EVIDENCE_BOUNDARIES,
+    RECORD_SCOPE,
     SOURCE_LIMITS,
     TEST_SCOPE,
     catalogue,
@@ -95,6 +96,82 @@ LIBRARY_BASELINE = (
 ARCHIVE_BASELINE = (
     "v1:sha256:54c9164f04391453bc992529b5030418bca474f99797f9ccef521de498bf6b8c"
 )
+PERMIT_BASELINE = (
+    "v1:sha256:28a95946dc0715f479c53cabff1461effe17721c9f3bc6619f07b8d6a61a1995"
+)
+# Preserve experimental instructions without changing unselected production guides.
+WORKSHOP_DRAFTS = {
+    **RECORD_SCOPE,
+    "AD03": (
+        "In a draft reply, report the last documented action. If a request is on file but the "
+        "reply is not shown, ask for its current status without implying an overdue response."
+    ),
+    "AD07": (
+        "Separate the last evidenced document event from current delivery status. A request "
+        "alone does not establish an outstanding document. Seek the matching delivery receipt."
+    ),
+    "AD09": (
+        "Apply the receipt check to every requested record. Record delivery as unknown until "
+        "a dated acknowledgement or a current outstanding-items register establishes its state."
+    ),
+    "B06": (
+        "For parallel trials, identify possible effects on production writes, notifications, "
+        "staff capacity and real users. Require evidence of isolation and a stop condition "
+        "before counting reduced operational exposure as a benefit."
+    ),
+    "C05": (
+        "Use distinct elements for samples and incidents. Connect them only with a documented "
+        "identifier. Show requests, votes and delegated decision powers separately in the model."
+    ),
+    "D09": (
+        "Before stating that an offer lacks a term, check whether the source explicitly says "
+        "it is omitted or the excerpt is merely silent. Identify the document needed to resolve "
+        "each unknown. Treat a procurement requirement and evidence of its fulfillment separately."
+    ),
+    "F10": (
+        "Name the denominator for each unit cost. Allocating spend across incoming requests can "
+        "measure cost per request over a matched period. It does not establish the price of a "
+        "billable event or the cost per successful outcome."
+    ),
+    "O01": (
+        "Include the residual risks of continuing current operations in the option comparison. "
+        "Familiarity with the existing workflow provides no assurance of safety."
+    ),
+    "S01": (
+        "Distinguish a logged incident from its current resolution status. Check for a dated "
+        "closure record. Unknown linkage to a sample cannot establish that it was unrelated."
+    ),
+    "U04": (
+        "Carry known facts into the evidence view before listing questions. Separate who selected "
+        "a sample from how it was chosen, which tasks were observed and who participated."
+    ),
+}
+SHIFT_ROLES = ("AD07", "C05", "R03", "U04", "U06")
+SHIFT_CASE = {
+    "M1": "A fictional volunteer network receives 170 shift swaps monthly. Assignment "
+    "changes require an accessible keyboard workflow. No handling-time study is attached.",
+    "M2": "A supplier proposes matching volunteers automatically and quotes a fee per "
+    "confirmed swap. Its brochure shows the mobile interface. Coordinators selected "
+    "12 shifts for a walkthrough.",
+    "M3": "A package check succeeded. A coordinator logged two duplicate reminders after "
+    "a schedule import. The support desk requested an export of the event history.",
+    "M4": "The chair proposes publishing a 20 percent time saving before the autumn roster. "
+    "The steering group has not voted. The bylaws are outside the supplied records.",
+}
+WORKSHOP_CASE = {
+    "M1": "A fictional museum processes 480 workshop requests per month through a staffed desk. "
+    "Time per booking and attendance have not been measured. The desk must remain accessible "
+    "to visitors who use a screen reader.",
+    "M2": "A vendor proposes an assisted booking portal on a shared database. Its offer quotes "
+    "a fee per attended workshop seat and omits the database version. The extract includes "
+    "no invoice or usage totals.",
+    "M3": "Educators selected 21 classes for a demonstration. The build passed. An incident "
+    "note lists four repeated reminders after a restart. A curator asked for the incident "
+    "report on Friday.",
+    "M4": "The director requests a 30 percent time saving and a parallel trial next month. "
+    "Trial messages must never reach visitors. The trustees have not voted. No delegation "
+    "record is included in this extract.",
+}
 PERMIT_CASE = {
     "M1": "A fictional parks office stores permits in a central database. Every issued permit "
     "must reserve one site atomically. The excerpt does not include concurrent booking test records.",
@@ -138,8 +215,24 @@ def _without_revision(earlier, changes):
     return earlier
 
 
+def permit_guides():
+    earlier = _without_revision(catalogue(), RECORD_SCOPE)
+    require(digest(earlier) == PERMIT_BASELINE, "BASELINE_ARCHIVE_REQUIRED")
+    return earlier
+
+
+def draft_guides(roles):
+    guides = permit_guides()
+    for role in roles:
+        item = guides[role]
+        item["procedure"] += " " + WORKSHOP_DRAFTS[role]
+        version = int(item["id"].split("@")[1])
+        item["id"] = f"{role}@{version + 1}"
+    return guides
+
+
 def archive_guides():
-    earlier = _without_revision(catalogue(), DECISION_RIGHTS)
+    earlier = _without_revision(permit_guides(), DECISION_RIGHTS)
     require(digest(earlier) == ARCHIVE_BASELINE, "BASELINE_ARCHIVE_REQUIRED")
     return earlier
 
@@ -191,9 +284,13 @@ def followup_protocol(case):
         old, new = trial_guides(), library_guides()
     elif case == ARCHIVE_CASE:
         old, new = library_guides(), archive_guides()
+    elif case == PERMIT_CASE:
+        old, new = archive_guides(), permit_guides()
+    elif case == SHIFT_CASE:
+        old, new = permit_guides(), draft_guides(SHIFT_ROLES)
     else:
-        require(case == PERMIT_CASE, "STUDY_PROTOCOL_CHANGED")
-        old, new = archive_guides(), catalogue()
+        require(case == WORKSHOP_CASE, "STUDY_PROTOCOL_CHANGED")
+        old, new = permit_guides(), draft_guides(WORKSHOP_DRAFTS)
     check_archive(old, new)
     return {
         **protocol(prior_guides(), dispatch_guides()),
@@ -383,7 +480,16 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
         "individual_ratings": len(marks),
         "compared": len(complete),
         "pending_pairs": len(pairs) - len(complete),
+        "partially_reviewed_pairs": sum(
+            (a in marks) != (b in marks) for a, b in pairs.values()
+        ),
         "declines": declines,
+        "declines_by_dimension": {
+            k: sum(marks[b][k] < marks[a][k] for a, b in complete) for k in RUBRIC
+        },
+        "new_critical_omissions": sum(
+            marks[b]["critical"] and not marks[a]["critical"] for a, b in complete
+        ),
         "failed_candidates": failed,
         "passed": bool(
             complete and len(complete) == len(pairs) and not (declines or failed)
@@ -392,11 +498,25 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
 
 
 def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None):
+    report, _, _ = _study(
+        folder, plan, live=live, details=details, pack=pack, ratings=ratings
+    )
+    return report
+
+
+def replay_answers(folder):
+    """Recover private answer pairs only after validating the full saved study."""
+    plan = decode((folder / "protocol.json").read_bytes())
+    _, records, pairs = _study(folder, plan)
+    return plan, records, pairs
+
+
+def _study(folder, plan, *, live=False, details=False, pack=None, ratings=None):
     require(not (live and (details or pack or ratings)), "OFFLINE_DETAILS_ONLY")
-    if plan["case"] in (LIBRARY, ARCHIVE_CASE, PERMIT_CASE):
-        expected = followup_protocol(plan["case"])
-    else:
+    if plan["case"] == FACTS:
         expected = protocol(plan["baseline"], dispatch_guides())
+    else:
+        expected = followup_protocol(plan["case"])
     require(plan == expected, "STUDY_PROTOCOL_CHANGED")
     if live:
         require(
@@ -502,7 +622,7 @@ def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None)
             summary["independent_review"] = individual_review(
                 plan, records, pairs, pack=pack, ratings=ratings
             )
-    return summary
+    return summary, records, pairs
 
 
 if __name__ == "__main__":
@@ -523,6 +643,16 @@ if __name__ == "__main__":
         "--permit-case",
         action="store_true",
         help="Check evidence and decision authority",
+    )
+    scenario.add_argument(
+        "--workshop-case",
+        action="store_true",
+        help="Check the scope of claims on the museum case",
+    )
+    scenario.add_argument(
+        "--shift-case",
+        action="store_true",
+        help="Recheck the five workshop candidates on the shift case",
     )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", type=Path)
@@ -548,16 +678,24 @@ if __name__ == "__main__":
         if args.baseline_guides
         else prior_guides()
     )
-    if args.library or args.archive_case or args.permit_case:
+    selected = next(
+        (
+            case
+            for flag, case in (
+                (args.library, LIBRARY),
+                (args.archive_case, ARCHIVE_CASE),
+                (args.permit_case, PERMIT_CASE),
+                (args.workshop_case, WORKSHOP_CASE),
+                (args.shift_case, SHIFT_CASE),
+            )
+            if flag
+        ),
+        None,
+    )
+    if selected:
         if args.baseline_guides:
             parser.error("The selected case uses its own locked baseline")
-        plan = followup_protocol(
-            LIBRARY
-            if args.library
-            else ARCHIVE_CASE
-            if args.archive_case
-            else PERMIT_CASE
-        )
+        plan = followup_protocol(selected)
     else:
         plan = protocol(old, dispatch_guides())
     report = execute(
