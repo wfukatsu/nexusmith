@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 from nexusmith.brief import Problem, decode, digest, encoded, require
 from nexusmith.discovery import TEXT, choice, many, obj
 from nexusmith.evaluation import RUBRIC, passes, valid_grade
-from nexusmith.playbooks import SOURCE_LIMITS, catalogue
+from nexusmith.playbooks import ACCEPTANCE_CHECKS, SOURCE_LIMITS, catalogue
 from nexusmith.review_forms import score_page
 from nexusmith.specialists import Host
 from tests.advice_metrics import burden
@@ -81,14 +81,23 @@ billable attempts, incident linkage, observed outcomes, proposed controls and ac
 ROUNDS = ("first", "repeat")
 
 
-def prior_guides():
-    """Reconstruct the earlier guide text, then verify it against the archived catalogue."""
-    earlier = catalogue()
-    for role, wording in SOURCE_LIMITS.items():
+def _without_revision(earlier, changes):
+    for role, wording in changes.items():
         entry = earlier[role]
         entry["procedure"] = entry["procedure"].removesuffix(" " + wording)
         version = int(entry["id"].split("@")[1])
         entry["id"] = f"{role}@{version - 1}"
+    return earlier
+
+
+def dispatch_guides():
+    """Pin the original dispatch comparison independently of later trial changes."""
+    return _without_revision(catalogue(), ACCEPTANCE_CHECKS)
+
+
+def prior_guides():
+    """Reconstruct the earlier guide text, then verify it against the archived catalogue."""
+    earlier = _without_revision(dispatch_guides(), SOURCE_LIMITS)
     require(digest(earlier) == BASELINE, "BASELINE_ARCHIVE_REQUIRED")
     return earlier
 
@@ -286,7 +295,7 @@ def individual_review(plan, records, pairs, *, pack=None, ratings=None):
 
 def execute(folder, plan, *, live=False, details=False, pack=None, ratings=None):
     require(not (live and (details or pack or ratings)), "OFFLINE_DETAILS_ONLY")
-    require(plan == protocol(plan["baseline"], catalogue()), "STUDY_PROTOCOL_CHANGED")
+    require(plan == protocol(plan["baseline"], dispatch_guides()), "STUDY_PROTOCOL_CHANGED")
     if live:
         require(
             not os.environ.get("NEXUSMITH_AUTHORITY"),
@@ -416,7 +425,7 @@ if __name__ == "__main__":
         if args.baseline_guides
         else prior_guides()
     )
-    plan = protocol(old, catalogue())
+    plan = protocol(old, dispatch_guides())
     report = execute(
         args.check or args.out,
         plan,

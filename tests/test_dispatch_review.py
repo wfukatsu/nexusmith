@@ -41,11 +41,12 @@ class Transfer(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.folder = Path(d.name) / "study"
         self.old = study.prior_guides()
-        self.plan = study.protocol(self.old, catalogue())
+        self.plan = study.protocol(self.old, study.dispatch_guides())
 
     def test_only_evidence_specific_prompts_changed(self):
         self.assertEqual(digest(self.old), study.BASELINE)
-        new = catalogue()
+        new = study.dispatch_guides()
+        self.assertEqual({r for r, g in catalogue().items() if new[r] != g}, {"A06", "I03", "S06"})
         self.assertEqual(
             {r for r in self.old if self.old[r] != new[r]}, SOURCE_LIMITS.keys()
         )
