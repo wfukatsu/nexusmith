@@ -109,18 +109,18 @@ def generate(name, case, role, host, guide):
     }
 
 
-def review_jobs(data, guides, answers):
+def review_jobs(data, guides, answers, assessment=ASSESS, hosts=MODELS):
     for name, case in data.items():
-        for reviewer in MODELS:
-            for repeat in range(2):
-                for half in range(2):
+        for reviewer in hosts:
+            for repeat in range(4 // len(hosts)):
+                for half in range(len(hosts)):
                     mapping, entries = {}, {}
                     seed = [name, reviewer, repeat]
                     for i, role in enumerate(
                         sorted(case["roles"], key=lambda r: digest([seed, r]))
                     ):
-                        author = list(MODELS)[
-                            (int(digest([role, seed])[-1], 16) + half) % 2
+                        author = list(hosts)[
+                            (int(digest([role, seed])[-1], 16) + half) % len(hosts)
                         ]
                         alias = f"q{i + 1}"
                         mapping[alias] = (role, author)
@@ -134,7 +134,7 @@ def review_jobs(data, guides, answers):
                             ),
                         }
                     prompt = (
-                        ASSESS
+                        assessment
                         + "\n"
                         + encoded(
                             {
@@ -172,14 +172,14 @@ def facts(case, answer, expected):
     ]
 
 
-def permissions(folder, plan, live, resume):
+def permissions(folder, plan, live, resume, hosts=MODELS):
     if live:
         require(
             not os.environ.get("NEXUSMITH_AUTHORITY"),
             "AUTHORITY_REQUIRED",
             status="denied",
         )
-        for host, model in MODELS.items():
+        for host, model in hosts.items():
             Host(host, model).check()
         if not resume:
             folder.mkdir(mode=0o700)
@@ -197,29 +197,10 @@ def permissions(folder, plan, live, resume):
     )
 
 
-def exercise(folder, *, live=False, resume=False, limit=0, jobs=4, selected=None):
-    require(1 <= jobs <= 6 and (live or not resume), "INVALID_STUDY_OPTIONS")
-    data, guides = cases(), catalogue()
-    if selected is not None:
-        require(selected and set(selected) <= data.keys(), "INVALID_CASE_SELECTION")
-        data = {k: v for k, v in data.items() if k in selected}
-        guides = {r: guides[r] for case in data.values() for r in case["roles"]}
-    plan = protocol(data, guides)
-    required = 2 * len(guides) + 8 * len(data)
-    require(not live or required <= limit <= required + 16, "INVALID_CALL_BUDGET")
-    permissions(folder, plan, live, resume)
-    receipts = {}
+def dispatcher(folder, live, limit, receipts):
+    """Share one call ceiling across all stages and verify restored attempts."""
     guard = Lock()
     attempts = len(list(folder.glob("*.start")))
-    if resume:
-        require(attempts <= limit, "CALL_LIMIT")
-        require(
-            {p.stem for p in folder.glob("*.start")}
-            == {p.stem for p in folder.glob("*.json")} - {"summary", "protocol"},
-            "MISSING_ATTEMPT",
-        )
-        if (folder / "summary.json").exists():
-            return exercise(folder, jobs=jobs, selected=selected)
 
     def read_or_launch(job):
         nonlocal attempts
@@ -258,6 +239,34 @@ def exercise(folder, *, live=False, resume=False, limit=0, jobs=4, selected=None
             if "error" not in row:
                 return row["answer"]
         raise Problem("INVALID_TRIAL")
+
+    return read_or_launch
+
+
+def exercise(folder, *, live=False, resume=False, limit=0, jobs=4, selected=None):
+    require(1 <= jobs <= 6 and (live or not resume), "INVALID_STUDY_OPTIONS")
+    data, guides = cases(), catalogue()
+    if selected is not None:
+        require(selected and set(selected) <= data.keys(), "INVALID_CASE_SELECTION")
+        data = {k: v for k, v in data.items() if k in selected}
+        guides = {r: guides[r] for case in data.values() for r in case["roles"]}
+    plan = protocol(data, guides)
+    required = 2 * len(guides) + 8 * len(data)
+    require(not live or required <= limit <= required + 16, "INVALID_CALL_BUDGET")
+    permissions(folder, plan, live, resume)
+    receipts = {}
+    attempts = len(list(folder.glob("*.start")))
+    if resume:
+        require(attempts <= limit, "CALL_LIMIT")
+        require(
+            {p.stem for p in folder.glob("*.start")}
+            == {p.stem for p in folder.glob("*.json")} - {"summary", "protocol"},
+            "MISSING_ATTEMPT",
+        )
+        if (folder / "summary.json").exists():
+            return exercise(folder, jobs=jobs, selected=selected)
+
+    read_or_launch = dispatcher(folder, live, limit, receipts)
 
     tasks = {}
     for name, case in data.items():

@@ -121,6 +121,8 @@ def parser():
     cmd = commands.add_parser("roles")
     cmd.add_argument("topics", nargs="*")
     cmd.add_argument("--guides", action="store_true")
+    cmd.add_argument("--decision", choices=("retirement", "publication"),
+                     help="Show short decision guides for a specific task")
     cmd = commands.add_parser("evaluate")
     cmd.add_argument("input", type=Path)
     cmd = commands.add_parser("revise", help="Propose a prose correction or offer reselection for human review")
@@ -283,6 +285,11 @@ def execute(args):
     if hasattr(args, "handler"):
         return args.handler(args)
     if name == "roles":
+        if args.decision:
+            from .decision_briefs import DUTIES, decision_guide
+
+            require(args.guides and not args.topics, "INVALID_DECISION_OPTIONS")
+            return {role: decision_guide(role, args.decision) for role in DUTIES[args.decision]}
         if args.guides:
             from .playbooks import catalogue
 

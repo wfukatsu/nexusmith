@@ -65,3 +65,52 @@ python -m checks.specialist_regression --export "$private/all" --out "$private/b
 ```
 
 オフライン再検査では依頼、版、回答形式、実行記録、集計の一致を確認します。公開した集計だけからモデルの実行や出所を証明することはできません。証跡の保管者による照合が必要です。いずれの操作も人の個別採点や `judge --approve-with` の監査件数には加算しません。
+
+## 判断用の手順と自動作成した改訂案を試す
+
+[両モデルの実測結果](../reports/decision-briefs-20261230/dual.md) · [単独試験](../reports/decision-briefs-20261230/README.md) · [改訂案の作成と比較](../checks/specialist_improvement.py) · [架空の比較試験](../tests/decision_study.py)
+
+`--plan` は外部モデルを呼び出しません。チェックイン済みの83役の基準値が現行の定義と一致するかを確認し、重大指摘、原典との不一致、低得点の観点を役別に抽出します。試験の対象には次の2通りがあります。
+
+- 既定は移行判定・資料公開の12役です。[判断用の手順](../nexusmith/decision_briefs.py)を汎用手順と比較します。第2版では、既存2件、追加2件、確認用2件を使います。採点側は両案とも第1版の担当範囲に固定します。
+- `--roles` で指定した役には、診断に応じた確認手順を従来の定義に追記します。該当する改善項目がない場合は停止します。採点者には従来の担当範囲を提示します。こちらの試験は既存の案件に限るため、改善しても未知の案件での再検証が残ります。
+
+```sh
+umask 077
+mkdir -p .nexusmith
+private=$(mktemp -d .nexusmith/improvement-XXXXXXXX)
+python -m checks.specialist_improvement --plan --out "$private/plan"
+python -m checks.specialist_improvement --plan --roles D01 D03 D04 D13 --host codex
+```
+
+`--out` は新規ディレクトリ専用です。`review.json` に診断と改訂案、実行後は比較結果も保存します。試験を実行する場合は、先に架空資料・送信先・回数を確認してください。下の例はCodex単独で2つの実モデル試験を行い、最後に判断用の試験をオフラインで再検査します。
+
+```sh
+python -m checks.specialist_improvement --host codex --live "$private/study" \
+  --max-calls 128 --out "$private/review"
+python -m checks.specialist_improvement --roles D01 D03 D04 D13 --host codex \
+  --live "$private/general" --max-calls 16 --out "$private/general-review"
+python -m checks.specialist_improvement --host codex --check "$private/study" \
+  --out "$private/replay"
+cmp "$private/review/review.json" "$private/replay/review.json"
+```
+
+- `--host` を省略すると両ホストで実行します。判断用の第2版を新規に実行する場合、1ホストで128回、両方で256回です。第1版は `--revision 1` を指定し、それぞれ88回、176回です。Claudeを含む実行では開始前にログイン状態を確認します。利用できないホストは自動的に除外しません。
+- `new_run_calls` は再利用なしで必要な回数です。`--max-calls` は再利用を引いた必要回数から、その16回増しまで指定できます。`--resume` では同じディレクトリの開始済みの処理も上限に含みます。開始記録だけが残った依頼は自動で重複実行しません。
+- 第2版に `--previous` で同じホスト構成の第1版の実行先を渡すと、前回の集計を再検査した上で4案件の汎用手順側を引き継ぎます。1ホストなら回答24回と採点16回を節約します。`--reuse` には、同一の依頼・モデル・出力形式で成功した回答生成や採点用の例の記録がある非公開ディレクトリを指定できます。例えば第1版を単独で新規に完走した後、同じ第1版のディレクトリを `--previous` と `--reuse` に指定すると第2版は80回です。再検査でも同じ引数と元の試行記録が必要です。
+- `paired` は同じ案件・役・回答元で比較し、合格候補と重大指摘を別々に数えます。`transitions` は新たに合格候補に入った組、外れた組、両方で候補、両方で保留の内訳です。`usage` は当該実行先での試行だけを集計します。
+- `revise` はいずれかの案件・ホストでの低下、未合格、採点用の例での誤りなどを表します。`needs_second_host` は別モデルでの再検証、`needs_transfer_case` は別案件での再検証が必要です。`no_observed_gain` は合格候補の増加がなかったことを示します。`review_proposal` も人の検討待ちです。既定の役割定義・基準値や人の採点を自動更新しません。
+
+### 単独試験から両ホストの比較を再開する
+
+上の例で第2版の単独試験を再利用なしで完了している場合は、次のように同じ回答を両ホストで再採点できます。単独試験の72回答と採点用の例の記録8回が一致すると、新たに必要なのはもう一方の72回答、採点用の例8回、両ホストでの採点96回で、計176回です。
+
+```sh
+python -m checks.specialist_improvement --reuse "$private/study" \
+  --live "$private/dual" --max-calls 176 --out "$private/dual-review"
+python -m checks.specialist_improvement --reuse "$private/study" \
+  --check "$private/dual" --out "$private/dual-replay"
+cmp "$private/dual-review/review.json" "$private/dual-replay/review.json"
+```
+
+単独試験でさらに前の記録を再利用していた場合、実行先にはその回に新規取得した記録だけがあります。`--reuse` が参照するのは指定ディレクトリ直下にある開始記録と応答の組です。別の試験の集計や単独ホストの助言の採点結果は引き継ぎません。両ホストの比較では、同じ回答を各モデルが2回ずつ採点します。単独試験と採点者の構成が異なるため、合格候補の増減は同じ試験内で比較します。
