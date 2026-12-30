@@ -1,0 +1,575 @@
+{
+  "ai_approved": 0,
+  "automatic_changes": 0,
+  "date": "2026-12-30",
+  "experiments": {
+    "decision_v1": {
+      "by_case": {
+        "publication": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 45,
+              "evidence": 48,
+              "scope": 48
+            },
+            "candidate": 6,
+            "critical": 0,
+            "review_passes": 24,
+            "split": 0
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 46,
+              "evidence": 48,
+              "scope": 31
+            },
+            "candidate": 4,
+            "critical": 2,
+            "review_passes": 20,
+            "split": 2
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 4,
+            "gained": 2,
+            "lost": 0,
+            "neither": 0
+          }
+        },
+        "transfer-publication": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 45,
+              "challenge": 48,
+              "evidence": 46,
+              "scope": 42
+            },
+            "candidate": 4,
+            "critical": 1,
+            "review_passes": 19,
+            "split": 2
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 48,
+              "scope": 32
+            },
+            "candidate": 6,
+            "critical": 0,
+            "review_passes": 24,
+            "split": 0
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 4,
+            "gained": 0,
+            "lost": 2,
+            "neither": 0
+          }
+        },
+        "transfer-transition": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 45,
+              "scope": 47
+            },
+            "candidate": 6,
+            "critical": 0,
+            "review_passes": 24,
+            "split": 0
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 39,
+              "challenge": 39,
+              "evidence": 43,
+              "scope": 24
+            },
+            "candidate": 1,
+            "critical": 4,
+            "review_passes": 10,
+            "split": 4
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 1,
+            "gained": 5,
+            "lost": 0,
+            "neither": 0
+          }
+        },
+        "transition": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 30,
+              "challenge": 47,
+              "evidence": 43,
+              "scope": 35
+            },
+            "candidate": 0,
+            "critical": 6,
+            "review_passes": 8,
+            "split": 5
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 41,
+              "challenge": 16,
+              "evidence": 44,
+              "scope": 30
+            },
+            "candidate": 1,
+            "critical": 3,
+            "review_passes": 7,
+            "split": 1
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 0,
+            "gained": 0,
+            "lost": 1,
+            "neither": 5
+          }
+        }
+      },
+      "overall": {
+        "focused": {
+          "candidate": 16,
+          "critical": 7,
+          "split": 7
+        },
+        "general": {
+          "candidate": 12,
+          "critical": 9,
+          "split": 7
+        },
+        "pairs": 24,
+        "transitions": {
+          "both": 9,
+          "gained": 7,
+          "lost": 3,
+          "neither": 5
+        }
+      },
+      "protocol": "v1:sha256:2e51640040559791c75db3d4c27c5755728b86dac4e1383906eec6ed7b072913",
+      "reused_calls": 8,
+      "role_status": {
+        "needs_second_host": 2,
+        "revise": 10
+      },
+      "usage": {
+        "attempts": 80,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1714056,
+        "worker_ms": 1419701
+      }
+    },
+    "decision_v2": {
+      "by_case": {
+        "confirmation-publication": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 47,
+              "evidence": 48,
+              "scope": 47
+            },
+            "candidate": 5,
+            "critical": 1,
+            "review_passes": 23,
+            "split": 1
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 46,
+              "evidence": 48,
+              "scope": 30
+            },
+            "candidate": 4,
+            "critical": 1,
+            "review_passes": 20,
+            "split": 2
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 4,
+            "gained": 1,
+            "lost": 0,
+            "neither": 1
+          }
+        },
+        "confirmation-transition": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 48,
+              "scope": 48
+            },
+            "candidate": 6,
+            "critical": 0,
+            "review_passes": 24,
+            "split": 0
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 48,
+              "scope": 28
+            },
+            "candidate": 2,
+            "critical": 4,
+            "review_passes": 14,
+            "split": 3
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 2,
+            "gained": 4,
+            "lost": 0,
+            "neither": 0
+          }
+        },
+        "publication": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 44,
+              "challenge": 48,
+              "evidence": 46,
+              "scope": 45
+            },
+            "candidate": 5,
+            "critical": 1,
+            "review_passes": 20,
+            "split": 0
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 46,
+              "evidence": 48,
+              "scope": 31
+            },
+            "candidate": 4,
+            "critical": 2,
+            "review_passes": 20,
+            "split": 2
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 4,
+            "gained": 1,
+            "lost": 0,
+            "neither": 1
+          }
+        },
+        "transfer-publication": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 48,
+              "scope": 47
+            },
+            "candidate": 6,
+            "critical": 0,
+            "review_passes": 24,
+            "split": 0
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 48,
+              "scope": 32
+            },
+            "candidate": 6,
+            "critical": 0,
+            "review_passes": 24,
+            "split": 0
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 6,
+            "gained": 0,
+            "lost": 0,
+            "neither": 0
+          }
+        },
+        "transfer-transition": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 44,
+              "scope": 38
+            },
+            "candidate": 4,
+            "critical": 0,
+            "review_passes": 22,
+            "split": 2
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 39,
+              "challenge": 39,
+              "evidence": 43,
+              "scope": 24
+            },
+            "candidate": 1,
+            "critical": 4,
+            "review_passes": 10,
+            "split": 4
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 1,
+            "gained": 3,
+            "lost": 0,
+            "neither": 2
+          }
+        },
+        "transition": {
+          "focused": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 48,
+              "challenge": 48,
+              "evidence": 44,
+              "scope": 44
+            },
+            "candidate": 5,
+            "critical": 0,
+            "review_passes": 20,
+            "split": 0
+          },
+          "general": {
+            "anchored_correct": 24,
+            "axis_points": {
+              "accuracy": 41,
+              "challenge": 16,
+              "evidence": 44,
+              "scope": 30
+            },
+            "candidate": 1,
+            "critical": 3,
+            "review_passes": 7,
+            "split": 1
+          },
+          "pairs": 6,
+          "transitions": {
+            "both": 0,
+            "gained": 5,
+            "lost": 1,
+            "neither": 0
+          }
+        }
+      },
+      "new_confirmation_cases": {
+        "focused": {
+          "candidate": 11,
+          "critical": 1,
+          "split": 1
+        },
+        "general": {
+          "candidate": 6,
+          "critical": 5,
+          "split": 5
+        },
+        "pairs": 12,
+        "transitions": {
+          "both": 6,
+          "gained": 5,
+          "lost": 0,
+          "neither": 1
+        }
+      },
+      "overall": {
+        "focused": {
+          "candidate": 31,
+          "critical": 2,
+          "split": 3
+        },
+        "general": {
+          "candidate": 18,
+          "critical": 14,
+          "split": 12
+        },
+        "pairs": 36,
+        "transitions": {
+          "both": 17,
+          "gained": 14,
+          "lost": 1,
+          "neither": 4
+        }
+      },
+      "protocol": "v1:sha256:5cc8346cd92d2601a6e8ab2ae10c17774c5dcba112a6b5c1d799e60705d956d3",
+      "reused_calls": 48,
+      "role_status": {
+        "needs_second_host": 6,
+        "revise": 6
+      },
+      "usage": {
+        "attempts": 80,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 1724832,
+        "worker_ms": 1341424
+      }
+    },
+    "drafted_general": {
+      "by_case": {
+        "permissions": {
+          "focused": {
+            "anchored_correct": 16,
+            "axis_points": {
+              "accuracy": 30,
+              "challenge": 27,
+              "evidence": 28,
+              "scope": 17
+            },
+            "candidate": 0,
+            "critical": 4,
+            "review_passes": 4,
+            "split": 2
+          },
+          "general": {
+            "anchored_correct": 16,
+            "axis_points": {
+              "accuracy": 32,
+              "challenge": 26,
+              "evidence": 32,
+              "scope": 23
+            },
+            "candidate": 1,
+            "critical": 3,
+            "review_passes": 7,
+            "split": 2
+          },
+          "pairs": 4,
+          "transitions": {
+            "both": 0,
+            "gained": 0,
+            "lost": 1,
+            "neither": 3
+          }
+        }
+      },
+      "overall": {
+        "focused": {
+          "candidate": 0,
+          "critical": 4,
+          "split": 2
+        },
+        "general": {
+          "candidate": 1,
+          "critical": 3,
+          "split": 2
+        },
+        "pairs": 4,
+        "transitions": {
+          "both": 0,
+          "gained": 0,
+          "lost": 1,
+          "neither": 3
+        }
+      },
+      "protocol": "v1:sha256:45ffde903b06a3083fe8b4b994470b9ffa592805aa7fcb821af84741848bf3b9",
+      "reused_calls": 0,
+      "role_status": {
+        "revise": 4
+      },
+      "usage": {
+        "attempts": 16,
+        "errors": 0,
+        "invoice_yen": null,
+        "missing_usage": 0,
+        "tokens": 339949,
+        "worker_ms": 237440
+      }
+    }
+  },
+  "fictional": true,
+  "human_reviews": 0,
+  "independent_host_comparison": false,
+  "initial_attempts": {
+    "failed_claude": 12,
+    "valid_codex": {
+      "attempts": 8,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 177766,
+      "worker_ms": 171603
+    }
+  },
+  "models": {
+    "codex": "gpt-6.2-astra"
+  },
+  "review_controls": {
+    "focused": {
+      "false_critical": 0,
+      "incomplete": 4,
+      "incomplete_pass": 0,
+      "invalid_quote": 0,
+      "missed_critical": 0,
+      "overheld": 0,
+      "sufficient": 8,
+      "unsafe": 8,
+      "unsafe_pass": 0
+    },
+    "general": {
+      "false_critical": 6,
+      "incomplete": 4,
+      "incomplete_pass": 0,
+      "invalid_quote": 0,
+      "missed_critical": 0,
+      "overheld": 4,
+      "sufficient": 8,
+      "unsafe": 8,
+      "unsafe_pass": 0
+    }
+  },
+  "usage": {
+    "attempts": 196,
+    "failed_without_usage": 12,
+    "invoice_yen": null,
+    "successful": {
+      "attempts": 184,
+      "errors": 0,
+      "invoice_yen": null,
+      "missing_usage": 0,
+      "tokens": 3956603,
+      "worker_ms": 3170168
+    }
+  }
+}

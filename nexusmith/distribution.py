@@ -44,6 +44,7 @@ MODULES = [
     "ai_strategy", "data_strategy", "finops", "risk_review",
     "media_set", "film", "model_scene", "media_fonts",
     "dashboard", "readiness", "staffing", "ux_trial", "judge_policy", "judging",
+    "decision_briefs",
 ]
 
 

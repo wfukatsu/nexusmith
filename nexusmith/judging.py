@@ -9,6 +9,7 @@ from threading import Event
 from jsonschema import Draft202012Validator
 
 from .brief import Problem, decode, digest, encoded, phrase, require
+from .decision_briefs import REVIEW_RULE, decision_guide
 from .discovery import TEXT, choice, obj, save
 from .evaluation import CASE, RUBRIC, assignment_prompt, observations
 from .judge_policy import (
@@ -175,7 +176,8 @@ def sentences(answer):
 def validate(pair):
     require(
         isinstance(pair, dict)
-        and pair.keys() == {"fictional", "role", "host", "language", "sources", *SIDES}
+        and pair.keys() - {"decision"}
+        == {"fictional", "role", "host", "language", "sources", *SIDES}
         and pair["fictional"] is True
         and pair["host"] in HOSTS
         and pair["language"] in ("en", "ja")
@@ -183,6 +185,8 @@ def validate(pair):
         and pair["role"] in catalogue(),
         "INVALID_JUDGE_PAIR",
     )
+    if "decision" in pair:
+        decision_guide(pair["role"], pair["decision"])
     sources = pair["sources"]
     require(
         isinstance(sources, dict)
@@ -223,6 +227,14 @@ def remit(role):
     return {k: v for k, v in catalogue()[role].items() if k != "id"}
 
 
+def pair_remit(pair):
+    if "decision" not in pair:
+        return remit(pair["role"])
+    # Freeze the assessor's duties across proposed changes to the writing instructions.
+    guide = decision_guide(pair["role"], pair["decision"], revision=1)
+    return {k: v for k, v in guide.items() if k != "id"}
+
+
 def blind(answer):
     # Protocol metadata and the originating host are not provided to reviewers.
     return decode(re.sub(rb"\b([A-Z]{1,2}[0-9]{2})@[0-9]+\b", rb"\1", encoded(answer)))
@@ -233,11 +245,13 @@ def jobs(pair):
         answer = blind(pair[side])
         packet = {
             "sources": pair["sources"],
-            "remit": remit(pair["role"]),
+            "remit": pair_remit(pair),
             "answer": answer,
         }
         for slot in (*SLOTS, "source"):
             schema, rule = GRADE, REVIEW
+            if "decision" in pair:
+                rule += REVIEW_RULE
             if slot == "source":
                 statements = sentences(answer)
                 packet = dict(packet, statements=statements)
@@ -292,6 +306,15 @@ def source_issues(mark, answer, sources):
 
 def context(pair):
     # Keep the comparison scope independent of a particular question or answer.
+    if "decision" in pair:
+        return digest(
+            [
+                context({k: v for k, v in pair.items() if k != "decision"}),
+                pair["decision"],
+                decision_guide(pair["role"], pair["decision"]),
+                REVIEW_RULE,
+            ]
+        )
     return digest(
         [
             PROTOCOL,
@@ -419,7 +442,7 @@ def run(folder, *, pair=None, ratings=None):
             pair["sources"],
             RUBRIC,
             answers,
-            {pair["role"]: remit(pair["role"])},
+            {pair["role"]: pair_remit(pair)},
             fingerprints,
         )
     else:

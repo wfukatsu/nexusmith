@@ -67,6 +67,7 @@ case_dir="$(mktemp -d)/maintenance"
 | 文書 | 読みどころ |
 |---|---|
 | [専門家の回答をAIで判定する](./reports/ai-judging-20261230/implementation.md) | [判定コマンドの使い方](./docs/quality.md)、[調査](./reports/ai-judging-20261230/README.md)、架空6案件・新旧94組の[比較画面](./reports/ai-judging-20261230/compare.html)、計算違いと検討漏れを含む実モデル試験 |
+| [移行判定と資料公開の助言を12役で比較](./reports/decision-briefs-20261230/dual.md) | CodexとClaudeで架空6案件・72組を比較。合格候補は18件から56件に増加。[改訂案の作成から再評価まで](./docs/specialist-regression.md#判断用の手順と自動作成した改訂案を試す)を自動化 |
 | [83役の実モデル検証](./reports/specialist-matrix-20261230/README.md) | 架空16案件での主張の分類、166回答の採点、権限取消の追試、[役割定義を変更したときの再評価手順](./docs/specialist-regression.md) |
 | [専門家12役の改訂案と原典の照合](./reports/specialist-evidence-20261230/README.md) | 保存済み120回答を確認。架空の2案件で追試し、出典管理とアクセシビリティの手順を改訂 |
 | [専門家3役の再検証と、繰越契約の判断訂正](./reports/specialist-recheck-20261229/README.md) | 根拠の読み違いが残った役の手順を改訂。モデル自身の誤判定を、同じ初回案から3条件で再検討 |

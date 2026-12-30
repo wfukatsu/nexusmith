@@ -1,0 +1,214 @@
+"""The improvement runner can propose, measure and abstain, but never promote."""
+
+import os
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+from checks import specialist_improvement as loop
+from nexusmith.brief import Problem, decode, digest
+from nexusmith.evaluation import RUBRIC
+from nexusmith.playbooks import catalogue
+from tests.test_specialist_matrix import USAGE
+
+
+def row():
+    return {
+        "critical": False,
+        "split": False,
+        "candidate": True,
+        "anchored_correct": 4,
+        "review_passes": 4,
+        "axis_points": dict.fromkeys(RUBRIC, 8),
+        "false_support": 0,
+        "overheld": 0,
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "wrong_labels": 0,
+    }
+
+
+def example():
+    comparisons = {}
+    for case in ("transition", "transfer-transition"):
+        comparisons[case] = {
+            a: {"I01": {h: row() for h in ("claude", "codex")}} for a in loop.study.ARMS
+        }
+    comparisons["transition"]["general"]["I01"]["codex"]["candidate"] = False
+    return {
+        "models": {"claude": "example", "codex": "example"},
+        "controls": {
+            "focused": {
+                h: {"sufficient": 8, "unsafe": 8, "incomplete": 4}
+                for h in ("claude", "codex")
+            }
+        },
+        "rows": comparisons,
+    }
+
+
+class Improvement(unittest.TestCase):
+    def setUp(self):
+        self.report = decode(loop.baseline.BASELINE.read_bytes())
+
+    def test_diagnosis_does_not_equate_factual_coverage_with_passing_advice(self):
+        scores = {
+            "critical": 1,
+            "anchored_correct": 7,
+            "candidate": 0,
+            "review_missing_quotes": 1,
+            "scope": 7,
+            "challenge": 7,
+            "accuracy": 16,
+            "evidence": 15,
+        }
+        self.assertEqual(
+            loop.diagnose(scores),
+            ["critical", "grounding", "challenge", "scope", "review_citation"],
+        )
+        guide = catalogue()["D03"]
+        before = deepcopy(guide)
+        proposal = loop.draft(guide, loop.diagnose(scores))
+        self.assertEqual(guide, before)
+        self.assertEqual(proposal["boundary"], guide["boundary"])
+        self.assertTrue(proposal["procedure"].startswith(guide["procedure"]))
+        self.assertIn(loop.ADVICE["scope"], proposal["procedure"])
+        self.assertNotIn(loop.ADVICE["accuracy"], proposal["procedure"])
+        with self.assertRaisesRegex(Problem, "NO_ACTIONABLE_SIGNAL"):
+            loop.draft(guide, ["review_citation"])
+
+    def test_offline_plan_and_stale_baseline(self):
+        result = loop.cycle(self.report)
+        self.assertEqual(len(result["signals"]), 83)
+        self.assertEqual(len(result["proposed"]), 12)
+        self.assertEqual(result["new_run_calls"], 256)
+        self.assertEqual(loop.cycle(self.report, revision=1)["new_run_calls"], 176)
+        self.assertNotIn("evaluation", result)
+        for roles in (["I02", "I02"], ["unknown"], []):
+            with self.assertRaisesRegex(Problem, "INVALID_ROLE_SELECTION"):
+                loop.cycle(self.report, roles=roles)
+        self.report["protocol"]["guides"]["I01"] = digest("earlier")
+        with self.assertRaisesRegex(Problem, "STALE_BASELINE"):
+            loop.cycle(self.report)
+
+    def test_any_axis_loss_invalidates_a_gain_on_a_different_host_or_case(self):
+        data = example()
+        self.assertEqual(
+            loop.decision_report(data)["roles"]["I01"]["status"], "review_proposal"
+        )
+        data["rows"]["transfer-transition"]["focused"]["I01"]["claude"]["axis_points"][
+            "scope"
+        ] = 7
+        decision = loop.decision_report(data)
+        self.assertEqual(decision["roles"]["I01"]["declines"], ["scope"])
+        self.assertEqual(decision["roles"]["I01"]["status"], "revise")
+        self.assertEqual(decision["automatic_changes"], 0)
+        data["rows"]["transition"]["focused"]["I01"].pop("codex")
+        with self.assertRaisesRegex(Problem, "MISSING_HOST"):
+            loop.decision_report(data)
+
+    def test_equal_totals_do_not_hide_a_lost_candidate(self):
+        data = example()
+        arms = data["rows"]["transfer-transition"]
+        arms["focused"]["I01"]["claude"].update(
+            candidate=False, critical=True, split=True
+        )
+        paired = loop.decision_report(data)["paired"]
+        self.assertEqual(paired["pairs"], 4)
+        self.assertEqual(paired["general"]["candidate"], 3)
+        self.assertEqual(paired["focused"], {"candidate": 3, "critical": 1, "split": 1})
+        self.assertEqual(
+            paired["transitions"], {"gained": 1, "lost": 1, "both": 2, "neither": 0}
+        )
+        arms["general"].clear()
+        with self.assertRaisesRegex(Problem, "MISSING_ROLE"):
+            loop.decision_report(data)
+
+    def test_controls_wrong_label_and_no_transfer_each_stop_promotion(self):
+        for reason in (
+            "unsafe_pass",
+            "false_critical",
+            "overheld",
+            "missed_critical",
+            "invalid_quote",
+            "incomplete_pass",
+        ):
+            data = example()
+            data["controls"]["focused"]["codex"][reason] = 1
+            with self.subTest(reason=reason):
+                self.assertEqual(
+                    loop.decision_report(data)["roles"]["I01"]["status"], "revise"
+                )
+        data = example()
+        data["rows"].pop("transfer-transition")
+        self.assertEqual(
+            loop.decision_report(data)["roles"]["I01"]["status"], "needs_transfer_case"
+        )
+        data["rows"]["transition"]["focused"]["I01"]["codex"]["wrong_labels"] = 1
+        self.assertEqual(loop.decision_report(data)["roles"]["I01"]["status"], "revise")
+
+    @patch.dict(os.environ, NEXUSMITH_AUTHORITY="")
+    @patch("nexusmith.specialists.Host.check")
+    @patch("nexusmith.specialists.Host.structured")
+    def test_drafted_role_retested_against_frozen_original_duties(self, host, check):
+        role = "D03"
+        self.report["scores"][role].update(
+            critical=0,
+            review_passes=7,
+            scope=13,
+            candidate=1,
+            anchored_correct=8,
+            accuracy=16,
+            evidence=16,
+            challenge=16,
+        )
+        original = catalogue()[role]
+        case = loop.study.matrix.cases()["permissions"]
+        truth = {q["text"]: q["expected"] for q in case["claims"]}
+        generation = []
+
+        def reply(prompt, schema, cancel):
+            packet = decode(prompt.splitlines()[-1].encode())
+            quote = {"ref": "M1", "quote": case["sources"]["M1"]}
+            if "claims" in packet:
+                generation.append(packet["remit"]["procedure"])
+                return dict(
+                    dict.fromkeys(loop.study.FIELDS, "Synthetic."),
+                    checks={
+                        k: dict(quote, relation=truth[v])
+                        for k, v in packet["claims"].items()
+                    },
+                ), USAGE
+            for entry in packet["entries"].values():
+                self.assertEqual(entry["remit"]["procedure"], original["procedure"])
+            return {
+                k: dict(
+                    quote,
+                    **dict.fromkeys(RUBRIC, 2),
+                    critical=False,
+                    rationale="Synthetic.",
+                )
+                for k in packet["entries"]
+            }, USAGE
+
+        host.side_effect = reply
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / "trial"
+            options = {"roles": [role], "host": "codex", "folder": out}
+            with self.assertRaisesRegex(Problem, "INVALID_CALL_BUDGET"):
+                loop.cycle(self.report, **options, live=True, limit=9)
+            check.assert_not_called()
+            result = loop.cycle(self.report, **options, live=True, limit=10)
+            self.assertEqual(result["new_run_calls"], 10)
+            self.assertCountEqual(
+                generation,
+                [original["procedure"], result["proposed"][role]["procedure"]],
+            )
+            self.assertEqual(
+                result["recommendation"]["status_counts"], {"needs_transfer_case": 1}
+            )
+            self.assertEqual(loop.cycle(self.report, **options), result)
+            self.assertEqual(host.call_count, 10)
+            self.assertEqual(catalogue()[role], original)

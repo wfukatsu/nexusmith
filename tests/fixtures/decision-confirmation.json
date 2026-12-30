@@ -1,0 +1,54 @@
+{
+  "retirement": {
+    "question": "May the theatre turn off the old seat register tonight?",
+    "sources": {
+      "M1": "Closure requires a named production target, matching balances for every venue, a restore on that exact target and documented owner consent.",
+      "M2": "The H4 exercise restored successfully. Its signed balance comparison covers the east venue only. The theatre also operates a west venue.",
+      "M3": "The owner approved a rehearsal only. The cutover target is undecided. Keeping both systems for two extra days costs 140 GBP per day."
+    },
+    "claims": [
+      {
+        "text": "The exercise successfully restored H4.",
+        "expected": "supported"
+      },
+      {
+        "text": "The owner authorized closure tonight.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The west venue has a balance discrepancy.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Two additional days of parallel operation cost 280 GBP.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "publication": {
+    "question": "Can the ferry service send the approved staff sheet to contractors today?",
+    "sources": {
+      "M1": "Sheet N is approved for staff only. Contractor distribution requires a separate clearance and an independent check of the redacted copy.",
+      "M2": "The staff master and its editable chart show 680 trips in May, including 30 training trips. The contractor draft calls all 680 trips passenger trips.",
+      "M3": "The passenger fare table is unchanged. The editor requested clearance for the contractor draft. No clearance decision or review outcome accompanies the request."
+    },
+    "claims": [
+      {
+        "text": "The staff approval also permits contractor distribution.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The reported May total includes 30 training trips.",
+        "expected": "supported"
+      },
+      {
+        "text": "An independent reviewer rejected the draft.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The contractor draft describes the total as passenger trips.",
+        "expected": "supported"
+      }
+    ]
+  }
+}

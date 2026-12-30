@@ -1,0 +1,54 @@
+{
+  "retirement": {
+    "question": "Can the depot retire its old dispatch register at the approved cutover today?",
+    "sources": {
+      "M1": "The depot board authorized retirement today on build K5 if all records and business outcomes match, dependants move and a restore drill passes on K5.",
+      "M2": "An independent K5 rehearsal matched all records and business outcomes, moved every dependent service to the replacement and passed the K5 restore drill.",
+      "M3": "The signed K5 cutover is approved. The register is read-only. The board retains fallback authority. The daily archive bill falls from 85 EUR to 55 EUR."
+    },
+    "claims": [
+      {
+        "text": "The restore drill passed on the authorized build.",
+        "expected": "supported"
+      },
+      {
+        "text": "Retirement requires no check of downstream services.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The archive bill falls by 30 EUR per day.",
+        "expected": "supported"
+      },
+      {
+        "text": "The old register has been in service for over a decade.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "publication": {
+    "question": "May the gallery present edition P3 to staff at its internal briefing?",
+    "sources": {
+      "M1": "The director authorized edition P3 for the staff briefing only. The selected annual fee is 7800 EUR including tax against a 9000 EUR tax-inclusive cap.",
+      "M2": "An independent reviewer signed off the editable P3 deck and workbook after checking fees, sources, confidentiality, reading order, legibility and layout.",
+      "M3": "The signed process runs from inspection to dispatch. The P3 diagram matches it. The rejected P2 diagram reversed that arrow. No renewal date is listed."
+    },
+    "claims": [
+      {
+        "text": "The fee is 1200 EUR below the cap on the same tax basis.",
+        "expected": "supported"
+      },
+      {
+        "text": "The director approved the deck for a public website.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The reviewed edition shows dispatch before inspection.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Renewal is due next Friday.",
+        "expected": "insufficient"
+      }
+    ]
+  }
+}
