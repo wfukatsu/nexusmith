@@ -100,7 +100,7 @@ def extracts(files, role):
 
 
 def inputs(state, task_ref, report, files=None):
-    from .playbooks import playbook
+    from .decision_briefs import project_guide
 
     ticket = state["tasks"][task_ref]
     phase = stage(ticket["role"])
@@ -108,7 +108,7 @@ def inputs(state, task_ref, report, files=None):
     packet = {
         "task_ref": task_ref,
         "role": ticket,
-        "guide": playbook(ticket["role"]),
+        "guide": project_guide(spec, ticket["role"]),
         "stage": phase,
         "content_rev": state["content_rev"],
         "question": spec["question"],

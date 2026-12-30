@@ -200,6 +200,10 @@ def proposal_team(spec, outputs, *, mode, audience, requirements=()):
         if spec["staffing"].get("adaptive"):
             adapt(policy, spec, mode, audience)
     roles = team([*base, *(role for group in signals.values() for role in group)])
+    if "decision_guides" in spec:
+        from .decision_briefs import selected_guides
+
+        require(selected_guides(spec).keys() <= roles.keys(), "UNASSIGNED_DECISION_GUIDE")
     for role in policy.get("deferred", []):
         del roles[role]
     advisers = [role for role in roles if not role.startswith(("O", "C", "AD", "Q"))]
@@ -283,9 +287,14 @@ def compute(spec, revisions=None):
     require(
         isinstance(spec, dict)
         and REQUIRED <= spec.keys() <= REQUIRED | {
-            "checks", "scope", "comparison", "profile", "roadmap", "strategy_comparison", "staffing"
+            "checks", "scope", "comparison", "profile", "roadmap", "strategy_comparison", "staffing",
+            "decision_guides",
         }
     )
+    if "decision_guides" in spec:
+        from .decision_briefs import selected_guides
+
+        selected_guides(spec)
     require(spec.get("profile", "executive") in ("executive", "technical"), "UNKNOWN_PROFILE")
     require(all(phrase(spec[k], 36 if k in ("title", "question", "owner") else 100) for k in TEXT))
     require(spec.get("scope", "internal") in ("internal", "customer"))

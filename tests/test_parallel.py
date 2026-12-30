@@ -446,6 +446,37 @@ class ParallelTests(unittest.TestCase):
         self.assertTrue(issue["affected_refs"])
         self.assertEqual(edited.read_text(), "Manual changes")
 
+    def test_pinned_guide_reaches_manual_and_parallel_tasks_without_changing_the_team(self):
+        from nexusmith.decision_briefs import project_guides
+        from nexusmith.playbooks import playbook
+
+        measured = project_guides()
+        self.assertEqual(set(measured), {"I06", "I07"})
+        self.spec["topics"] = list(measured)
+        self.spec["decision_guides"] = {r: g["id"] for r, g in measured.items()}
+        self.init()
+        self.call("workflow.start", **self.ws.read()["startup"])
+        tasks = self.call(
+            "plan.build",
+            goal="Decide whether to retire the old system",
+            stage_names=["analysis"],
+            capability_requirements=[],
+            outputs=self.ws.read()["outputs"],
+            constraints={},
+        )["tasks"]
+        for role, definition in measured.items():
+            key = next(k for k, t in tasks.items() if t["role"] == role)
+            ticket = self.call(
+                "task.run", task_ref=key, input_refs=["F-012@1"], budget_request={"amount": 0}
+            )
+            self.assertEqual(ticket["guide"], definition)
+        self.assertEqual(self.run_team()["result"]["next"], "handover")
+        observed = {p["role"]["role"]: p["guide"] for p in self.host.calls}
+        self.assertEqual(set(observed), {t["role"] for t in tasks.values()})
+        for role, guide in observed.items():
+            self.assertEqual(guide, measured.get(role, playbook(role)))
+        self.assertEqual(self.run_team()["result"]["started"], 0)
+
     def test_unknown_refs_wrong_session_or_extra_action_are_never_accepted(self):
         self.init()
 

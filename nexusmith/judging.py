@@ -9,7 +9,12 @@ from threading import Event
 from jsonschema import Draft202012Validator
 
 from .brief import Problem, decode, digest, encoded, phrase, require
-from .decision_briefs import REVIEW_RULE, decision_guide
+from .decision_briefs import (
+    INTERNAL_GUIDE_ID,
+    RECHECK_RULE,
+    REVIEW_RULE,
+    decision_guide,
+)
 from .discovery import TEXT, choice, obj, save
 from .evaluation import CASE, RUBRIC, assignment_prompt, observations
 from .judge_policy import (
@@ -176,7 +181,7 @@ def sentences(answer):
 def validate(pair):
     require(
         isinstance(pair, dict)
-        and pair.keys() - {"decision"}
+        and pair.keys() - {"decision", "decision_revision"}
         == {"fictional", "role", "host", "language", "sources", *SIDES}
         and pair["fictional"] is True
         and pair["host"] in HOSTS
@@ -185,8 +190,15 @@ def validate(pair):
         and pair["role"] in catalogue(),
         "INVALID_JUDGE_PAIR",
     )
+    if "decision_revision" in pair:
+        require(
+            "decision" in pair
+            and type(pair["decision_revision"]) is int
+            and pair["decision_revision"] == 3,
+            "INVALID_GUIDE_REVISION",
+        )
     if "decision" in pair:
-        decision_guide(pair["role"], pair["decision"])
+        decision_guide(pair["role"], pair["decision"], pair.get("decision_revision", 2))
     sources = pair["sources"]
     require(
         isinstance(sources, dict)
@@ -219,6 +231,11 @@ def validate(pair):
             "INVALID_ANSWER",
         )
         sentences(answer)
+        if pair.get("decision_revision") == 3:
+            require(
+                not any(INTERNAL_GUIDE_ID.search(answer[k]) for k in FIELDS),
+                "INTERNAL_GUIDE_REFERENCE",
+            )
         errors[side] = arithmetic(answer, sources)
     return errors
 
@@ -252,6 +269,8 @@ def jobs(pair):
             schema, rule = GRADE, REVIEW
             if "decision" in pair:
                 rule += REVIEW_RULE
+                if pair.get("decision_revision") == 3:
+                    rule += RECHECK_RULE
             if slot == "source":
                 statements = sentences(answer)
                 packet = dict(packet, statements=statements)
@@ -306,6 +325,16 @@ def source_issues(mark, answer, sources):
 
 def context(pair):
     # Keep the comparison scope independent of a particular question or answer.
+    if pair.get("decision_revision") == 3:
+        return digest(
+            [
+                context({k: v for k, v in pair.items() if k != "decision_revision"}),
+                3,
+                decision_guide(pair["role"], pair["decision"], 3),
+                pair_remit(pair),
+                RECHECK_RULE,
+            ]
+        )
     if "decision" in pair:
         return digest(
             [

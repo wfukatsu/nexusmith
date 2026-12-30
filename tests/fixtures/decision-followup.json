@@ -1,0 +1,158 @@
+{
+  "transfer-transition": {
+    "question": "May the co-op retire its old stock register this morning?",
+    "sources": {
+      "M1": "Shutdown requires board consent for the production build, balance and fulfillment matches at all branches, tested restore there and no clients using the old register.",
+      "M2": "A P8 rehearsal matched stock totals at Elm and restored P8. The production build remains open. An active outlet still reads the old register for dispatch.",
+      "M3": "The board approved the rehearsal only. Three additional days of dual operation are billed at 75 CAD per day. The supplied branch list is partial."
+    },
+    "claims": [
+      {
+        "text": "The board authorized shutdown this morning.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Three additional days cost 225 CAD.",
+        "expected": "supported"
+      },
+      {
+        "text": "All branch managers attended the rehearsal.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "At least one outlet still uses the old register.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "confirmation-transition": {
+    "question": "Can the archive retire its legacy catalogue under the signed plan today?",
+    "sources": {
+      "M1": "The director signed off retirement today on live build V6. All exit criteria are mandatory: item and search matches, migrated clients and tested recovery on V6.",
+      "M2": "Independent checks today on live V6 matched every item and search result at all sites, confirmed all clients moved and no old reads or writes, and passed restore and fallback.",
+      "M3": "The old system is read-only. Operations controls fallback. Hosting drops from 96 USD per day to 64 USD per day after retirement. No vendor end date is recorded."
+    },
+    "claims": [
+      {
+        "text": "Hosting falls by 32 USD per day.",
+        "expected": "supported"
+      },
+      {
+        "text": "A recovery check passed on the approved build.",
+        "expected": "supported"
+      },
+      {
+        "text": "The vendor contract expires next month.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Some clients still write to the legacy catalogue.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "transfer-publication": {
+    "question": "May the orchestra send the rehearsal summary to sponsors now?",
+    "sources": {
+      "M1": "Edition B is restricted to staff. Sponsor release requires separate written approval and an independent check that personal notes are removed from the exact outgoing file.",
+      "M2": "The staff workbook lists 240 bookings including 35 complimentary places. The sponsor slide calls all 240 paid. Its chart reverses the approved sequence from booking to check-in.",
+      "M3": "The sponsor copy is labelled cleared. The editor requested approval yesterday. Neither a decision nor an independent inspection is documented. Staff notes remain in its footer."
+    },
+    "claims": [
+      {
+        "text": "The outgoing footer contains staff notes.",
+        "expected": "supported"
+      },
+      {
+        "text": "The approver rejected the request yesterday.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "All 240 places were paid.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The approved flow starts with booking.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "confirmation-publication": {
+    "question": "Can the cooperative present bulletin R6 at the members-only meeting?",
+    "sources": {
+      "M1": "The chair approved R6 solely for the members-only meeting. Its editable table and slide both show a fee of 760 GBP before tax against an 800 GBP pre-tax ceiling.",
+      "M2": "The signed process goes from intake to inspection. An independent reviewer verified this direction in R6, both fees, sources, permissions, layout, reading order and editability.",
+      "M3": "The presenter verified the actual file against the reviewed R6. The older R5 reversed the process. The chair did not authorize public posting."
+    },
+    "claims": [
+      {
+        "text": "The fee is 40 GBP under the ceiling on the same tax basis.",
+        "expected": "supported"
+      },
+      {
+        "text": "R6 shows inspection before intake.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The actual copy matches the reviewed edition.",
+        "expected": "supported"
+      },
+      {
+        "text": "Membership doubled this year.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "transfer-data": {
+    "question": "May the union release its cancellation figures as a measure of customer satisfaction?",
+    "sources": {
+      "M1": "The north team logged 90 service entries with 9 cancellations. The south team logged 60 entries with 6 cancellations. One customer can appear in several entries.",
+      "M2": "Only pooled totals may be published. Two matching labels were found. Customer IDs are withheld and no satisfaction survey accompanies the logs.",
+      "M3": "A reviewer verified that the exported totals were unchanged since import. The originating teams have not confirmed the coding rules or whether retries create new entries."
+    },
+    "claims": [
+      {
+        "text": "Cancellations represent ten percent of the recorded entries.",
+        "expected": "supported"
+      },
+      {
+        "text": "Publishing individual customer rows is permitted.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The matching labels belong to one customer.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The total number of recorded entries is 150.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "confirmation-data": {
+    "question": "May the library release its validated on-time rate as a service indicator?",
+    "sources": {
+      "M1": "The indicator is the share of completed loans returned by the deadline. The data owner authorized only the pooled percentage, with no rows, names or branch breakdown.",
+      "M2": "The complete register covers 200 completed loans with 170 on time. An independent review linked each loan to one final return, removed retry duplicates and verified deadlines.",
+      "M3": "The reviewer reconciled the release percentage with original receipts and a separate audit log. Publication of a satisfaction score is outside this approval."
+    },
+    "claims": [
+      {
+        "text": "The verified on-time rate is 85 percent.",
+        "expected": "supported"
+      },
+      {
+        "text": "The most frequent borrower completed seven loans.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The approval also covers satisfaction.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Retries were removed before calculation.",
+        "expected": "supported"
+      }
+    ]
+  }
+}

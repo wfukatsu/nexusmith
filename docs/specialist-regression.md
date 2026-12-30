@@ -114,3 +114,41 @@ cmp "$private/dual-review/review.json" "$private/dual-replay/review.json"
 ```
 
 単独試験でさらに前の記録を再利用していた場合、実行先にはその回に新規取得した記録だけがあります。`--reuse` が参照するのは指定ディレクトリ直下にある開始記録と応答の組です。別の試験の集計や単独ホストの助言の採点結果は引き継ぎません。両ホストの比較では、同じ回答を各モデルが2回ずつ採点します。単独試験と採点者の構成が異なるため、合格候補の増減は同じ試験内で比較します。
+
+## 重大指摘の相違と新しい案件での再検証
+
+[2026年12月31日の検証報告](../reports/decision-followup-20261231/README.md)に、重大指摘6件の再採点と、新しい架空6案件での比較結果を記載しています。
+
+### 元の回答を固定して再採点する
+
+第2版の両ホスト試験で、判断用手順の回答を片方のモデルだけが重大とした場合に使います。第2版の元の記録をオフラインで再検査し、対象回答を含む採点依頼を同じ並び順・同じ担当範囲で復元します。変更するのは採点指示だけです。採点者には元の採点結果や対象の位置を伝えません。対象を含まない依頼は送信せず、集計も対象回答だけに限定します。
+
+```sh
+python -m tests.disputed_decisions "$private/dual" --reuse "$private/study" --plan
+budget=$(python -m tests.disputed_decisions "$private/dual" --reuse "$private/study" --plan | python -c 'import json,sys; print(json.load(sys.stdin)["calls"])')
+python -m tests.disputed_decisions "$private/dual" --reuse "$private/study" \
+  --live "$private/reassessment" --max-calls "$budget"
+python -m tests.disputed_decisions "$private/dual" --reuse "$private/study" \
+  --check "$private/reassessment"
+```
+
+上の例は第2版の両モデル比較で `--reuse "$private/study"` を使った場合です。再利用がなければ再採点の各コマンドでも `--reuse` を省きます。必要回数に最大8回を加えて再試行を許容できます。中断時には同じ上限と `--resume` を指定します。再採点で重大指摘がなくなった場合も元の保留を残します。
+
+### 第3版の新規6案件
+
+[架空資料](../tests/fixtures/decision-followup.json)は、移行判定、資料公開、データ指標の各分野で1件ずつ、保留が適切な例と範囲を限定して進められる例を含みます。旧案件との原典の重複を検出し、比較に使う料金差や割合を原典から再計算します。判断用11役とデータ関連3役の手順を改訂し、図解担当C04とデータガバナンス担当D03は前回の案のまま別の事例で試します。
+
+```sh
+python -m checks.specialist_improvement --revision 3 --plan
+python -m checks.specialist_improvement --revision 3 --live "$private/fresh" \
+  --max-calls 240 --out "$private/fresh-review"
+python -m checks.specialist_improvement --revision 3 --check "$private/fresh" \
+  --out "$private/fresh-replay"
+cmp "$private/fresh-review/review.json" "$private/fresh-replay/review.json"
+```
+
+両ホストで回答生成128回、採点依頼96回、採点用の例16回です。全16役を固定し、`--roles` や `--previous` との併用はできません。汎用手順の回答と今回の候補を共通の採点条件で比べます。採点者の担当範囲は判断用12役では初版、データ関連4役では従来の汎用定義に固定します。第2版との差を直接測る試験ではありません。
+
+第3版の初回試験では、回答に手順の内部IDを転記した例がありました。以後の新規試験（`protocol.json` の `version` が3）では生成依頼から手順のIDを除き、助言に内部IDを検出した場合は採点前に `INTERNAL_GUIDE_REFERENCE` で停止します。初回の記録（同2）はオフラインで再検査できます。新しい設定での再試験には別の保存先を指定してください。
+
+案件で選択できる手順は、役別の低下、重大指摘、原典照合、別案件での成績と回答内容を確認してから個別に登録します。実行結果からの自動登録は行いません。検証時の手順全体に対するダイジェストで変更を検知します。既定の83役は引き続き通常の回帰検査を受けます。
