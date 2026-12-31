@@ -298,6 +298,11 @@ def validated(packet, output):
 def assess(packet, output):
     """Validate the wire result before deriving any persistent gate fields."""
     answer = validated(packet, output)
+    guide = packet.get("guide", {}).get("id", "")
+    if "/" in guide:
+        from .decision_briefs import check_guide_reference
+
+        check_guide_reference(guide, encoded(answer).decode())
     concerns = [dict(issue, severity=CONCERN_SEVERITY[issue["kind"]]) for issue in answer["concerns"]]
     severity = max((c["severity"] for c in concerns), key=SEVERITY_ORDER.index, default="none")
     return dict(answer, concerns=concerns, severity=severity)
@@ -507,7 +512,15 @@ class Host:
                 "reviewing extracts. Mention artifact identifiers in finding if useful. "
                 + encoded(allowed).decode()
             )
-        prompt = "\n".join([*instructions, encoded(packet).decode()])
+        # Keep the measured revision bound to the local input digest, outside the model prompt.
+        visible = packet
+        if "/" in packet.get("guide", {}).get("id", ""):
+            visible = dict(packet, guide={k: v for k, v in packet["guide"].items() if k != "id"})
+            instructions.append(
+                "Use the output schema. Address the decision, evidence, counterexample and proposed "
+                "handoff in the available fields. Treat only project evidence as a source."
+            )
+        prompt = "\n".join([*instructions, encoded(visible).decode()])
         schema = output_schema(packet, enumerate_refs=self.name == "codex")
         return self.structured(prompt, schema, cancelled, packet)
 

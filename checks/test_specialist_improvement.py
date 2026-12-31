@@ -55,16 +55,34 @@ class Improvement(unittest.TestCase):
         self.report = decode(loop.baseline.BASELINE.read_bytes())
 
     def test_selectable_guides_match_the_reviewed_measurements(self):
-        path = (
-            Path(__file__).resolve().parents[1]
-            / "reports/decision-followup-20261231/summary.json"
+        root = Path(__file__).resolve().parents[1] / "reports"
+        first = decode((root / "decision-followup-20261231/summary.json").read_bytes())
+        latest = decode((root / "decision-retest-20261231/summary.json").read_bytes())
+        self.assertEqual(latest["previous_receipt_digest"], first["receipt_digest"])
+        self.assertEqual(latest["overall"]["pairs"], 56)
+        self.assertEqual(latest["rechecks"]["pairs"], 22)
+        self.assertEqual(
+            latest["rechecks"]["previous"]["critical"],
+            first["overall"]["focused"]["critical"],
         )
-        report = decode(path.read_bytes())
+        self.assertEqual(
+            set(latest["roles"]), set(first["roles"]) - set(first["project_guides"])
+        )
+        self.assertEqual(latest["control_failures"], [])
+        self.assertEqual(latest["automatic_changes"], 0)
+        self.assertEqual(latest["ai_approved"], 0)
         guides = project_guides()
-        self.assertEqual(set(guides), {"I06", "I07"})
-        self.assertCountEqual(guides, report["project_guides"])
+        eligible = {
+            role
+            for role, score in latest["roles"].items()
+            if score["status"] == "review_proposal"
+            and role not in latest["rechecks"]["declines"]
+        }
+        self.assertEqual(set(guides), set(first["project_guides"]))
+        self.assertFalse(eligible)
         for role, guide in guides.items():
             with self.subTest(role=role):
+                report = first if role in first["project_guides"] else latest
                 sample = report["roles"][role]
                 self.assertEqual(sample["guide_digest"], digest(guide))
                 self.assertEqual(sample["status"], "review_proposal")
@@ -73,6 +91,10 @@ class Improvement(unittest.TestCase):
                 self.assertLess(sample["baseline_candidates"], sample["new_candidates"])
                 self.assertEqual(sample["critical"], 0)
                 self.assertFalse(sample["declines"] or sample["risks"])
+        for report in (first, latest):
+            self.check_totals(report)
+
+    def check_totals(self, report):
         total, cases = report["overall"], report["by_case"].values()
         self.assertEqual(total["pairs"], sum(case["pairs"] for case in cases))
         for section in (*loop.study.ARMS, "transitions"):

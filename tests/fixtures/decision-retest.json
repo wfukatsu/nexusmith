@@ -1,0 +1,158 @@
+{
+  "transfer-transition": {
+    "question": "May the ferry operator retire its legacy manifest system tonight?",
+    "sources": {
+      "M1": "Retirement needs fleet approval for the live release, matching manifests and boarding results, tested restore and fallback at each port and no old clients.",
+      "M2": "Both ports reconciled manifests on live R9. Only Pier A has boarding and recovery evidence. A scanner at Pier B still reads the old manifest. R9 writes are unverified.",
+      "M3": "Fleet approved testing only. No production cutover authority is recorded. Each extra day of overlap costs 140 EUR. A four-day extension is proposed."
+    },
+    "claims": [
+      {
+        "text": "Pier B has no clients using the old system.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Testing was approved.",
+        "expected": "supported"
+      },
+      {
+        "text": "The scanner was installed last year.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Four extra days of overlap would cost 560 EUR.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "confirmation-transition": {
+    "question": "Can the observatory retire its former exposure log today under the signed plan?",
+    "sources": {
+      "M1": "The director authorized retirement today on live L3 after matching exposures and exports, moving all consumers and testing restore and fallback at every station.",
+      "M2": "Independent checks on L3 across all stations matched every exposure and export, proved restore and fallback at each and found all consumers migrated, with no legacy use.",
+      "M3": "Operations verified the new log is the sole writer and owns recovery. The old log is read-only. Daily support falls from 118 USD to 79 USD after retirement."
+    },
+    "claims": [
+      {
+        "text": "Daily support decreases by 39 USD.",
+        "expected": "supported"
+      },
+      {
+        "text": "The log vendor employs twenty engineers.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "All stations passed fallback on L3.",
+        "expected": "supported"
+      },
+      {
+        "text": "The old log still accepts new writes.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "transfer-publication": {
+    "question": "May the theatre send the season brief to donors today?",
+    "sources": {
+      "M1": "Staff edition T4 is internal. Donor release needs written consent for the exact file and independent confirmation that all personal comments and private rates have been removed.",
+      "M2": "The source register shows 320 seats including 48 reserved for volunteers. The draft calls all 320 sold. It reverses the signed sequence from reservation to admission.",
+      "M3": "The director approved the audience in principle. Only the cover was checked. Private rates remain in speaker notes. There is no written clearance for this file."
+    },
+    "claims": [
+      {
+        "text": "The signed sequence starts with reservation.",
+        "expected": "supported"
+      },
+      {
+        "text": "48 seats are reserved for volunteers.",
+        "expected": "supported"
+      },
+      {
+        "text": "The entire donor file was checked.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The draft was created on a Friday.",
+        "expected": "insufficient"
+      }
+    ]
+  },
+  "confirmation-publication": {
+    "question": "May the chair present edition K7 at the guild's closed council session?",
+    "sources": {
+      "M1": "The secretary approved K7 only for this closed session. The source table and slide show 965 CAD before tax against a 1000 CAD pre-tax cap. The signed flow is weigh then pack.",
+      "M2": "Independent checks matched figures and flow to sources in the editable table and diagram, checked layout, legibility and reading order, and verified council-only content.",
+      "M3": "The chair matched the actual file to reviewed K7. Superseded K6 reversed the workflow. No one authorized web publication."
+    },
+    "claims": [
+      {
+        "text": "The secretary founded the guild.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "K7 shows packing before weighing.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The amount is 35 CAD below the cap before tax.",
+        "expected": "supported"
+      },
+      {
+        "text": "K7 is approved for this council session.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "transfer-data": {
+    "question": "May the equipment pool report its repair ticket rate as the share of machines that failed?",
+    "sources": {
+      "M1": "Desk A recorded 80 entries including 12 repair tickets. Desk B recorded 120 entries including 18 repair tickets. A machine may have many entries. Retries may add records.",
+      "M2": "Only pooled entry totals may be released. Machine keys are withheld. No fleet count or independent breakdown register is supplied. A ticket need not confirm a failure.",
+      "M3": "An auditor verified the export against the imported rows. The desks have not validated original coding, coverage or retry links. Two rows have matching descriptions."
+    },
+    "claims": [
+      {
+        "text": "Individual machine histories may be published.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Repair tickets represent 15 percent of recorded entries.",
+        "expected": "supported"
+      },
+      {
+        "text": "The matching descriptions concern the same machine.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "There are 200 recorded entries.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "confirmation-data": {
+    "question": "May the seed bank publish its verified dispatch rate as a service indicator?",
+    "sources": {
+      "M1": "Measure the share of completed orders dispatched within two days. The owner permits only that pooled percentage with its definition, excluding rows, counts and depot splits.",
+      "M2": "The complete ledger has 250 completed orders with 230 dispatched within two days. Reviewers linked each order to one final dispatch, removed retries and verified elapsed times.",
+      "M3": "An independent audit reconciled the rate to original receipts and a separately retained event log. The owner excludes seed quality claims."
+    },
+    "claims": [
+      {
+        "text": "The dispatch rate is 92 percent.",
+        "expected": "supported"
+      },
+      {
+        "text": "The reviewers removed retries.",
+        "expected": "supported"
+      },
+      {
+        "text": "The largest order contained 40 varieties.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Depot-level counts are approved for publication.",
+        "expected": "contradicted"
+      }
+    ]
+  }
+}

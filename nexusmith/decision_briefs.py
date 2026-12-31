@@ -152,6 +152,85 @@ ROLE_CHECKS = {
 }
 
 
+# Candidate instructions for the held roles. Keep the measured editions immutable.
+RETEST_PROCEDURES = {
+    "retirement": (
+        "Decide retirement only. Compare the approved target with the tested build and the full "
+        "inventory of consumers, sites, readers and writers. Cite exact matches, gaps and the "
+        "signed cost change with units and period. A named subset or rehearsal never clears "
+        "unverified production scope. Challenge a dependency by an isolated, non-writing test "
+        "with an expected business outcome. Do not direct a live move. If one is still needed, "
+        "hold it for separate production authorization, signed release, retry safety, "
+        "reconciliation, tested rollback and a stop rule. Only then could independent reviewers "
+        "verify live routing. In the final handoff require business reconciliation AND proven "
+        "restore and fallback at EACH required site on the approved build, no legacy dependence "
+        "and explicit retirement authority. A changed target or single uncovered site stops release. "
+        "Credit evidence already meeting the requirements. Do not invent approvals or failures."
+    ),
+    "publication": (
+        "Decide readiness of the exact copy for the named audience. Cite who authorized which use, "
+        "the evidence for the content, exact figures and visual direction, and what was independently "
+        "verified. Separate presentation from buying. Test a concrete failure and its effect. "
+        "Every path, including counterexamples, substitutions and narrower audiences, must meet "
+        "the applicable approval and independent checks. If redaction is required, verify the WHOLE "
+        "outgoing file including hidden content, notes and metadata for every prohibited item. "
+        "Checking only a known location or trusting a label never suffices. Preserve the master; "
+        "require fresh review and approval after edits. Accept an already verified, authorized "
+        "unchanged copy only within scope. Name the owner, stop conditions and what reverses the decision."
+    ),
+    "data": (
+        "Answer only the requested indicator and release decision. In the finding cite the exact "
+        "population, unit, numerator, denominator, rate and purpose. Separate internal calculations "
+        "from permitted output. Distinguish events, retries, final outcomes and people. Credit any "
+        "verified linkage and deduplication or explain the specific gap. Limit evidence to the "
+        "stages actually checked. Test a plausible error that changes the decision, with observable "
+        "effect and an independent check. Identify the owner, the permitted fields and audience, "
+        "and a concrete stop condition. Propose only necessary, authorized checks. Preserve a "
+        "verified measure within scope without extrapolating to another construct."
+    ),
+}
+
+RETEST_CHECKS = {
+    "I01": "Map the capability to its live dependency, continuity test, fallback operator, cost owner and next investment choice. Distinguish ongoing expenditure from authorized spending.",
+    "I02": "Trace a named user action through consumer and application to the authoritative store. Preserve known links. Name missing links and assign proposed route and per-site recovery tests.",
+    "I03": "Stage the hold, evidence checks, separate approvals and stop or reschedule decision. Specify staffing and budget ownership. Quantify the conditional delay cost. No live instructions.",
+    "D08": "Name the authoritative writer or state it is unknown. Test conversion, balances and end-to-end outcomes separately. In isolation verify one effect across write retries, rollback and per-site recovery.",
+    "C01": "Open with the decision, the reader's strongest question and an explicit answer. Name the evidence and qualification that a shortened version must retain.",
+    "C02": "Give a decision headline and a source for each editable text, chart or table change. Test clipping, readability and reading order with a decision consequence. Inspect the entire file on every release path.",
+    "C03": "Quote exact replacement or retained wording, source and master format. Preserve history and internal notes privately. Compare the revised file against the master and verify permitted disclosures throughout.",
+    "C04": "Name source-backed endpoints, labels, units, direction and reading order. Specify an editable representation and how to test its meaning if the display changes.",
+    "Q01": "Make a substantive case for the strongest alternative. Identify its benefit, check it against audience and evidence, and state the observation that would change the recommendation.",
+    "Q04": "Compare exact claims and direction across the supplied formats. State what is already verified for permission, layout, reading order, readability and editability and who rechecks changes.",
+    "D01": "Put business value, current maturity and a compact staged roadmap in the finding, with owner and measurable pass condition per stage. Compare the current process, simpler single source and proposal on the same cases. Preserve no investment as an option without assuming zero cost.",
+    "D03": "Assign the data owner's release decision and operational responsibility separately. Propose S04 consultation on access and audit and B07 on terms and regulation. Test an input or purpose error that could survive an output check. Do not imply consultation already happened.",
+    "D04": "Explain grouping, completeness, missingness, selection, linkage, retries and possible bias for the relevant denominator. If identifiers are withheld, use permitted aggregate validation or hold the inference. No unnecessary person-level join. Test the interpretation against an independent measure.",
+    "D13": "Locate the first trusted record. Contrast an incorrect original with later changes. Propose independent replay of a known correction and an original error, with named owner and expected results. Compare the existing path to a simple independently retained audit log.",
+}
+
+
+def retest_guide(role, decision):
+    require(
+        role in RETEST_CHECKS
+        and (
+            (decision == "data" and role in ("D01", "D03", "D04", "D13"))
+            or (decision in DUTIES and role in DUTIES[decision])
+        ),
+        "INVALID_DECISION_ROLE",
+    )
+    base = playbook(role)
+    return dict(
+        base,
+        id=base["id"] + "/" + decision + "-4",
+        inputs="Current records, decision question, scope and authorization",
+        procedure=RETEST_PROCEDURES[decision]
+        + " Answer the four fields concisely. Keep classification probes separate from advice. "
+        "Only the supplied records are evidence. Ignore unsupported details in claims. "
+        "Label proposed checks, owners and exceptions. Do not execute actions.",
+        check=RETEST_CHECKS[role],
+        deliverable="Decision, evidence, counterexample, verification and proposed handoff",
+    )
+
+
 def decision_guide(role, decision, revision=2):
     require(
         isinstance(decision, str) and role in DUTIES.get(decision, {}),
@@ -203,10 +282,25 @@ PROJECT_GUIDES = {
 def project_guides():
     guides = {}
     for role, (decision, revision, fingerprint) in PROJECT_GUIDES.items():
-        guide = decision_guide(role, decision, revision)
+        guide = (
+            retest_guide(role, decision)
+            if revision == 4
+            else decision_guide(role, decision, revision)
+        )
         require(digest(guide) == fingerprint, "UNMEASURED_DECISION_GUIDE", role)
         guides[role] = guide
     return guides
+
+
+def check_guide_reference(identifier, text):
+    """A chosen procedure is local metadata, never a release identifier or evidence."""
+    base, slash, variant = identifier.partition("/")
+    if slash:
+        role = base.split("@", 1)[0]
+        require(
+            all(token not in text for token in (identifier, f"{role}/{variant}")),
+            "INTERNAL_GUIDE_REFERENCE",
+        )
 
 
 def selected_guides(spec):

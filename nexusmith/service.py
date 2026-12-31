@@ -370,6 +370,10 @@ def task(workspace, s, r):
         and type(note["usage"]) is int
         and 0 <= note["usage"] <= budget["amount"]
     )
+    if identifier := s["brief"].get("decision_guides", {}).get(ticket["role"]):
+        from .decision_briefs import check_guide_reference
+
+        check_guide_reference(identifier, note["finding"])
     s["balance"] -= note["usage"]
     s.get("executions", {}).pop(key, None)
     return register_note(s, key, note)

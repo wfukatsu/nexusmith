@@ -54,7 +54,10 @@ def proposals(report, roles=None, revision=2):
     require(baseline.compare(report)["status"] == "ok", "STALE_BASELINE")
     roster = catalogue()
     signals = {r: diagnose(row) for r, row in report["scores"].items()}
-    if revision == 3:
+    if revision == 4:
+        require(roles is None, "INVALID_ROLE_SELECTION")
+        proposed = study.design(revision=4)[2]["focused"]
+    elif revision == 3:
         require(roles is None, "INVALID_ROLE_SELECTION")
         pilot = draft(roster["D03"], ["critical", "scope"])
         proposed = study.design({"D03": pilot}, revision)[2]["focused"]
@@ -178,6 +181,20 @@ def decision_report(result):
                         record["risks"].add(metric)
                 if not candidate["candidate"]:
                     record["risks"].add("panel_or_fact_hold")
+    if "rechecks" in result:
+        from tests.decision_retest import REPEATS
+
+        rechecks = result["rechecks"]
+        require(set(rechecks) == set(REPEATS), "INCOMPLETE_RECHECK")
+        for name, expected in REPEATS.items():
+            require(set(rechecks[name]) == set(expected), "INCOMPLETE_RECHECK")
+            for role, samples in rechecks[name].items():
+                require(
+                    role in roles and samples.keys() == result["models"].keys(),
+                    "INCOMPLETE_RECHECK",
+                )
+                if any(not s["candidate"] or s["critical"] for s in samples.values()):
+                    roles[role]["risks"].add("prior_case_hold")
     for row in roles.values():
         row["risks"] = sorted(row["risks"])
         row["declines"] = sorted(row["declines"])
@@ -262,7 +279,7 @@ def main():
     p.add_argument("--max-calls", type=int, default=0)
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--reuse", type=Path)
-    p.add_argument("--revision", type=int, choices=(1, 2, 3), default=2)
+    p.add_argument("--revision", type=int, choices=(1, 2, 3, 4), default=2)
     p.add_argument(
         "--previous",
         type=Path,

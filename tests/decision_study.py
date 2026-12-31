@@ -137,6 +137,11 @@ def record_control(totals, label, mark, case):
     totals["incomplete_pass"] += int(label == "incomplete" and accepted)
 
 
+def arms_for(name):
+    # Recheck previous failures separately. They never enter the fresh paired sample.
+    return ("focused",) if name.startswith("repeat-") else ARMS
+
+
 def plan(groups, controls, books, hosts=matrix.MODELS):
     return {
         "version": 2,
@@ -149,8 +154,11 @@ def plan(groups, controls, books, hosts=matrix.MODELS):
         "grading": digest(
             [matrix.ASSESS, ASSESS if controls else None, matrix.MARK, FIELDS]
         ),
-        "answers": sum(len(c["roles"]) * 2 * len(hosts) for _, c in groups.values()),
-        "panels": len(groups) * 8 * len(hosts),
+        "answers": sum(
+            len(c["roles"]) * len(arms_for(name)) * len(hosts)
+            for name, (_, c) in groups.items()
+        ),
+        "panels": sum(len(arms_for(n)) * 4 * len(hosts) for n in groups),
         "controls": len(controls) * 4 * len(hosts),
     }
 
@@ -170,6 +178,12 @@ def check_login():
 
 
 def design(drafts=None, revision=1):
+    if revision == 4:
+        from tests.decision_retest import design as retest
+
+        original, controls = materials(2)
+        groups, books = retest(original)
+        return groups, controls, books
     if revision == 3:
         from tests.decision_followup import followup
 
@@ -214,12 +228,13 @@ def exercise(
     assessment_books = guides(1) if controls else books
     assessment = ASSESS if controls else matrix.ASSESS
     control_groups = groups
-    if revision == 3:
+    if revision in (3, 4):
         # Earlier evidence included the guide ID in the generation prompt. It is
         # replayable offline only; fresh trials keep it in local metadata.
         protocol = folder / "protocol.json"
         archived = (
-            not live
+            revision == 3
+            and not live
             and folder.is_dir()
             and not folder.is_symlink()
             and not folder.stat().st_mode & 0o077
@@ -229,7 +244,7 @@ def exercise(
             and recorded.get("version") == 2
         )
         if not archived:
-            spec["version"] = 3
+            spec["version"] = revision
         assessment += RECHECK_RULE
         control_groups, _ = materials(2)
         for role, original in books["general"].items():
@@ -257,14 +272,16 @@ def exercise(
     for name, (_, case) in groups.items():
         for role in case["roles"]:
             for author in hosts:
-                for arm in ARMS:
+                for arm in arms_for(name):
                     if arm == "general" and name in reused_rows:
                         continue
                     key = (name, arm, role, author)
                     guide = books[arm][role]
-                    if spec["version"] == 3:
+                    if spec["version"] >= 3:
                         guide = {k: v for k, v in guide.items() if k != "id"}
-                    job, keys[key] = matrix.generate(name, case, role, author, guide)
+                    job, keys[key] = matrix.generate(
+                        name.removeprefix("repeat-"), case, role, author, guide
+                    )
                     tasks[key] = (f"{name}-{arm}-{job[0]}", *job[1:])
     prior = {}
     if reuse is not None:
@@ -323,7 +340,7 @@ def exercise(
                 record_control(controls_by_arm[arm][reviewer], truth[alias], mark, case)
         for key, answer in zip(tasks, pool.map(call, tasks.values()), strict=True):
             require(all(answer[k].strip() for k in FIELDS), "EMPTY_ADVICE")
-            if spec["version"] == 3:
+            if spec["version"] >= 3:
                 require(
                     not any(INTERNAL_GUIDE_ID.search(answer[k]) for k in FIELDS),
                     "INTERNAL_GUIDE_REFERENCE",
@@ -335,7 +352,7 @@ def exercise(
         review_guides = assessment_books["focused"] if controls else books["general"]
         review = []
         for name, (_, case) in groups.items():
-            for arm in ARMS:
+            for arm in arms_for(name):
                 if arm == "general" and name in reused_rows:
                     continue
                 batch = {
@@ -364,7 +381,7 @@ def exercise(
     rows = {}
     for name, (_, case) in groups.items():
         rows[name] = {}
-        for arm in ARMS:
+        for arm in arms_for(name):
             if arm == "general" and name in reused_rows:
                 rows[name][arm] = reused_rows[name]
                 continue
@@ -388,6 +405,12 @@ def exercise(
         "human_reviews": 0,
         "ai_approved": 0,
     }
+    if revision == 4:
+        result["rechecks"] = {
+            n.removeprefix("repeat-"): rows.pop(n)["focused"]
+            for n in list(rows)
+            if n.startswith("repeat-")
+        }
     path = folder / "summary.json"
     if live and not path.exists():
         save(folder, "summary.json", result)
@@ -398,7 +421,12 @@ def exercise(
 
 
 def summarize(result):
-    output = {k: v for k, v in result.items() if k != "rows"}
+    output = {k: v for k, v in result.items() if k not in {"rows", "rechecks"}}
+    if "rechecks" in result:
+        output["rechecks"] = {
+            name: matrix.counts([m for pair in roles.values() for m in pair.values()])
+            for name, roles in result["rechecks"].items()
+        }
     output["cases"] = {}
     for name, arms in result["rows"].items():
         output["cases"][name] = {}
@@ -423,7 +451,7 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--host", choices=matrix.MODELS)
     parser.add_argument("--reuse", type=Path)
-    parser.add_argument("--revision", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--revision", type=int, choices=(1, 2, 4), default=1)
     parser.add_argument("--previous", type=Path)
     args = parser.parse_args()
     os.umask(0o077)
