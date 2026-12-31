@@ -45,10 +45,13 @@ MODULES = [
     "media_set", "film", "model_scene", "media_fonts",
     "dashboard", "readiness", "staffing", "ux_trial", "judge_policy", "judging",
     "decision_briefs", "decision_checks",
+    "learning", "learning_google", "learning_pptx", "learning_pdf",
+    "learning_review", "learning_workflow",
 ]
 
 
 OPTIONAL_TOOLS = {
+    "learning-slides": ("soffice", "pdftotext", "pdftoppm"),
     "visual-qa": ("soffice", "drawio", "pdftotext", "pdftoppm", "pdffonts"),
     "film": ("ffmpeg", "ffprobe"),
     "codex": ("codex",),
@@ -167,6 +170,7 @@ def assemble(root):
         )
     require(
         b"name: proposal" in raw["skills/proposal/SKILL.md"]
+        and b"name: learning-slides" in raw["skills/learning-slides/SKILL.md"]
         and project["scripts"]["nexusmith"] == "nexusmith.cli:main",
         "HOST_MISMATCH",
     )

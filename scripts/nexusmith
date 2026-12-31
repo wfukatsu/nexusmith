@@ -8,8 +8,11 @@ base=${XDG_CACHE_HOME:-"$HOME/.cache"}/nexusmith
 key=$("$py" -I -c 'import hashlib, pathlib, sys
 root = pathlib.Path(sys.argv[1])
 h = hashlib.sha256(sys.version.encode())
-for p in [root / "pyproject.toml", *sorted((root / "nexusmith").rglob("*"))]:
-    if p.suffix in (".toml", ".json", ".py"):
+for p in [root / "pyproject.toml", root / "docs/learning-slides.md",
+          *sorted((root / "docs/examples").glob("learning-slides.*.json")),
+          *sorted((root / "nexusmith").rglob("*")),
+          *sorted((root / "skills/learning-slides").rglob("*"))]:
+    if p.suffix in (".toml", ".json", ".py", ".md"):
         h.update(p.read_bytes())
 print(h.hexdigest()[:24])' "$root")
 envdir=$base/$key
@@ -19,11 +22,28 @@ installation_ready() {
         [ "$(cat "$envdir/ready")" = "$key" ]
 }
 if [ "${1:-}" = setup ]; then
-    if installation_ready; then exit 0; fi
+    if [ "${2:-}" = "--learning-slides" ]; then
+        sh "$root/scripts/nexusmith" setup
+        exec "$envdir/bin/python" -I -m nexusmith doctor --require learning-slides
+    fi
+    if installation_ready && [ "${2:-}" != "--google" ]; then exit 0; fi
     "$py" -I -m venv "$envdir"
-    "$envdir/bin/python" -I -m pip install --disable-pip-version-check "$root"
+    package=$root
+    if [ "${2:-}" = "--google" ]; then package="$root[google]"; fi
+    "$envdir/bin/python" -I -m pip install --disable-pip-version-check "$package"
     "$envdir/bin/python" -I -m pip check
     "$envdir/bin/python" -I -m nexusmith roles --guides >/dev/null
+    "$envdir/bin/python" -I -c 'from pathlib import Path
+from nexusmith.learning import asset
+from nexusmith.learning_pdf import portable
+import nexusmith
+docs = Path(nexusmith.__file__).parent / "learning_docs"
+assert asset("themes", "ocean")["blue"]
+assert (docs / "learning-slides.md").is_file()
+assert all((docs / "examples" / f"learning-slides.{lang}.json").is_file() for lang in ("en", "ja"))'
+    for renderer in soffice pdftotext pdftoppm; do
+        command -v "$renderer" >/dev/null || echo "Install $renderer for course rendering and PDF checks." >&2
+    done
     marker=$(mktemp "$envdir/.ready.XXXXXXXX")
     trap 'rm -f "$marker"' EXIT
     printf '%s\n' "$key" >"$marker"

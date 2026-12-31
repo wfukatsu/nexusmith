@@ -1,0 +1,154 @@
+{
+  "format": "nexusmith/learning-slides@1",
+  "title": "From business rules to working examples",
+  "sources": {
+    "cargo": "Fictional shipment, itinerary and routing policy for this course.",
+    "order": "Fictional order limit and inventory values for this course.",
+    "design": "nexus-architect | Aggregate Design | https://github.com/wfukatsu/nexus-architect/blob/777d7ce28dfb84e48396ec1fdf7c86f5eff5e5be/skills/architect/design/design-aggregate/SKILL.md",
+    "mapping": "nexus-architect | Example Mapping | https://github.com/wfukatsu/nexus-architect/blob/777d7ce28dfb84e48396ec1fdf7c86f5eff5e5be/skills/product/example-map/SKILL.md"
+  },
+  "topics": [
+    {
+      "id": "cargo",
+      "next_topic": "orders",
+      "title": "Changing a shipment",
+      "goal": "Explain when to save a route and its destination together.",
+      "refs": ["design", "cargo"],
+      "map": [
+        ["Tracking ID", "identifies", "Shipment", "includes", "Route"],
+        ["Route", "modeled as", "Value object"],
+        ["Aggregate", "protects", "Invariant", "checks", "End point"]
+      ],
+      "terms": [
+        {
+          "name": "Value object",
+          "definition": "Two values are equal when their relevant attributes match.",
+          "flow": ["Route A", "same legs", "Route B"],
+          "example": "Compare the legs in order, including the ports and voyages."
+        },
+        {
+          "name": "Aggregate",
+          "definition": "A group of related objects that enforces its rules when a change is committed.",
+          "flow": ["Request", "changes", "Route and city", "save as", "One unit"],
+          "example": "Shipment C17 needs both a destination and a route to that city."
+        },
+        {
+          "name": "Invariant",
+          "definition": "A condition that must hold each time a change is committed.",
+          "flow": ["Osaka", "compare", "Yokohama", "differ", "Reject"],
+          "example": "For a routed shipment the last stop must match the destination.",
+          "quiz": {
+            "question": "Can C17 keep its route to Yokohama and change its destination to Osaka?",
+            "choices": ["Yes, update the route later", "No, the cities would differ"],
+            "answer": "B",
+            "expected": "No, the cities would differ",
+            "why": "The cities must agree when the change is saved."
+          }
+        }
+      ],
+      "sections": [
+        {
+          "title": "Choose what changes together",
+          "goal": "Compare the information before and after a change.",
+          "flow": ["Request", "check", "Route and city", "agree", "Commit"],
+          "lessons": [
+            {
+              "title": "Find the rule first",
+              "illustration": {"scene": "shipment", "description": "A truck takes goods from a warehouse to the destination."},
+              "point": "Ask which mismatched facts would disrupt the next person's work.",
+              "flow": ["Promise", "identify", "Risk", "define", "Boundary"],
+              "question": "Could a dispatcher work with just one updated field?"
+            },
+            {
+              "title": "Consider rejection",
+              "point": "Describe which facts must stay unchanged when the request fails.",
+              "flow": ["Check", "fails", "Reject", "keep", "Old state"],
+              "question": "What would the next dispatcher see?"
+            },
+            {
+              "title": "Compare routes",
+              "point": "Treat the route as a Value object and compare its legs in sequence.",
+              "example": "Going through Nagoya and going directly to Osaka are different routes.",
+              "focus": 2
+            },
+            {
+              "title": "Commit both changes",
+              "point": "The Aggregate enforces the Invariant for the shipment.",
+              "example": "C17 stays bound for Yokohama when there is no route to Osaka.",
+              "branches": [["Request", "route found", "Change both"], ["Request", "no route", "Keep both"]]
+            }
+          ],
+          "summary": "The rule determines which changes must be committed together.",
+          "quiz": {
+            "question": "A route to Osaka is available. Which changes should be saved?",
+            "choices": ["Only the route", "The new destination and its route"],
+            "answer": "B",
+            "expected": "The new destination and its route",
+            "why": "Updating only the route would leave the old destination on the shipment."
+          },
+          "application": {"question": "What should C17 keep if no route exists?", "solution": "Keep the original city and route so that the last stop still matches."}
+        },
+        {
+          "title": "Inspect a design proposal",
+          "goal": "Describe both acceptance and rejection.",
+          "flow": ["Rule", "request", "Design", "verify", "Both outcomes"],
+          "lessons": [
+            {"title": "One change operation", "point": "Check both values at the point of change.", "example": "A setter that updates just the route could violate the rule."},
+            {
+              "title": "Request a rejection case",
+              "before": "The architect plugin is installed. Cargo is the selected candidate.",
+              "command": "/architect:design-aggregate --aggregate=Cargo --lang=en",
+              "prompt": "Move C17 to Osaka. Show the operation, the end point check and the case where no route is found.",
+              "check": "Check the state of both fields after a rejected request."
+            }
+          ],
+          "summary": "Compare the saved result with the state following rejection.",
+          "quiz": {
+            "question": "What is missing from a design with only successful changes?",
+            "choices": ["A bigger diagram", "The rejection reason and final state"],
+            "answer": "B",
+            "why": "You need both pieces of evidence to check the rule on failure."
+          },
+          "application": {"question": "Which parts of the design should you inspect?", "solution": "Compare the rejection conditions with the state left after each failed change."}
+        }
+      ]
+    },
+    {
+      "id": "orders",
+      "title": "Testing an order limit",
+      "goal": "Explain when the order is rejected by changing only the quantity.",
+      "refs": ["mapping", "order"],
+      "map": [["Rule", "test at", "Boundary", "verify", "Decision"]],
+      "terms": [{
+        "name": "Boundary",
+        "definition": "The point where a decision changes. Check values on both sides.",
+        "flow": ["99 items", "add one", "100 items", "over limit", "Reject"],
+        "example": "At most 99 items may be ordered. Accept 99 and reject 100."
+      }],
+      "sections": [{
+        "title": "Compare both sides",
+        "goal": "Isolate a quantity rejection from a stock shortage.",
+        "flow": ["Same stock", "vary", "Quantity", "compare", "Outcome"],
+        "lessons": [
+          {"title": "Find where the decision changes", "point": "Test neighboring quantities.", "question": "Could widely spaced values hide an error of one item?"},
+          {"title": "Hold stock constant", "point": "Test the Boundary with enough stock.", "example": "With 200 in stock, try 99 and 100.", "focus": 2},
+          {
+            "title": "Request a pair of examples",
+            "before": "Define order feature FEAT-001 in the product plugin.",
+            "command": "/product:example-map --feature=FEAT-001 --lang=en",
+            "prompt": "Use a limit of 99 and a stock of 200. Record the outcomes for 99 and 100.",
+            "check": "The second order must be rejected for exceeding the quantity limit."
+          }
+        ],
+        "summary": "Change one condition and record both the decision and its reason.",
+        "quiz": {
+          "question": "What happens if we order 100 with only 90 in stock?",
+          "choices": ["Two possible causes of rejection", "The order limit becomes 90"],
+          "answer": "A",
+          "why": "We cannot isolate the quantity check when there is also a shortage."
+        },
+        "application": {"question": "What if the new limit is 50?", "solution": "With at least 51 in stock, accept 50 and reject 51 for exceeding the limit."}
+      }]
+    }
+  ]
+}

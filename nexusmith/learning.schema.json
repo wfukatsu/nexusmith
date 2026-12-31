@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object", "additionalProperties": false,
+  "required": ["format", "title", "sources", "topics"],
+  "properties": {
+    "format": {"const": "nexusmith/learning-slides@1"},
+    "theme": {"enum": ["ocean", "plum"]},
+    "illustration_style": {"enum": ["flat", "outline"]},
+    "exercise_checks": {
+      "type": "object", "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["status", "evidence", "digest"],
+        "properties": {
+          "status": {"enum": ["tested", "partial", "untested"]},
+          "evidence": {"$ref": "#/$defs/text"},
+          "digest": {"type": "string", "pattern": "^v1:sha256:[a-f0-9]{64}$"}
+        }
+      }
+    },
+    "vocabulary": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "labels": {"type": "object", "additionalProperties": {"$ref": "#/$defs/text"}},
+    "title": {"$ref": "#/$defs/text"},
+    "sources": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"type": "string", "pattern": "\\S", "maxLength": 2000}
+    },
+    "topics": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/topic"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,47}$"},
+    "text": {"type": "string", "pattern": "\\S", "maxLength": 400},
+    "refs": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "flow": {
+      "description": "Alternate concepts and verbs, e.g. [input, action, result].",
+      "type": "array", "items": {"$ref": "#/$defs/text"},
+      "anyOf": [{"minItems": 3, "maxItems": 3}, {"minItems": 5, "maxItems": 5}]
+    },
+    "topic": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "goal", "refs", "map", "terms", "sections"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "next_topic": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "goal": {"$ref": "#/$defs/text"},
+        "refs": {"$ref": "#/$defs/refs"},
+        "map": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/flow"}},
+        "terms": {"type": "array", "items": {"$ref": "#/$defs/term"}},
+        "sections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/section"}}
+      }
+    },
+    "term": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "definition", "flow", "example"],
+      "properties": {
+        "name": {"$ref": "#/$defs/text"},
+        "definition": {"$ref": "#/$defs/text"},
+        "illustration": {"$ref": "#/$defs/illustration"},
+        "flow": {"$ref": "#/$defs/flow"},
+        "example": {"$ref": "#/$defs/text"},
+        "quiz": {"$ref": "#/$defs/quiz"},
+        "refs": {"$ref": "#/$defs/refs"}
+      }
+    },
+    "section": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "goal", "flow", "lessons", "summary", "quiz"],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"},
+        "goal": {"$ref": "#/$defs/text"},
+        "flow": {"$ref": "#/$defs/flow"},
+        "lessons": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/lesson"}},
+        "summary": {"$ref": "#/$defs/text"},
+        "application": {"$ref": "#/$defs/application"},
+        "quiz": {"$ref": "#/$defs/quiz"},
+        "refs": {"$ref": "#/$defs/refs"}
+      }
+    },
+    "lesson": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title"],
+      "oneOf": [
+        {
+          "required": ["point"],
+          "oneOf": [{"required": ["example"]}, {"required": ["question"]}],
+          "properties": {"before": false, "command": false, "prompt": false, "check": false}
+        },
+        {
+          "required": ["before", "command", "prompt", "check"],
+          "properties": {"point": false, "example": false, "question": false, "focus": false, "flow": false}
+        }
+      ],
+      "properties": {
+        "title": {"$ref": "#/$defs/text"},
+        "point": {"$ref": "#/$defs/text"},
+        "illustration": {"$ref": "#/$defs/illustration"},
+        "branches": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/$defs/flow"}},
+        "question": {"$ref": "#/$defs/text"},
+        "example": {"$ref": "#/$defs/text"},
+        "flow": {"$ref": "#/$defs/flow"},
+        "focus": {"type": "integer", "minimum": 1, "maximum": 3},
+        "before": {"$ref": "#/$defs/text"},
+        "command": {"$ref": "#/$defs/text"},
+        "prompt": {"$ref": "#/$defs/text"},
+        "check": {"$ref": "#/$defs/text"},
+        "refs": {"$ref": "#/$defs/refs"}
+      }
+    },
+    "illustration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["scene", "description"],
+      "properties": {
+        "scene": {"enum": ["shipment", "decision", "custom"]},
+        "description": {"$ref": "#/$defs/text"},
+        "parts": {"type": "array", "minItems": 1, "maxItems": 100, "items": {
+          "type": "array", "minItems": 6, "maxItems": 6,
+          "prefixItems": [
+            {"enum": ["rect", "ellipse", "arrow", "triangle", "diamond"]},
+            {"type": "integer", "minimum": 0}, {"type": "integer", "minimum": 0},
+            {"type": "integer", "minimum": 1}, {"type": "integer", "minimum": 1},
+            {"enum": ["ink", "navy", "blue", "teal", "pale", "mint", "white"]}
+          ]
+        }}
+      }
+    },
+    "application": {
+      "type": "object", "additionalProperties": false, "required": ["question", "solution"],
+      "properties": {
+        "question": {"$ref": "#/$defs/text"}, "solution": {"$ref": "#/$defs/text"}
+      }
+    },
+    "quiz": {
+      "type": "object", "additionalProperties": false,
+      "required": ["question", "choices", "answer", "why"],
+      "properties": {
+        "question": {"$ref": "#/$defs/text"},
+        "choices": {"type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+        "answer": {"enum": ["A", "B", "C"]},
+        "expected": {"$ref": "#/$defs/text"},
+        "why": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

@@ -20,13 +20,20 @@ dependencies = [
     "lxml>=5",
     "cryptography>=44",
     "packaging>=24",
+    "pypdf>=6.10,<7",
 ]
+
+[project.optional-dependencies]
+google = ["google-api-python-client>=2.100,<3", "google-auth>=2.30,<3"]
 
 [project.scripts]
 nexusmith = "nexusmith.cli:main"
 
 [tool.setuptools]
-packages = ["nexusmith"]
+packages = ["nexusmith", "nexusmith.learning_assets", "nexusmith.learning_docs"]
+package-dir = {"nexusmith.learning_assets" = "skills/learning-slides", "nexusmith.learning_docs" = "docs"}
 
 [tool.setuptools.package-data]
 nexusmith = ["*.json", "examples/*.json"]
+"nexusmith.learning_assets" = ["SKILL.md", "references/*.md", "assets/*/*.json"]
+"nexusmith.learning_docs" = ["learning-slides.md", "examples/learning-slides.*.json"]
