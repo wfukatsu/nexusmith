@@ -29,7 +29,7 @@ nexusmith decision-check nexusmith/examples/decision-register.json nexusmith/exa
 
 | 判断を表す `scope.action` | 承認に加えて、台帳で確認する条件 |
 |---|---|
-| `cutover` 本番切替 | 署名済みの対象版、隔離環境で再試行しても書き込みが1回に収まること、業務結果と残高の照合、経路を戻す試験、停止条件 |
+| `cutover` 本番切替 | 署名済みの対象版、正本に書き込む主体の特定と他経路の無効化、隔離環境で再試行しても書き込みが1回に収まること、業務結果と残高の照合、経路を戻す試験、停止条件 |
 | `retirement` 旧システム停止 | 全拠点の業務結果と合計の照合、対象版での復元と代替運用の実証、旧経路に依存する利用者がいないこと |
 | `publication` 資料公開 | 独立確認済みの版と実ファイルの一致、数値・ラベル・図の意味、非表示領域を含めたファイル全体の開示検査 |
 | `data` 指標公開 | 公開項目と受取人、母集団と集計単位、対応付けと重複排除、意図した解釈を支える独立検証 |
@@ -46,6 +46,45 @@ nexusmith decision-check nexusmith/examples/decision-register.json nexusmith/exa
 
 本番切替と旧システム停止を同時に検討するときは、台帳と回答をそれぞれ `{"decisions":{"cutover": …, "retirement": …}}` の形でまとめます。各キーの値は単一の判断と同じ形式です。片方を省略すると検査は失敗し、切替の承認を停止の承認として流用した場合も保留になります。個別の判定と全体の判定を併記します。`judge` で併用する場合は両台帳に共通の原典を使い、最上位の `decision` は省略します。
 
+### 切替と停止を別々に検査する
+
+```sh
+nexusmith decision-check nexusmith/examples/decision-transition-register.json nexusmith/examples/decision-transition-answer.json
+```
+
+第2版（`decision-evidence-v2`）では、切替台帳の `conditions.sole_writer` に、正本に書き込む主体の原文表記 `name`、他の書き込み経路を無効にしたことを示す `exclusive: true`、`ref`、`quote` が必要です。例では、全経路のうち書き込めるものは ScaleHub だけです。旧経路と新経路がそれぞれ1回ずつ注文を処理できる状態では、各経路単独での再試行試験が成功しても切り替えられません。
+
+特定できなかった場合や他経路が残る場合は、台帳で `sole_writer` を `null` にし、回答の `writer` と `basis.sole_writer` をともに `unverified` にします。切替を承認する人と書き込む主体は別の項目です。停止についても専用の承認が必要です。第1版の切替台帳を使う場合は、書き込み元の証跡を追加して再検査してください。第5版の試験記録の再現には当時の条件を使います。
+
+### 指標の公表と投資案の検討を分ける
+
+```sh
+nexusmith decision-check nexusmith/examples/decision-investment-register.json nexusmith/examples/decision-investment-answer.json
+```
+
+架空の例では、水漏れの通報30件を全200件で割った15%は通話に占める割合です。建物数と通報の対応が不明なため、水漏れが起きた建物の割合としては公表を保留します。投資案は、同じ標本で試した結果を別に比較します。
+
+| 案 | 精度の下限97% | 網羅率の下限95% | 月額上限80米ドル | 結果 |
+|---|---:|---:|---:|---|
+| 通報を使う案 | 96% | 100% | 40 | 精度不足で保留 |
+| 独立した直接観測 | 98% | 95% | 80 | 次の検討に進める |
+
+台帳の `scope.action` が `data` のときに、任意で `investment` を加えます。`unit` は通貨を表す英大文字3文字と `/month`、`/year`、`/project` のいずれかを組み合わせます。`limits` に共通の基準、`options` に1〜16案を登録します。各行には `ref`、`quote`、`accuracy`、`coverage`、`cost` が必要です。数値は小数点以下6桁までの非負の文字列で、割合は0〜100の百分率です。不明な実測値は `null` とし、基準値はすべて明示します。
+
+機械照合する原典は次の書式の行を使います。数値、指標名、単位と期間がそろった原文を引用します。自由文からの数値抽出や換算は行いません。
+
+```text
+Limits: accuracy 97%, coverage 95%, cost 80 USD/month.
+Direct: accuracy 98%, coverage 95%, cost 80 USD/month.
+Scan: accuracy 99%, coverage 100%, cost unknown.
+```
+
+回答では各案の3項目を `pass`、`fail`、`unverified` で示し、すべてが合格した案だけを `outcome: eligible` とします。1項目でも不足した案は `hold` です。この例では公表が保留なので終了コードは11ですが、直接観測は `options.Direct.outcome` で検討可能と分かります。投資の実行や社外公開を認める処理はありません。
+
+### 事前に複数の引用候補を登録する
+
+主張に対して妥当な原典が複数ある場合は、回答を見る前に `anchors` に原典別の該当箇所を登録します。同じ原典で複数箇所が使える場合は配列でも指定できます。例えば `{"M2":["editable table","Layout"],"M3":"actual table"}` は、表の外観が記録されているかを確認する例です。回答側で選んだ1件の引用が当該原典の連続した原文であり、かつその原典に登録した語句のどれかを含むかを検査します。工程の向きを主張する場合は、その向きが読み取れる記述を別に登録します。
+
 ## 案件で検証済みの判断手順を指定する
 
 `nexusmith roles --project-guides` で案件に指定できる役と版を確認できます。案件の入力JSONの最上位に、役IDから手順の `id` への対応を `decision_guides` で指定します。該当の役は通常どおり `topics` または成果物などで編成対象にしてください。手順の指定だけで担当を追加したり、承認権限を変更したりすることはありません。
@@ -61,6 +100,18 @@ nexusmith decision-check nexusmith/examples/decision-register.json nexusmith/exa
     "I02": "I02@3/retirement-5",
     "I06": "I06@5/retirement-3",
     "I07": "I07@3/retirement-3"
+  }
+}
+```
+
+案件ごとに資料公開の確認手順を選ぶ場合は、編集担当の `C01@2/publication-6` と図解担当の `C04@2/publication-6` を指定できます。編集担当は要約後も判断条件や対象読者が残っているか、図解担当は原典の数値、矢印の向き、読み順が保たれているかを確認します。どちらも送付前に、最終版と審査済みの版が一致するかを独立した確認者に引き継ぎます。
+
+```json
+{
+  "topics": ["C01", "C04"],
+  "decision_guides": {
+    "C01": "C01@2/publication-6",
+    "C04": "C04@2/publication-6"
   }
 }
 ```

@@ -235,3 +235,32 @@ python -m checks.specialist_retest --revision 5 "$private/retest" "$private/evid
 python -m tests.decision_probe --revision 5 --live "$private/evidence-probe"
 python -m tests.decision_probe --revision 5 --check "$private/evidence-probe"
 ```
+
+## 第6版で切替・停止の承認と投資案を個別に検査する
+
+[第6版の結果と登録判断](../reports/decision-scoped-20261231/README.md) · [匿名集計](../reports/decision-scoped-20261231/summary.json) · [架空案件と事前に定めた根拠](../tests/fixtures/decision-scoped.json)
+
+第5版で選択可能になったI02を除いた13役が対象です。各分野で新しい案件を2件用意し、同じ役、案件、生成元で通常手順と改訂案を比較します。採点者には両方で同じ担当範囲を渡します。新規案件は52組で、両条件がそれぞれ52回答です。既知の重大指摘を追試する6回答は別に集計します。
+
+| 分野 | 新規案件の比較数 | 追加で確認すること |
+|---|---:|---|
+| 本番切替と旧システム停止 | 12組 | 正本に書き込める主体が一つに確定しているか。切替と停止の承認者、条件、判断をそれぞれ照合する |
+| 資料公開 | 24組 | 対象版と公開範囲を限定し、資料の外観と図が表す意味を区別する |
+| 指標公開と投資案 | 16組 | 公開判断に加え、各案の精度と網羅率の下限、費用の上限を個別に照合する |
+
+主張ごとに妥当な引用箇所を実行前に登録します。原典が複数ある場合も、同じ原典に複数の語句がある場合も、登録した箇所を含む逐語引用が必要です。承認や投資案の判定に使う台帳と正解は生成元と採点者には渡しません。台帳の作成方法は[手元での検査](./quality.md#判断の前提と引用を手元で検査する)にあります。
+
+```sh
+python -m checks.specialist_improvement --revision 6 --plan
+python -m checks.specialist_improvement --revision 6 --live "$private/scoped" \
+  --jobs 6 --max-calls 254 --out "$private/scoped-review"
+python -m checks.specialist_improvement --revision 6 --check "$private/scoped" \
+  --out "$private/scoped-replay"
+cmp "$private/scoped-review/review.json" "$private/scoped-replay/review.json"
+python -m checks.specialist_retest --revision 6 "$private/evidence" "$private/scoped" \
+  > "$private/scoped-summary.json"
+```
+
+予定は生成110回、匿名採点120回、既知の例16回の計246回です。上限には再試行8回分を含めています。最後の比較には第5版と第6版の非公開記録を使います。第5版の記録は当時の検査条件で再現します。
+
+匿名集計の `scope_counts` は、同じ回答と採点票で引用候補だけを変えた場合の差を示します。比較用に原典IDの昇順で先頭の原典を選び、その最初の語句だけに絞ります。事前登録した全候補を使うと、引用の一致が何件増えるかを `more_matching_quotes`、機械検査での保留が何回答減るかを `fewer_machine_holds` に記録します。採点者が保留した回答は引用が一致しても合格候補にはなりません。役の登録には全候補での判定を使い、旧案件の再発や項目ごとの低下も確認します。

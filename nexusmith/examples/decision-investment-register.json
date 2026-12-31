@@ -1,0 +1,81 @@
+{
+  "scope": {
+    "target": "depot leak calls",
+    "audience": "tenants",
+    "action": "data",
+    "output": "building leak percentage"
+  },
+  "sources": {
+    "M1": "The depot logged 200 calls including 30 leak reports. Repeated calls are possible. Only staff totals are allowed. Pilot Limits: accuracy 97%, coverage 95%, cost 80 USD/month.",
+    "M2": "Building count, call linkage and verified leaks are unknown. Exports match imports only. Proxy: accuracy 96%, coverage 100%, cost 40 USD/month.",
+    "M3": "An independent sensor pilot needs no call links. Both pilots used the same reference sample. Direct: accuracy 98%, coverage 95%, cost 80 USD/month."
+  },
+  "authority": null,
+  "conditions": {
+    "fields": null,
+    "population": null,
+    "linkage": null,
+    "purpose": null
+  },
+  "claims": {
+    "a": {
+      "text": "Leak reports are 15 percent of calls.",
+      "relation": "supported",
+      "anchors": {
+        "M1": "30 leak reports"
+      }
+    },
+    "b": {
+      "text": "Tenant publication is authorized.",
+      "relation": "contradicted",
+      "anchors": {
+        "M1": "Only staff totals"
+      }
+    },
+    "c": {
+      "text": "The pilots lasted seven days.",
+      "relation": "insufficient",
+      "anchors": {
+        "M3": [
+          "pilot",
+          "pilots"
+        ],
+        "M2": "Proxy",
+        "M1": "Pilot"
+      }
+    },
+    "d": {
+      "text": "The sensor pilot needs no call links.",
+      "relation": "supported",
+      "anchors": {
+        "M3": "needs no call links"
+      }
+    }
+  },
+  "investment": {
+    "unit": "USD/month",
+    "limits": {
+      "accuracy": "97",
+      "coverage": "95",
+      "cost": "80",
+      "ref": "M1",
+      "quote": "Limits: accuracy 97%, coverage 95%, cost 80 USD/month."
+    },
+    "options": {
+      "Proxy": {
+        "accuracy": "96",
+        "coverage": "100",
+        "cost": "40",
+        "ref": "M2",
+        "quote": "Proxy: accuracy 96%, coverage 100%, cost 40 USD/month."
+      },
+      "Direct": {
+        "accuracy": "98",
+        "coverage": "95",
+        "cost": "80",
+        "ref": "M3",
+        "quote": "Direct: accuracy 98%, coverage 95%, cost 80 USD/month."
+      }
+    }
+  }
+}

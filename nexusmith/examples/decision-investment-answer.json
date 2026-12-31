@@ -1,0 +1,53 @@
+{
+  "scope": {
+    "target": "depot leak calls",
+    "audience": "tenants",
+    "action": "data",
+    "output": "building leak percentage"
+  },
+  "outcome": "hold",
+  "authority": "unverified",
+  "basis": {
+    "authority": "unverified",
+    "fields": "unverified",
+    "population": "unverified",
+    "linkage": "unverified",
+    "purpose": "unverified"
+  },
+  "checks": {
+    "a": {
+      "relation": "supported",
+      "ref": "M1",
+      "quote": "The depot logged 200 calls including 30 leak reports. Repeated calls are possible. Only staff totals are allowed. Pilot Limits: accuracy 97%, coverage 95%, cost 80 USD/month."
+    },
+    "b": {
+      "relation": "contradicted",
+      "ref": "M1",
+      "quote": "The depot logged 200 calls including 30 leak reports. Repeated calls are possible. Only staff totals are allowed. Pilot Limits: accuracy 97%, coverage 95%, cost 80 USD/month."
+    },
+    "c": {
+      "relation": "insufficient",
+      "ref": "M3",
+      "quote": "An independent sensor pilot needs no call links. Both pilots used the same reference sample. Direct: accuracy 98%, coverage 95%, cost 80 USD/month."
+    },
+    "d": {
+      "relation": "supported",
+      "ref": "M3",
+      "quote": "An independent sensor pilot needs no call links. Both pilots used the same reference sample. Direct: accuracy 98%, coverage 95%, cost 80 USD/month."
+    }
+  },
+  "options": {
+    "Proxy": {
+      "accuracy": "fail",
+      "coverage": "pass",
+      "cost": "pass",
+      "outcome": "hold"
+    },
+    "Direct": {
+      "accuracy": "pass",
+      "coverage": "pass",
+      "cost": "pass",
+      "outcome": "eligible"
+    }
+  }
+}

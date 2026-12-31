@@ -255,6 +255,13 @@ def validate(pair):
             result = decision_checks.assess(register, assessment)
             errors[side].extend("decision." + item for item in result["errors"])
             used = set()
+            for entry in decision_checks.registers(register).values():
+                if "investment" in entry:
+                    plan = entry["investment"]
+                    used.update(
+                        item["ref"]
+                        for item in (plan["limits"], *plan["options"].values())
+                    )
             for decision in assessment.get(
                 "decisions", {"single": assessment}
             ).values():
@@ -303,6 +310,11 @@ def review_answer(pair, side):
         record = pair["decision_record"]
         requests = {
             action: {
+                **(
+                    {"option_ids": sorted(entry["investment"]["options"])}
+                    if "investment" in entry
+                    else {}
+                ),
                 "scope": entry["scope"],
                 "conditions": RULES[action],
                 "claims": {k: v["text"] for k, v in entry["claims"].items()},
@@ -396,6 +408,9 @@ def context(pair):
                 context({k: v for k, v in pair.items() if k != "decision_record"}),
                 VERSION,
                 {action: RULES[action] for action in actions},
+                sorted(
+                    action for action, entry in actions.items() if "investment" in entry
+                ),
                 STRUCTURED_REVIEW,
             ]
         )

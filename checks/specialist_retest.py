@@ -11,6 +11,8 @@ from checks import specialist_improvement as loop
 from nexusmith.brief import Problem, decode, digest, require
 from tests import decision_study as study
 from tests.decision_retest import REPEATS
+from tests.decision_scoped import REPEATS as SCOPED_REPEATS
+from tests.decision_scoped import enforce as enforce_scoped
 from tests.decision_structured import REPEATS as STRUCTURED_REPEATS
 from tests.decision_structured import enforce
 
@@ -28,9 +30,12 @@ METRICS = (
 def evidence_counts(samples):
     """Separate extra vetoes from problems also found by the original panel."""
     prior = 0
+    metrics = METRICS
+    if any("writer_errors" in s or "option_errors" in s for s in samples):
+        metrics += ("writer_errors", "option_errors")
     for sample in samples:
         require(
-            all(type(sample.get(k)) is int and sample[k] >= 0 for k in METRICS),
+            all(type(sample.get(k)) is int and sample[k] >= 0 for k in metrics),
             "INCOMPLETE_DECISION_CHECK",
         )
         qualified = sample["review_passes"] == 4 and sample["anchored_correct"] == 4
@@ -41,7 +46,7 @@ def evidence_counts(samples):
             "INVALID_DECISION_COUNT",
         )
     return {
-        **{k: sum(s[k] for s in samples) for k in METRICS},
+        **{k: sum(s[k] for s in samples) for k in metrics},
         "before_extra_checks": prior,
         "additional_holds": prior - sum(s["candidate"] for s in samples),
     }
@@ -72,6 +77,7 @@ def by_domain(pairs):
     return {
         domain: summarize({k: v for k, v in pairs.items() if k.endswith("-" + domain)})
         for domain in ("transition", "publication", "data")
+        if any(k.endswith("-" + domain) for k in pairs)
     }
 
 
@@ -82,7 +88,13 @@ def compare_rechecks(previous, current):
     structured = "decision_checks" in current
     previous_rows = {k: v["focused"] for k, v in previous["rows"].items()}
     repeats = STRUCTURED_REPEATS if structured else REPEATS
-    if structured:
+    if current.get("study_revision") == 6:
+        repeats = SCOPED_REPEATS
+        require("decision_checks" in previous, "INVALID_PREVIOUS_RUN")
+        for key, rows in previous["rechecks"].items():
+            alias = key if key == "stock-transition" else "prior-" + key
+            previous_rows[alias] = rows
+    elif structured:
         # The two amended guides were first flagged on the older stock and
         # cancellation cases. Do not substitute their four-vote pilot results.
         for key, rows in previous.get("rechecks", {}).items():
@@ -240,8 +252,64 @@ def sensitivity(totals, name, arm, register, answer, qualified):
     )
 
 
+def scope_counts(totals, name, arm, records, answer, qualified):
+    """Count independent approvals and compare the registered anchors with one per claim."""
+    first = deepcopy(records)
+    for record in first.values():
+        for claim in record["claims"].values():
+            # Dictionary key order is not part of a protocol digest. Use a stable
+            # source ID order and the first literal of any ordered list.
+            anchors = claim["anchors"]
+            ref = min(anchors)
+            text = anchors[ref]
+            claim["anchors"] = {ref: text[0] if isinstance(text, list) else text}
+    restricted, actual = {"candidate": qualified}, {"candidate": qualified}
+    enforce_scoped(restricted, first, answer)
+    enforce_scoped(actual, records, answer)
+    bucket = "rechecks" if name.startswith("repeat-") else arm
+    counters = totals.setdefault(bucket, Counter())
+    counters.update(
+        answers=1,
+        action_decisions=len(records),
+        paired_authorizations=int("cutover" in records and "retirement" in records),
+        option_screens=sum(
+            len(r.get("investment", {}).get("options", {})) for r in records.values()
+        ),
+        more_matching_quotes=restricted["unrelated_quotes"]
+        - actual["unrelated_quotes"],
+        fewer_machine_holds=restricted["machine_hold"] - actual["machine_hold"],
+        single_anchor_candidates=int(restricted["candidate"]),
+        registered_anchor_candidates=int(actual["candidate"]),
+    )
+
+
 def reproduce(earlier, recent, revision=4):
     baseline = decode(loop.baseline.BASELINE.read_bytes())
+    if revision == 6:
+        previous = study.exercise(earlier, revision=5)
+        counts = {}
+        current = study.exercise(
+            recent,
+            revision=6,
+            inspect_evidence=lambda *args: scope_counts(counts, *args),
+        )
+        result = report(
+            previous, current, loop.proposals(baseline, revision=6)["proposed"]
+        )
+        result["study_revision"] = 6
+        result["evidence_protocol"] = current["decision_checks"]
+        result["scope_counts"] = counts
+        for arm, values in counts.items():
+            expected = (
+                result["rechecks"]["retested"]
+                if arm == "rechecks"
+                else result["overall"][arm]
+            )
+            require(
+                values["registered_anchor_candidates"] == expected["candidate"],
+                "INVALID_DECISION_COUNT",
+            )
+        return result
     if revision == 5:
         previous = study.exercise(earlier, revision=4)
         optional = {}
@@ -267,7 +335,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("earlier", type=Path)
     parser.add_argument("recent", type=Path)
-    parser.add_argument("--revision", type=int, choices=(4, 5), default=4)
+    parser.add_argument("--revision", type=int, choices=(4, 5, 6), default=4)
     args = parser.parse_args()
     print(
         json.dumps(

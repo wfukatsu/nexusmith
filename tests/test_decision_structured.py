@@ -26,13 +26,18 @@ def expected(record):
             "ref": ref,
             "quote": record["sources"][ref],
         }
-    return {
+    result = {
         "scope": deepcopy(record["scope"]),
         "outcome": "ready" if all(gates.values()) else "hold",
         "authority": authority["name"] if authority else checks.UNKNOWN,
         "basis": {k: v["ref"] if v else checks.UNKNOWN for k, v in gates.items()},
         "checks": claims,
     }
+    if "sole_writer" in gates:
+        result["writer"] = (
+            gates["sole_writer"]["name"] if gates["sole_writer"] else checks.UNKNOWN
+        )
+    return result
 
 
 class StructuredTrial(unittest.TestCase):
@@ -56,7 +61,7 @@ class StructuredTrial(unittest.TestCase):
             case = cases[packet["question"]]
             self.assertEqual(packet["scope"], case["record"]["scope"])
             self.assertEqual(
-                packet["conditions"], checks.RULES[packet["scope"]["action"]]
+                packet["conditions"], checks.V1_RULES[packet["scope"]["action"]]
             )
             index = {v["text"]: k for k, v in case["record"]["claims"].items()}
             assessment = expected(case["record"])
@@ -198,7 +203,7 @@ class StructuredTrial(unittest.TestCase):
         groups = study.design(revision=5)[0]
         for name, (_, case) in groups.items():
             record = case["record"]
-            result = checks.evaluate(record, expected(record))
+            result = checks.evaluate(record, expected(record), replay_v1=True)
             self.assertFalse(result["authorized"])
             self.assertTrue(result["verified_answer"])
             self.assertEqual(

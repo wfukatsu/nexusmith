@@ -112,10 +112,61 @@ class Improvement(unittest.TestCase):
             and role not in evidence["rechecks"]["declines"]
         }
         self.assertEqual(eligible, {"I02"})
-        self.assertEqual(set(guides), set(first["project_guides"]) | eligible)
+        scoped = decode((root / "decision-scoped-20261231/summary.json").read_bytes())
+        self.assertEqual(scoped["study_revision"], 6)
+        self.assertEqual(scoped["previous_receipt_digest"], evidence["receipt_digest"])
+        self.assertEqual(set(scoped["roles"]), set(evidence["roles"]) - eligible)
+        self.assertEqual(scoped["overall"]["pairs"], 52)
+        self.assertEqual(scoped["rechecks"]["pairs"], 6)
+        self.assertEqual(
+            scoped["rechecks"]["previous_fresh"]["prior_critical"],
+            evidence["overall"]["focused"]["critical"],
+        )
+        self.assertEqual(
+            scoped["rechecks"]["previous_rechecks"]["prior_critical"],
+            evidence["rechecks"]["retested"]["critical"],
+        )
+        self.assertFalse(scoped["control_failures"])
+        for key in ("automatic_changes", "ai_approved", "human_reviews"):
+            self.assertEqual(scoped[key], 0)
+        for arm in (*loop.study.ARMS, "rechecks"):
+            repeat = arm == "rechecks"
+            counts = scoped["scope_counts"][arm]
+            expected = (
+                scoped["rechecks"]["retested"] if repeat else scoped["overall"][arm]
+            )
+            self.assertEqual(counts["answers"], 6 if repeat else 52)
+            self.assertEqual(counts["action_decisions"], 8 if repeat else 64)
+            self.assertEqual(counts["paired_authorizations"], 2 if repeat else 12)
+            self.assertEqual(counts["option_screens"], 0 if repeat else 32)
+            self.assertEqual(
+                counts["registered_anchor_candidates"], expected["candidate"]
+            )
+            self.assertLessEqual(
+                counts["single_anchor_candidates"], expected["candidate"]
+            )
+            self.assertLessEqual(
+                counts["fewer_machine_holds"], counts["more_matching_quotes"]
+            )
+            self.assertLessEqual(
+                expected["candidate"] - counts["single_anchor_candidates"],
+                counts["fewer_machine_holds"],
+            )
+        additions = {
+            role
+            for role, score in scoped["roles"].items()
+            if score["status"] == "review_proposal"
+            and role not in scoped["rechecks"]["declines"]
+        }
+        self.assertEqual(additions, {"C01", "C04"})
+        self.assertEqual(
+            set(guides), set(first["project_guides"]) | eligible | additions
+        )
         for role, guide in guides.items():
             with self.subTest(role=role):
-                report = first if role in first["project_guides"] else evidence
+                report = scoped if role in additions else evidence
+                if role in first["project_guides"]:
+                    report = first
                 sample = report["roles"][role]
                 self.assertEqual(sample["guide_digest"], digest(guide))
                 self.assertEqual(sample["status"], "review_proposal")
@@ -124,7 +175,7 @@ class Improvement(unittest.TestCase):
                 self.assertLess(sample["baseline_candidates"], sample["new_candidates"])
                 self.assertEqual(sample["critical"], 0)
                 self.assertFalse(sample["declines"] or sample["risks"])
-        for report in (first, latest, evidence):
+        for report in (first, latest, evidence, scoped):
             self.check_totals(report)
 
     def check_totals(self, report):

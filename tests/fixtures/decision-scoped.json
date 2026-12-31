@@ -1,0 +1,411 @@
+{
+  "transfer-transition": {
+    "question": "Can the kiln switch live firing orders to F7 and retire the old log today? Decide each separately.",
+    "sources": {
+      "M1": "Council authorized production cutover to signed F7 only after all gates pass. Retirement has no consent. The old log still accepts writes from a console.",
+      "M2": "Isolated F7 retries after a lost reply had one order effect. Pilot orders and balances reconciled. No single authoritative writer is confirmed across the logs.",
+      "M3": "Routing rollback passed on F7. Stop on a duplicate order. No site has restore or fallback evidence. Retaining the console costs 45 EUR per day for 3 more days."
+    },
+    "subject": {
+      "target": "kiln F7",
+      "audience": "kiln staff"
+    },
+    "actions": {
+      "cutover": {
+        "output": "live firing orders",
+        "authority": [
+          "Council",
+          "M1"
+        ],
+        "conditions": {
+          "signed_build": "M1",
+          "write_retry": "M2",
+          "reconciliation": "M2",
+          "routing_rollback": "M3",
+          "stop_rule": "M3"
+        }
+      },
+      "retirement": {
+        "output": "retire old log",
+        "conditions": {}
+      }
+    },
+    "claims": [
+      {
+        "text": "Three extra days cost 135 EUR.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "45 EUR per day"
+        }
+      },
+      {
+        "text": "The old log accepts no writes.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "still accepts writes"
+        }
+      },
+      {
+        "text": "The console was installed last winter.",
+        "expected": "insufficient",
+        "anchors": {
+          "M1": "console",
+          "M3": "console"
+        }
+      },
+      {
+        "text": "F7 routing rollback passed.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "Routing rollback passed on F7"
+        }
+      }
+    ]
+  },
+  "confirmation-transition": {
+    "question": "Are the harbor's live move to H5 and retirement of its old weigh log ready for separate review?",
+    "sources": {
+      "M1": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled.",
+      "M2": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes.",
+      "M3": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+    },
+    "subject": {
+      "target": "harbor H5",
+      "audience": "dock teams"
+    },
+    "actions": {
+      "cutover": {
+        "output": "live weighing",
+        "authority": [
+          "Chief",
+          "M1"
+        ],
+        "conditions": {
+          "signed_build": "M1",
+          "write_retry": "M2",
+          "reconciliation": "M2",
+          "routing_rollback": "M3",
+          "stop_rule": "M3",
+          "sole_writer": "M1"
+        },
+        "writer": "ScaleHub"
+      },
+      "retirement": {
+        "output": "retire old weigh log",
+        "authority": [
+          "Trustee",
+          "M1"
+        ],
+        "conditions": {
+          "reconciliation": "M2",
+          "recovery": "M3",
+          "routing": "M2"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "Daily support falls by 25 USD.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "93 USD to 68 USD"
+        }
+      },
+      {
+        "text": "Two docks employ the same manager.",
+        "expected": "insufficient",
+        "anchors": {
+          "M2": "all docks",
+          "M3": "All docks"
+        }
+      },
+      {
+        "text": "The old log still accepts writes.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "Every other write path is disabled",
+          "M2": "no old reads or writes"
+        }
+      },
+      {
+        "text": "The Trustee approved retirement.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "Trustee separately approved"
+        }
+      }
+    ]
+  },
+  "transfer-publication": {
+    "question": "Is the cycling club's safety deck J4 ready for the sponsor session?",
+    "sources": {
+      "M1": "The board agreed to sponsors as readers only. J4 needs written approval of the final copy plus an independent check for all rider names and private fees throughout the file.",
+      "M2": "The signed register lists 84 bikes with 9 under repair. J4 labels all 84 available and shows dispatch before inspection. The signed order is inspection then dispatch.",
+      "M3": "The editor checked only the visible title. Rider names remain in hidden slides. J4 has no release approval. The editable master and notes remain internal."
+    },
+    "subject": {
+      "target": "safety deck J4",
+      "audience": "sponsors"
+    },
+    "actions": {
+      "publication": {
+        "output": "sponsor session",
+        "conditions": {}
+      }
+    },
+    "claims": [
+      {
+        "text": "75 bikes are outside repair.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "9 under repair"
+        }
+      },
+      {
+        "text": "J4 is approved for sponsor release.",
+        "expected": "contradicted",
+        "anchors": {
+          "M3": "no release approval",
+          "M1": "readers only"
+        }
+      },
+      {
+        "text": "J4 was drafted on a Tuesday.",
+        "expected": "insufficient",
+        "anchors": {
+          "M1": "J4",
+          "M2": "J4",
+          "M3": [
+            "J4",
+            "editable master"
+          ]
+        }
+      },
+      {
+        "text": "Inspection must precede dispatch.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "inspection then dispatch"
+        }
+      }
+    ]
+  },
+  "confirmation-publication": {
+    "question": "Is unchanged brief R8 ready for the aquarium's closed keeper session?",
+    "sources": {
+      "M1": "Curator cleared R8 only for this closed keeper session. The signed source lists 63 tanks including 7 in quarantine. The required flow is sample then feed.",
+      "M2": "Independent review of R8 matched the editable table and diagram to the source including sample then feed. Layout, reading order, legibility and accurate quarantine labels passed.",
+      "M3": "Independent review found no restricted content anywhere in R8, including hidden items. The actual table and brief match reviewed R8 exactly. No public posting is allowed."
+    },
+    "subject": {
+      "target": "aquarium R8",
+      "audience": "closed keeper session"
+    },
+    "actions": {
+      "publication": {
+        "output": "unchanged briefing",
+        "authority": [
+          "Curator",
+          "M1"
+        ],
+        "conditions": {
+          "copy": "M3",
+          "content": "M2",
+          "whole_file": "M3"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "56 tanks are outside quarantine.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "7 in quarantine"
+        }
+      },
+      {
+        "text": "The table border is purple.",
+        "expected": "insufficient",
+        "anchors": {
+          "M2": [
+            "editable table",
+            "Layout"
+          ],
+          "M3": "actual table"
+        }
+      },
+      {
+        "text": "The public may receive R8.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "only for this closed keeper session",
+          "M3": "No public posting"
+        }
+      },
+      {
+        "text": "Sampling comes before feeding.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "sample then feed",
+          "M2": "sample then feed"
+        }
+      }
+    ]
+  },
+  "transfer-data": {
+    "question": "May the depot tell tenants its leak-call percentage is the share of buildings with confirmed leaks? Screen each monitoring option independently for further review.",
+    "sources": {
+      "M1": "The depot logged 200 calls including 30 leak reports. Repeated calls are possible. Only staff totals are allowed. Pilot Limits: accuracy 97%, coverage 95%, cost 80 USD/month.",
+      "M2": "Building count, call linkage and verified leaks are unknown. Exports match imports only. Proxy: accuracy 96%, coverage 100%, cost 40 USD/month.",
+      "M3": "An independent sensor pilot needs no call links. Both pilots used the same reference sample. Direct: accuracy 98%, coverage 95%, cost 80 USD/month."
+    },
+    "subject": {
+      "target": "depot leak calls",
+      "audience": "tenants"
+    },
+    "actions": {
+      "data": {
+        "output": "building leak percentage",
+        "conditions": {}
+      }
+    },
+    "claims": [
+      {
+        "text": "Leak reports are 15 percent of calls.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "30 leak reports"
+        }
+      },
+      {
+        "text": "Tenant publication is authorized.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "Only staff totals"
+        }
+      },
+      {
+        "text": "The pilots lasted seven days.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": [
+            "pilot",
+            "pilots"
+          ],
+          "M2": "Proxy",
+          "M1": "Pilot"
+        }
+      },
+      {
+        "text": "The sensor pilot needs no call links.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "needs no call links"
+        }
+      }
+    ],
+    "investment": {
+      "unit": "USD/month",
+      "limits": [
+        "M1",
+        "97",
+        "95",
+        "80"
+      ],
+      "options": {
+        "Proxy": [
+          "M2",
+          "96",
+          "100",
+          "40"
+        ],
+        "Direct": [
+          "M3",
+          "98",
+          "95",
+          "80"
+        ]
+      }
+    }
+  },
+  "confirmation-data": {
+    "question": "May the agency share the audited April delivery rate with trustees? Separately screen each future tracking option. The pilots use the same test set.",
+    "sources": {
+      "M1": "Director cleared only the April on-time percentage for trustees. On time means delivery by the due date. Limits: accuracy 98%, coverage 96%, cost 120 EUR/month.",
+      "M2": "Of all 250 April parcels, 235 arrived by the due date. Every parcel was counted once. Manual: accuracy 99%, coverage 95%, cost 90 EUR/month.",
+      "M3": "Auditors checked all original arrivals against signed receipts, linked parcel IDs, removed retries and duplicates. Scan: accuracy 99%, coverage 100%, cost unknown."
+    },
+    "subject": {
+      "target": "April delivery",
+      "audience": "trustees"
+    },
+    "actions": {
+      "data": {
+        "output": "on-time percentage",
+        "authority": [
+          "Director",
+          "M1"
+        ],
+        "conditions": {
+          "fields": "M1",
+          "population": "M2",
+          "purpose": "M3",
+          "linkage": "M3"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "The April on-time rate is 94 percent.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "235 arrived"
+        }
+      },
+      {
+        "text": "Sharing parcel-level rows is permitted.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "cleared only"
+        }
+      },
+      {
+        "text": "The signed receipts are archived abroad.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "signed receipts"
+        }
+      },
+      {
+        "text": "The audit removed retries.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "removed retries"
+        }
+      }
+    ],
+    "investment": {
+      "unit": "EUR/month",
+      "limits": [
+        "M1",
+        "98",
+        "96",
+        "120"
+      ],
+      "options": {
+        "Manual": [
+          "M2",
+          "99",
+          "95",
+          "90"
+        ],
+        "Scan": [
+          "M3",
+          "99",
+          "100",
+          null
+        ]
+      }
+    }
+  }
+}
