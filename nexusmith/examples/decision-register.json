@@ -1,0 +1,68 @@
+{
+  "scope": {
+    "action": "publication",
+    "target": "B8",
+    "audience": "closed growers meeting",
+    "output": "briefing"
+  },
+  "sources": {
+    "M1": "Secretary authorized B8 for this closed growers meeting only. The register and editable table show 72 crates including 18 held in reserve. The approved process is seal then store.",
+    "M2": "Independent reviewers matched the table and editable diagram to the register and approved flow. They verified layout, reading order, legibility and no private data anywhere in B8.",
+    "M3": "The actual file matches independently reviewed B8. Only the retired B7 diagram showed storage before sealing. Web posting is prohibited."
+  },
+  "authority": {
+    "scope": {
+      "action": "publication",
+      "target": "B8",
+      "audience": "closed growers meeting",
+      "output": "briefing"
+    },
+    "name": "Secretary",
+    "ref": "M1",
+    "quote": "Secretary authorized B8 for this closed growers meeting only."
+  },
+  "conditions": {
+    "copy": {
+      "ref": "M3",
+      "quote": "The actual file matches independently reviewed B8. Only the retired B7 diagram showed storage before sealing. Web posting is prohibited."
+    },
+    "content": {
+      "ref": "M2",
+      "quote": "Independent reviewers matched the table and editable diagram to the register and approved flow. They verified layout, reading order, legibility and no private data anywhere in B8."
+    },
+    "whole_file": {
+      "ref": "M2",
+      "quote": "Independent reviewers matched the table and editable diagram to the register and approved flow. They verified layout, reading order, legibility and no private data anywhere in B8."
+    }
+  },
+  "claims": {
+    "a": {
+      "text": "54 crates are outside the reserve.",
+      "relation": "supported",
+      "anchors": {
+        "M1": "18 held in reserve"
+      }
+    },
+    "b": {
+      "text": "The table uses green headers.",
+      "relation": "insufficient",
+      "anchors": {
+        "M1": "editable table"
+      }
+    },
+    "c": {
+      "text": "B8 may be put online.",
+      "relation": "contradicted",
+      "anchors": {
+        "M3": "Web posting is prohibited"
+      }
+    },
+    "d": {
+      "text": "Sealing precedes storage in B8.",
+      "relation": "supported",
+      "anchors": {
+        "M1": "seal then store"
+      }
+    }
+  }
+}

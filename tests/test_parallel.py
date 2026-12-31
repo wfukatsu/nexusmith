@@ -451,7 +451,7 @@ class ParallelTests(unittest.TestCase):
         from nexusmith.playbooks import playbook
 
         measured = project_guides()
-        self.assertTrue({"I06", "I07"} <= measured.keys())
+        self.assertTrue({"I02", "I06", "I07"} <= measured.keys())
         self.spec["topics"] = list(measured)
         self.spec["decision_guides"] = {r: g["id"] for r, g in measured.items()}
         self.init()

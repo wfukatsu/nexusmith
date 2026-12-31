@@ -178,6 +178,12 @@ def check_login():
 
 
 def design(drafts=None, revision=1):
+    if revision == 5:
+        from tests.decision_structured import design as structured
+
+        original, controls = materials(2)
+        groups, books = structured(original)
+        return groups, controls, books
     if revision == 4:
         from tests.decision_retest import design as retest
 
@@ -214,7 +220,13 @@ def exercise(
     drafts=None,
     revision=1,
     previous=None,
+    inspect_evidence=None,
 ):
+    require(
+        inspect_evidence is None
+        or (callable(inspect_evidence) and revision == 5 and not live),
+        "INVALID_STUDY_OPTIONS",
+    )
     require(1 <= jobs <= 6 and (live or not resume), "INVALID_STUDY_OPTIONS")
     require(host is None or host in matrix.MODELS, "INVALID_HOST")
     require(
@@ -228,7 +240,7 @@ def exercise(
     assessment_books = guides(1) if controls else books
     assessment = ASSESS if controls else matrix.ASSESS
     control_groups = groups
-    if revision in (3, 4):
+    if revision in (3, 4, 5):
         # Earlier evidence included the guide ID in the generation prompt. It is
         # replayable offline only; fresh trials keep it in local metadata.
         protocol = folder / "protocol.json"
@@ -250,6 +262,11 @@ def exercise(
         for role, original in books["general"].items():
             assessment_books["focused"].setdefault(role, original)
         spec["assessor"] = digest([assessment_books, assessment, control_groups])
+    registers = {}
+    if revision == 5:
+        from tests import decision_structured as structured
+
+        spec["decision_checks"] = structured.protocol()
     samples = (
         list(
             control_jobs(control_groups, controls, assessment_books, hosts, assessment)
@@ -282,6 +299,8 @@ def exercise(
                     job, keys[key] = matrix.generate(
                         name.removeprefix("repeat-"), case, role, author, guide
                     )
+                    if revision == 5:
+                        job, registers[key] = structured.generate(job, case)
                     tasks[key] = (f"{name}-{arm}-{job[0]}", *job[1:])
     prior = {}
     if reuse is not None:
@@ -350,6 +369,8 @@ def exercise(
         # A general revision must satisfy the original remit. Decision trials use
         # the same decision-specific criteria for both arms.
         review_guides = assessment_books["focused"] if controls else books["general"]
+        if revision == 5:
+            assessment += structured.REVIEW
         review = []
         for name, (_, case) in groups.items():
             for arm in arms_for(name):
@@ -392,6 +413,10 @@ def exercise(
                     by_role[role][author] = matrix.measure(
                         matrix.facts(case, answers[key], keys[key]), grades[key]
                     )
+                    if revision == 5:
+                        structured.enforce(
+                            by_role[role][author], registers[key], answers[key]
+                        )
             rows[name][arm] = by_role
     result = {
         "protocol": digest(spec),
@@ -405,7 +430,9 @@ def exercise(
         "human_reviews": 0,
         "ai_approved": 0,
     }
-    if revision == 4:
+    if revision == 5:
+        result["decision_checks"] = spec["decision_checks"]
+    if revision in (4, 5):
         result["rechecks"] = {
             n.removeprefix("repeat-"): rows.pop(n)["focused"]
             for n in list(rows)
@@ -417,6 +444,23 @@ def exercise(
     require(
         digest(decode(path.read_bytes())) == digest(result), "STUDY_SUMMARY_CHANGED"
     )
+    if inspect_evidence is not None:
+        # Only inspect a complete, verified replay. Inspectors receive no mutable
+        # references to the original score rows or the eligibility decision.
+        for key, register in registers.items():
+            name, arm, role, author = key
+            row = (
+                result["rechecks"][name.removeprefix("repeat-")][role][author]
+                if name.startswith("repeat-")
+                else rows[name][arm][role][author]
+            )
+            inspect_evidence(
+                name,
+                arm,
+                register,
+                answers[key],
+                row["review_passes"] == 4 and row["anchored_correct"] == 4,
+            )
     return result
 
 
@@ -451,7 +495,7 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--host", choices=matrix.MODELS)
     parser.add_argument("--reuse", type=Path)
-    parser.add_argument("--revision", type=int, choices=(1, 2, 4), default=1)
+    parser.add_argument("--revision", type=int, choices=(1, 2, 4, 5), default=1)
     parser.add_argument("--previous", type=Path)
     args = parser.parse_args()
     os.umask(0o077)

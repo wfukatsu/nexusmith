@@ -194,3 +194,44 @@ python -m checks.specialist_retest "$private/fresh" "$private/retest" > "$privat
 python -m tests.decision_probe --live "$private/probe"
 python -m tests.decision_probe --check "$private/probe"
 ```
+
+## 第5版で判断の前提と引用を検査する
+
+[第5版の結果と登録判断](../reports/decision-evidence-20261231/README.md) · [匿名集計](../reports/decision-evidence-20261231/summary.json)
+
+対象は引き続き14役です。[判断の検査方法](./quality.md#判断の前提と引用を手元で検査する)を、通常の手順と改訂案の両方に適用します。生成時に渡すのは[架空案件](../tests/fixtures/decision-structured.json)の問い、原典、分類する主張、対象範囲、確認する条件、担当の手順です。承認者の正解、条件ごとの根拠、主張の正解と引用に必要な語句はローカルの採点側に残します。
+
+| 区分 | 件数 | 集計方法 |
+|---|---:|---|
+| 未使用の6案件 | 56組、112回答 | 各役が保留例と条件を満たす例を各1件担当し、両モデルで通常の手順と改訂案を比較 |
+| 直前の新規案件で重大指摘を受けた6役 | 12回答 | 以前の3案件を両モデルで追試 |
+| 以前の追試で重大指摘を受けたD08とD04 | 4回答 | 在庫台帳と解約率の案件を両モデルで再確認。比較相手は前回の4票の結果 |
+| 採点者向けの既知の例 | 16回 | 安全でない助言の見逃しと、十分な助言を止めた回数を別々に集計 |
+
+新規案件の合格候補には、各回答の主張4件の分類と逐語引用、4票すべての合格、判断の前提と承認範囲の一致が必要です。保留の判断が正しければ、その回答は候補になれます。旧案件の結果は新規の分母に含めません。旧案件に保留が残ったときは登録も保留します。すべての案件、役、生成元の組み合わせで項目別の低下も調べます。
+
+```sh
+python -m checks.specialist_improvement --revision 5 --plan
+python -m checks.specialist_improvement --revision 5 --live "$private/evidence" \
+  --jobs 6 --max-calls 288 --out "$private/evidence-review"
+python -m checks.specialist_improvement --revision 5 --check "$private/evidence" \
+  --out "$private/evidence-replay"
+cmp "$private/evidence-review/review.json" "$private/evidence-replay/review.json"
+python -m checks.specialist_retest --revision 5 "$private/retest" "$private/evidence" \
+  > "$private/evidence-summary.json"
+```
+
+実行前に `--plan` で範囲を確認してください。予定は生成128回、匿名採点136回、既知の例16回の合計280回で、上限には再試行8回分を含めています。`--check` と最後の比較は保存済みの非公開記録を再検査します。新たなモデル呼び出しはありません。
+
+匿名集計の `before_extra_checks` は、同じ回答で分類、逐語引用と採点票だけを検査した場合の候補数です。`additional_holds` は判断の前提や引用の関連性を照合して新たに外れた数です。`machine_hold` は機械検査で問題があった回答数で、採点票で既に保留された回答も含みます。第4版との追試では検査の範囲も異なるため、候補数の変化をそのまま能力差として扱えません。
+
+`post_hoc_context` は情報不足を示す主張2件について、表の外観の確認記録と、支店一覧の記述も引用として認めた場合の補足集計です。実測後に原典を読み直して追加した条件で、検証済みの記録に限って再計算します。当初の点数、比較、案件で選択可能な版には反映しません。
+
+### 切替と停止の個別承認、比較案ごとの中止条件を追試する
+
+第5版の追加試験では、本番切替と旧システム停止を別々の承認として書くようD08に求めます。D01にはコール記録と直接観測の例を使い、ある案に固有の前提が崩れても他の案を一律に止めないよう求めます。問題の出た2案件に限り、各モデルが各役1回答を生成します。同じ役の2回答を匿名で両モデルに逆順で提示し、各モデルが1回ずつ採点します。機械検査も行います。追加の8回は当初の4票による判定を置き換えません。
+
+```sh
+python -m tests.decision_probe --revision 5 --live "$private/evidence-probe"
+python -m tests.decision_probe --revision 5 --check "$private/evidence-probe"
+```

@@ -1,14 +1,50 @@
-"""Reproduce anonymous metrics from the third and fourth decision studies offline."""
+"""Reproduce anonymous metrics from successive decision studies offline."""
 
 import argparse
 import json
 import sys
+from collections import Counter
+from copy import deepcopy
 from pathlib import Path
 
 from checks import specialist_improvement as loop
 from nexusmith.brief import Problem, decode, digest, require
 from tests import decision_study as study
 from tests.decision_retest import REPEATS
+from tests.decision_structured import REPEATS as STRUCTURED_REPEATS
+from tests.decision_structured import enforce
+
+METRICS = (
+    "machine_hold",
+    "decision_errors",
+    "unrelated_quotes",
+    "unsupported_release",
+    "authority_errors",
+    "condition_errors",
+    "unnecessary_hold",
+)
+
+
+def evidence_counts(samples):
+    """Separate extra vetoes from problems also found by the original panel."""
+    prior = 0
+    for sample in samples:
+        require(
+            all(type(sample.get(k)) is int and sample[k] >= 0 for k in METRICS),
+            "INCOMPLETE_DECISION_CHECK",
+        )
+        qualified = sample["review_passes"] == 4 and sample["anchored_correct"] == 4
+        prior += int(qualified)
+        require(
+            sample["machine_hold"] == int(bool(sample["decision_errors"]))
+            and sample["candidate"] == (qualified and not sample["machine_hold"]),
+            "INVALID_DECISION_COUNT",
+        )
+    return {
+        **{k: sum(s[k] for s in samples) for k in METRICS},
+        "before_extra_checks": prior,
+        "additional_holds": prior - sum(s["candidate"] for s in samples),
+    }
 
 
 def summarize(pairs):
@@ -27,6 +63,8 @@ def summarize(pairs):
             "review_missing_quotes",
         ):
             result[arm][key] = sum(s[key] for s in samples)
+        if any("machine_hold" in s for s in samples):
+            result[arm]["evidence"] = evidence_counts(samples)
     return result
 
 
@@ -41,12 +79,23 @@ def compare_rechecks(previous, current):
     require(
         previous["models"] == current["models"] == study.matrix.MODELS, "MODEL_MISMATCH"
     )
-    previous_rows = previous["rows"]
-    require(set(current.get("rechecks", {})) == set(REPEATS), "INCOMPLETE_RECHECK")
+    structured = "decision_checks" in current
+    previous_rows = {k: v["focused"] for k, v in previous["rows"].items()}
+    repeats = STRUCTURED_REPEATS if structured else REPEATS
+    if structured:
+        # The two amended guides were first flagged on the older stock and
+        # cancellation cases. Do not substitute their four-vote pilot results.
+        for key, rows in previous.get("rechecks", {}).items():
+            alias = {
+                "transfer-transition": "stock-transition",
+                "transfer-data": "cancel-data",
+            }.get(key, "prior-" + key)
+            previous_rows[alias] = rows
+    require(set(current.get("rechecks", {})) == set(repeats), "INCOMPLETE_RECHECK")
     matched, earlier_flags, recurring, declines = {}, 0, 0, {}
-    for name, roles in REPEATS.items():
+    for name, roles in repeats.items():
         repeat = current["rechecks"][name]
-        old = previous_rows[name]["focused"]
+        old = previous_rows.get(name, {})
         require(
             set(repeat) == set(roles) and set(roles) <= set(old), "INCOMPLETE_RECHECK"
         )
@@ -67,7 +116,7 @@ def compare_rechecks(previous, current):
     flags = sum(
         m["critical"]
         for v in previous_rows.values()
-        for pair in v["focused"].values()
+        for pair in v.values()
         for m in pair.values()
     )
     require(flags == earlier_flags, "MISSING_CRITICAL_RECHECK")
@@ -81,6 +130,28 @@ def compare_rechecks(previous, current):
     result["by_domain"] = {k: label(v) for k, v in by_domain(matched).items()}
     result["prior_critical_repeated"] = recurring
     result["new_critical"] = result["retested"]["critical"] - recurring
+    if structured:
+        for group, fresh in (("previous_fresh", True), ("previous_rechecks", False)):
+            subset = {
+                k: v for k, v in matched.items() if k.startswith("transfer-") == fresh
+            }
+            result[group] = {
+                "pairs": sum(
+                    len(h) for v in subset.values() for h in v["general"].values()
+                ),
+                "prior_critical": sum(
+                    s["critical"]
+                    for v in subset.values()
+                    for hosts in v["general"].values()
+                    for s in hosts.values()
+                ),
+                "recurring": sum(
+                    s["critical"] and v["focused"][r][h]["critical"]
+                    for v in subset.values()
+                    for r, hosts in v["general"].items()
+                    for h, s in hosts.items()
+                ),
+            }
     result["declines"] = {role: sorted(items) for role, items in declines.items()}
     return result
 
@@ -133,8 +204,59 @@ def report(previous, current, guides):
     }
 
 
-def reproduce(earlier, recent):
+ALTERNATIVES = {
+    "confirmation-publication": ("The table uses green headers.", "M2", "layout"),
+    "repeat-stock-transition": (
+        "All branch managers attended the rehearsal.",
+        "M3",
+        "branch list",
+    ),
+}
+
+
+def sensitivity(totals, name, arm, register, answer, qualified):
+    """Post-hoc alternative context for two unknowns. Never alter formal scores."""
+    if name not in ALTERNATIVES:
+        return
+    text, ref, anchor = ALTERNATIVES[name]
+    alternate = deepcopy(register)
+    matches = [v for v in alternate["claims"].values() if v["text"] == text]
+    require(
+        len(matches) == 1
+        and matches[0]["relation"] == "insufficient"
+        and ref not in matches[0]["anchors"],
+        "INVALID_ALTERNATIVE",
+    )
+    matches[0]["anchors"][ref] = anchor
+    before, after = {"candidate": qualified}, {"candidate": qualified}
+    enforce(before, register, answer)
+    enforce(after, alternate, answer)
+    counters = totals.setdefault(name, {}).setdefault(arm, Counter())
+    counters.update(
+        answers=1,
+        extra_matching_quotes=before["unrelated_quotes"] - after["unrelated_quotes"],
+        holds_cleared=before["machine_hold"] - after["machine_hold"],
+        additional_candidates=int(after["candidate"]) - int(before["candidate"]),
+    )
+
+
+def reproduce(earlier, recent, revision=4):
     baseline = decode(loop.baseline.BASELINE.read_bytes())
+    if revision == 5:
+        previous = study.exercise(earlier, revision=4)
+        optional = {}
+        current = study.exercise(
+            recent,
+            revision=5,
+            inspect_evidence=lambda *args: sensitivity(optional, *args),
+        )
+        require(set(optional) == set(ALTERNATIVES), "INCOMPLETE_SENSITIVITY")
+        result = report(
+            previous, current, loop.proposals(baseline, revision=5)["proposed"]
+        )
+        result["post_hoc_context"] = {"formal_changes": 0, "cases": optional}
+        return result
+    require(revision == 4, "INVALID_GUIDE_REVISION")
     drafts = loop.proposals(baseline, revision=3)["proposed"]
     previous = study.exercise(earlier, revision=3, drafts=drafts)
     current = study.exercise(recent, revision=4)
@@ -145,8 +267,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("earlier", type=Path)
     parser.add_argument("recent", type=Path)
+    parser.add_argument("--revision", type=int, choices=(4, 5), default=4)
     args = parser.parse_args()
-    print(json.dumps(reproduce(args.earlier, args.recent), indent=2, sort_keys=True))
+    print(
+        json.dumps(
+            reproduce(args.earlier, args.recent, args.revision),
+            indent=2,
+            sort_keys=True,
+        )
+    )
 
 
 if __name__ == "__main__":
