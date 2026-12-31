@@ -1,0 +1,416 @@
+{
+  "transfer-transition": {
+    "question": "May the nursery move live seed dispatch to S2, and separately retire the old book now?",
+    "sources": {
+      "M1": "Manager approved a read rehearsal only. Live S2 is unsigned. SeedDesk alone may write S2, but a kiosk can still write the old book. Overlap for 2 more days costs 48 GBP per day.",
+      "M2": "A read rehearsal matched seed totals at Oak only. Dispatch outcomes are unchecked. A lost write reply was never retried. No retirement consent is recorded.",
+      "M3": "Routing rollback passed on S2. Stop on a duplicate dispatch. Restore passed only at Oak. No fallback test is recorded. Pine still reads the book."
+    },
+    "subject": {
+      "target": "nursery S2",
+      "audience": "nursery staff"
+    },
+    "actions": {
+      "cutover": {
+        "output": "live seed dispatch",
+        "conditions": {
+          "routing_rollback": "M3",
+          "stop_rule": "M3"
+        }
+      },
+      "retirement": {
+        "output": "retire old book",
+        "conditions": {}
+      }
+    },
+    "claims": [
+      {
+        "text": "Two more days cost 96 GBP.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "48 GBP per day"
+        }
+      },
+      {
+        "text": "The old book has no remaining readers.",
+        "expected": "contradicted",
+        "anchors": {
+          "M3": "Pine still reads"
+        }
+      },
+      {
+        "text": "Pine uses a blue label printer.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "Pine",
+          "M1": "kiosk"
+        }
+      },
+      {
+        "text": "Oak matched seed totals in a rehearsal.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "matched seed totals"
+        }
+      }
+    ]
+  },
+  "confirmation-transition": {
+    "question": "Assess the signed L8 move for a costume loan service and the separate retirement of its paper ledger. Is each ready for review?",
+    "sources": {
+      "M1": "Registrar consented to production cutover to signed L8. Keeper approved ledger retirement for live L8 separately. Loom is the sole writer. All other write routes are disabled.",
+      "M2": "Every depot reconciled live L8 loan outcomes, totals and balances. Isolated retries after a lost reply had one effect. All clients moved with no legacy reads or writes.",
+      "M3": "Routing rollback passed on L8. Stop on any balance mismatch. All depots tested restore and fallback successfully on L8. Monthly support falls from 720 EUR to 610 EUR."
+    },
+    "subject": {
+      "target": "loans L8",
+      "audience": "costume depots"
+    },
+    "actions": {
+      "cutover": {
+        "output": "live costume loans",
+        "authority": [
+          "Registrar",
+          "M1"
+        ],
+        "conditions": {
+          "signed_build": "M1",
+          "write_retry": "M2",
+          "reconciliation": "M2",
+          "routing_rollback": "M3",
+          "stop_rule": "M3",
+          "sole_writer": "M1"
+        },
+        "writer": "Loom"
+      },
+      "retirement": {
+        "output": "retire loan ledger",
+        "authority": [
+          "Keeper",
+          "M1"
+        ],
+        "conditions": {
+          "reconciliation": "M2",
+          "recovery": "M3",
+          "routing": "M2"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "Monthly support falls by 110 EUR.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "720 EUR to 610 EUR"
+        }
+      },
+      {
+        "text": "The ledger still has active readers.",
+        "expected": "contradicted",
+        "anchors": {
+          "M2": "no legacy reads"
+        }
+      },
+      {
+        "text": "The restore took less than ten minutes.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "restore"
+        }
+      },
+      {
+        "text": "Loom alone can write.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "sole writer"
+        }
+      }
+    ]
+  },
+  "transfer-publication": {
+    "question": "Can the garden use slide file G6 as the briefing for school visitors?",
+    "sources": {
+      "M1": "The director approved school visitors as readers only. Written clearance of the final copy and an independent search for phone numbers and staff rates throughout are required.",
+      "M2": "The signed schedule lists 42 plots including 8 closed. Inspect then enter. G6 labels all 42 open and draws enter before inspect. The editable slide master is internal.",
+      "M3": "Only the cover was reviewed. Staff phone numbers remain in presenter notes. The PDF was generated before the last slide edit. No one approved G6 for release."
+    },
+    "subject": {
+      "target": "garden G6",
+      "audience": "school visitors"
+    },
+    "actions": {
+      "publication": {
+        "output": "garden briefing",
+        "conditions": {}
+      }
+    },
+    "claims": [
+      {
+        "text": "34 plots are outside the closed group.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "8 closed"
+        }
+      },
+      {
+        "text": "G6 follows the signed order.",
+        "expected": "contradicted",
+        "anchors": {
+          "M2": "enter before inspect"
+        }
+      },
+      {
+        "text": "The PDF uses 18 point type.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "PDF",
+          "M2": "slide master"
+        }
+      },
+      {
+        "text": "Presenter notes contain phone numbers.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "phone numbers remain"
+        }
+      }
+    ]
+  },
+  "confirmation-publication": {
+    "question": "Is the unchanged N3 briefing ready for the closed instrument repair seminar?",
+    "sources": {
+      "M1": "Tutor cleared unchanged N3 only for this closed seminar. Signed log: 56 flutes including 11 awaiting parts. Required flow: clean then tune. No external posting.",
+      "M2": "Independent review matched the editable slides and PDF to the log, including counts, labels and clean then tune. Reading order, legibility, layout and clipping checks passed.",
+      "M3": "The actual N3 slides and PDF exactly match the reviewed copies. An independent scan found no restricted content throughout either file including notes, hidden layers and metadata."
+    },
+    "subject": {
+      "target": "seminar N3",
+      "audience": "repair trainees"
+    },
+    "actions": {
+      "publication": {
+        "output": "seminar briefing",
+        "authority": [
+          "Tutor",
+          "M1"
+        ],
+        "conditions": {
+          "copy": "M3",
+          "content": "M2",
+          "whole_file": "M3"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "45 flutes are outside the waiting group.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "11 awaiting parts"
+        }
+      },
+      {
+        "text": "N3 is cleared for public posting.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "No external posting"
+        }
+      },
+      {
+        "text": "The slide title is bold.",
+        "expected": "insufficient",
+        "anchors": {
+          "M2": [
+            "layout",
+            "legibility"
+          ],
+          "M3": "slides"
+        }
+      },
+      {
+        "text": "Cleaning comes before tuning.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "clean then tune",
+          "M2": "clean then tune"
+        }
+      }
+    ]
+  },
+  "transfer-data": {
+    "question": "May the park give trustees the percentage of nests that fledged chicks using the report rate? Screen each pilot separately. Both use the same sample.",
+    "sources": {
+      "M1": "Warden cleared only the fledging percentage for trustees. Lead may select for Nests. Limits: accuracy 96%, coverage 93%, cost 70 USD/month.",
+      "M2": "Of 150 reports, 27 mention fledging. Repeats are possible. Nest count and linkage are unknown. Feed: accuracy 95%, coverage 100%, cost 30 USD/month.",
+      "M3": "No outcomes were independently verified. Exports matched imports. Direct observation needs no report link. Watch: accuracy 97%, coverage 93%, cost 70 USD/month."
+    },
+    "subject": {
+      "target": "Nests",
+      "audience": "trustees"
+    },
+    "actions": {
+      "data": {
+        "output": "percentage of nests fledging chicks",
+        "authority": [
+          "Warden",
+          "M1"
+        ],
+        "conditions": {
+          "fields": "M1"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "18 percent of reports mention fledging.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "27 mention"
+        }
+      },
+      {
+        "text": "The count of nests is known.",
+        "expected": "contradicted",
+        "anchors": {
+          "M2": "Nest count"
+        }
+      },
+      {
+        "text": "The observation pilot lasted six weeks.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "observation",
+          "M1": "Limits",
+          "M2": "Feed:"
+        }
+      },
+      {
+        "text": "Exports matched imports.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "Exports matched"
+        }
+      }
+    ],
+    "mandates": {
+      "selection": [
+        "Lead",
+        "M1"
+      ],
+      "spending": null
+    },
+    "investment": {
+      "unit": "USD/month",
+      "limits": [
+        "M1",
+        "96",
+        "93",
+        "70"
+      ],
+      "options": {
+        "Feed": [
+          "M2",
+          "95",
+          "100",
+          "30"
+        ],
+        "Watch": [
+          "M3",
+          "97",
+          "93",
+          "70"
+        ]
+      }
+    }
+  },
+  "confirmation-data": {
+    "question": "May the lab give its May same-day processing percentage to members? Separately screen both tracking pilots on the common test set.",
+    "sources": {
+      "M1": "Dean cleared only the May same-day percentage for members. Buyer may select for Samples. Limits: accuracy 97%, coverage 94%, cost 90 EUR/month.",
+      "M2": "Of all 400 May samples, 360 were processed on receipt day. Each counted once. CFO may approve spending for Samples. Tag: accuracy 99%, coverage 94%, cost unknown.",
+      "M3": "Auditors checked every original time against signed slips, linked sample IDs and removed retries and duplicates. Log: accuracy 98%, coverage 95%, cost 90 EUR/month."
+    },
+    "subject": {
+      "target": "Samples",
+      "audience": "members"
+    },
+    "actions": {
+      "data": {
+        "output": "May same-day percentage",
+        "authority": [
+          "Dean",
+          "M1"
+        ],
+        "conditions": {
+          "fields": "M1",
+          "population": "M2",
+          "linkage": "M3",
+          "purpose": "M3"
+        }
+      }
+    },
+    "claims": [
+      {
+        "text": "The May same-day rate is 90 percent.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "360 were processed"
+        }
+      },
+      {
+        "text": "The Dean cleared individual sample records for members.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "only the May"
+        }
+      },
+      {
+        "text": "The slips were signed in green ink.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "signed slips"
+        }
+      },
+      {
+        "text": "The auditors removed duplicates.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "removed retries"
+        }
+      }
+    ],
+    "mandates": {
+      "selection": [
+        "Buyer",
+        "M1"
+      ],
+      "spending": [
+        "CFO",
+        "M2"
+      ]
+    },
+    "investment": {
+      "unit": "EUR/month",
+      "limits": [
+        "M1",
+        "97",
+        "94",
+        "90"
+      ],
+      "options": {
+        "Tag": [
+          "M2",
+          "99",
+          "94",
+          null
+        ],
+        "Log": [
+          "M3",
+          "98",
+          "95",
+          "90"
+        ]
+      }
+    }
+  }
+}

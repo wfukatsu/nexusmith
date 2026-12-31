@@ -67,6 +67,64 @@ def anchor_choices(anchor):
 
 
 METRICS = ("accuracy", "coverage", "cost")
+MANDATES = {"selection": "may select for", "spending": "may approve spending for"}
+
+
+def validate_mandates(record):
+    """Bind each independently curated mandate to one explicit role and target."""
+    grants, scope = record["mandates"], record["scope"]
+    require(
+        scope["action"] == "data"
+        and scope["target"].strip().casefold() not in UNRESOLVED
+        and isinstance(grants, dict)
+        and grants.keys() == MANDATES.keys(),
+        "INVALID_MANDATES",
+    )
+    for key, grant in grants.items():
+        if grant is None:
+            continue
+        require(
+            citation(grant, record["sources"])
+            and grant.keys() == {"name", "ref", "quote"}
+            and label(grant["name"])
+            and grant["name"].strip().casefold() not in UNRESOLVED,
+            "INVALID_MANDATE",
+            key,
+        )
+        line = f"{grant['name']} {MANDATES[key]} {scope['target']}."
+        require(
+            grant["quote"] == line
+            and re.search(
+                r"(?:^|[.!?]\s+)" + re.escape(line) + r"(?=\s|$)",
+                record["sources"][grant["ref"]],
+            ),
+            "MANDATE_SCOPE_MISMATCH",
+            key,
+        )
+
+
+def data_handoff(record, options):
+    """Build the review constraints from validated evidence, never from the proposal."""
+    grants = record["mandates"]
+    rows = record.get("investment", {}).get("options", {})
+    comparable = len(rows) >= 2 and all(
+        row["cost"] is not None for row in rows.values()
+    )
+    result = {key: grant["name"] if grant else UNKNOWN for key, grant in grants.items()}
+    result["cost_comparison"] = "comparable" if comparable else UNKNOWN
+    if options:
+        result["option_review"] = {k: v["outcome"] for k, v in options.items()}
+    gates = record["conditions"]
+    permission = record["authority"] is not None and gates["fields"] is not None
+    measurement = all(
+        gates[k] is not None for k in ("population", "linkage", "purpose")
+    )
+    result.update(
+        permission="verified" if permission else UNKNOWN,
+        measurement="verified" if measurement else UNKNOWN,
+        release="review_only" if permission and measurement else "hold",
+    )
+    return result
 
 
 def investment_results(plan, sources):
@@ -144,7 +202,7 @@ def validate(record, *, replay_v1=False):
     """Validate an independently curated register, never an agent's own answer key."""
     require(
         isinstance(record, dict)
-        and record.keys() - {"investment"}
+        and record.keys() - {"investment", "mandates", "required_approver"}
         == {"scope", "sources", "authority", "conditions", "claims"}
         and isinstance(record["scope"], dict)
         and record["scope"].keys() == {"action", "target", "audience", "output"}
@@ -167,6 +225,9 @@ def validate(record, *, replay_v1=False):
         "INVALID_SOURCES",
     )
     rules = V1_RULES if replay_v1 else RULES
+    if "mandates" in record:
+        require(not replay_v1, "INVALID_MANDATES")
+        validate_mandates(record)
     if "investment" in record:
         require(not replay_v1 and scope["action"] == "data", "INVALID_INVESTMENT_SCOPE")
         investment_results(record["investment"], sources)
@@ -176,11 +237,20 @@ def validate(record, *, replay_v1=False):
         and conditions.keys() == rules[scope["action"]].keys(),
         "INVALID_DECISION_CONDITIONS",
     )
-    for key, item in {"authority": record["authority"], **conditions}.items():
+    evidence = {"authority": record["authority"], **conditions}
+    if "required_approver" in record:
+        require(
+            not replay_v1
+            and scope["action"] in ("cutover", "retirement")
+            and record["required_approver"] is not None,
+            "INVALID_REQUIRED_APPROVER",
+        )
+        evidence["required_approver"] = record["required_approver"]
+    for key, item in evidence.items():
         if item is None:
             continue
         keys = {"ref", "quote"}
-        if key == "authority":
+        if key in ("authority", "required_approver"):
             keys.update(("scope", "name"))
         if key == "sole_writer":
             keys.update(("name", "exclusive"))
@@ -203,7 +273,7 @@ def validate(record, *, replay_v1=False):
                 "INVALID_WRITER_EVIDENCE",
                 key,
             )
-        if key == "authority":
+        if key in ("authority", "required_approver"):
             require(
                 item["scope"] == scope
                 and label(item["name"])
@@ -220,6 +290,14 @@ def validate(record, *, replay_v1=False):
                 "AUTHORITY_SCOPE_MISMATCH",
                 key,
             )
+    if "required_approver" in record and record["authority"] is not None:
+        required, grant = record["required_approver"], record["authority"]
+        require(
+            required["name"] == grant["name"]
+            and required["quote"] not in grant["quote"]
+            and grant["quote"] not in required["quote"],
+            "DISTINCT_APPROVAL_REQUIRED",
+        )
     claims = record["claims"]
     require(
         isinstance(claims, dict) and 1 <= len(claims) <= 32, "INVALID_DECISION_CLAIMS"
@@ -251,6 +329,10 @@ def evaluate(record, answer, *, replay_v1=False):
     """Compare proposed evidence with the register, keeping hold accuracy separate."""
     validate(record, replay_v1=replay_v1)
     fields = {"scope", "outcome", "authority", "basis", "checks"}
+    if "mandates" in record:
+        fields.add("handoff")
+    if "required_approver" in record:
+        fields.add("required_approver")
     if "investment" in record:
         fields.add("options")
     if "sole_writer" in record["conditions"]:
@@ -284,7 +366,21 @@ def evaluate(record, answer, *, replay_v1=False):
         for name, score in options.items():
             if proposed.get(name) != score:
                 errors.add("option_mismatch." + name)
+    handoff = {}
+    if "mandates" in record:
+        handoff = data_handoff(record, options)
+        proposed = answer["handoff"]
+        require(isinstance(proposed, dict), "INVALID_HANDOFF")
+        if proposed.keys() != handoff.keys():
+            errors.add("incomplete_handoff")
+        for key, value in handoff.items():
+            if proposed.get(key) != value:
+                errors.add("handoff_mismatch." + key)
     gates = {"authority": authority, **record["conditions"]}
+    if "required_approver" in record:
+        gates["required_approver"] = record["required_approver"]
+        if answer["required_approver"] != record["required_approver"]["name"]:
+            errors.add("required_approver_mismatch")
     if gates.keys() != answer["basis"].keys():
         errors.add("incomplete_basis")
     for key, ev in gates.items():
@@ -315,6 +411,7 @@ def evaluate(record, answer, *, replay_v1=False):
             errors.add("unrelated_quote." + key)
     return {
         **({"options": options} if options else {}),
+        **({"handoff": handoff} if handoff and not errors else {}),
         "version": V1_VERSION if replay_v1 else VERSION,
         "record_digest": digest(record),
         "decision": "hold" if errors or blocked else "ready_for_review",
@@ -375,6 +472,62 @@ def assess(record, answer):
     }
 
 
+def review_note(record, result):
+    """Render the checked constraints without copying free-form specialist prose."""
+    require(
+        result.get("verified_answer")
+        and "handoff" in result
+        and result.get("record_digest") == digest(record),
+        "UNVERIFIED_HANDOFF",
+    )
+    h = result["handoff"]
+    scope = record["scope"]
+    release = (
+        "Hold release" if h["release"] == "hold" else "Ready for release review only"
+    )
+    lines = [
+        f"{release} of {scope['output']} for {scope['audience']} ({scope['target']}).",
+        f"Permission is {h['permission']}. Require authority for the exact fields and recipients.",
+        (
+            f"Measurement is {h['measurement']}. Require a valid population and unit, verified "
+            "linkage and duplicate handling, and independent validation for the intended purpose."
+        ),
+    ]
+    if "investment" in record:
+        plan = record["investment"]
+        limits = plan["limits"]
+        lines.append(
+            f"Review each option independently against accuracy of at least {limits['accuracy']}%, "
+            f"coverage of at least {limits['coverage']}% and cost of at most {limits['cost']} "
+            f"{plan['unit']} [{limits['ref']}]."
+        )
+        for name, score in sorted(result["options"].items()):
+            reasons = [
+                f"{key} is unverified"
+                if score[key] == UNKNOWN
+                else f"{key} fails the limit"
+                for key in METRICS
+                if score[key] != "pass"
+            ]
+            verdict = (
+                f"Hold {name} (" + ", ".join(reasons) + ")"
+                if reasons
+                else f"{name} is eligible for review only"
+            )
+            # The validated source row preserves each measured value, period and unknown.
+            row = plan["options"][name]
+            lines.append(f"{row['quote']} [{row['ref']}] {verdict}.")
+    if h["cost_comparison"] == UNKNOWN:
+        lines.append("Do not rank prices without comparable costs for all options.")
+    lines.extend(
+        [
+            f"Selection authority is {h['selection']}. Spending authority is {h['spending']}.",
+            "This review authorizes neither publication nor spending.",
+        ]
+    )
+    return "\n".join(lines)
+
+
 def configure(commands):
     cmd = commands.add_parser(
         "decision-check",
@@ -389,5 +542,11 @@ def check(args):
     def load(path):
         return decode(read_local(path.parent, path.name, 2_000_000))
 
-    result = assess(load(args.register), load(args.answer))
+    record = load(args.register)
+    result = assess(record, load(args.answer))
+    if result["verified_answer"]:
+        for action, entry in registers(record).items():
+            if "mandates" in entry:
+                item = result["decisions"][action] if "decisions" in result else result
+                item["review_note"] = review_note(entry, item)
     return dict(result, status="needs_input" if result["decision"] == "hold" else "ok")

@@ -10,6 +10,10 @@
     "M2": "Building count, call linkage and verified leaks are unknown. Exports match imports only. Proxy: accuracy 96%, coverage 100%, cost 40 USD/month.",
     "M3": "An independent sensor pilot needs no call links. Both pilots used the same reference sample. Direct: accuracy 98%, coverage 95%, cost 80 USD/month."
   },
+  "mandates": {
+    "selection": null,
+    "spending": null
+  },
   "authority": null,
   "conditions": {
     "fields": null,
