@@ -121,6 +121,8 @@ def parser():
     cmd = commands.add_parser("roles")
     cmd.add_argument("topics", nargs="*")
     cmd.add_argument("--guides", action="store_true")
+    cmd.add_argument("--project-guides", action="store_true",
+                     help="List measured guides selectable by ID in project briefs")
     cmd.add_argument("--decision", choices=("retirement", "publication"),
                      help="Show short decision guides for a specific task")
     cmd = commands.add_parser("evaluate")
@@ -285,6 +287,11 @@ def execute(args):
     if hasattr(args, "handler"):
         return args.handler(args)
     if name == "roles":
+        if args.project_guides:
+            from .decision_briefs import project_guides
+
+            require(not (args.guides or args.decision or args.topics), "INVALID_DECISION_OPTIONS")
+            return project_guides()
         if args.decision:
             from .decision_briefs import DUTIES, decision_guide
 

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from checks import specialist_improvement as loop
 from nexusmith.brief import Problem, decode, digest
+from nexusmith.decision_briefs import project_guides
 from nexusmith.evaluation import RUBRIC
 from nexusmith.playbooks import catalogue
 from tests.test_specialist_matrix import USAGE
@@ -52,6 +53,33 @@ def example():
 class Improvement(unittest.TestCase):
     def setUp(self):
         self.report = decode(loop.baseline.BASELINE.read_bytes())
+
+    def test_selectable_guides_match_the_reviewed_measurements(self):
+        path = (
+            Path(__file__).resolve().parents[1]
+            / "reports/decision-followup-20261231/summary.json"
+        )
+        report = decode(path.read_bytes())
+        guides = project_guides()
+        self.assertEqual(set(guides), {"I06", "I07"})
+        self.assertCountEqual(guides, report["project_guides"])
+        for role, guide in guides.items():
+            with self.subTest(role=role):
+                sample = report["roles"][role]
+                self.assertEqual(sample["guide_digest"], digest(guide))
+                self.assertEqual(sample["status"], "review_proposal")
+                self.assertEqual(sample["pairs"], 4)
+                self.assertEqual(sample["new_candidates"], sample["pairs"])
+                self.assertLess(sample["baseline_candidates"], sample["new_candidates"])
+                self.assertEqual(sample["critical"], 0)
+                self.assertFalse(sample["declines"] or sample["risks"])
+        total, cases = report["overall"], report["by_case"].values()
+        self.assertEqual(total["pairs"], sum(case["pairs"] for case in cases))
+        for section in (*loop.study.ARMS, "transitions"):
+            for key in next(iter(cases))[section]:
+                self.assertEqual(
+                    total[section][key], sum(case[section][key] for case in cases)
+                )
 
     def test_diagnosis_does_not_equate_factual_coverage_with_passing_advice(self):
         scores = {

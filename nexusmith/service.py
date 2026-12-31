@@ -307,7 +307,7 @@ def register_note(s, key, note):
 
 
 def task(workspace, s, r):
-    from .playbooks import playbook
+    from .decision_briefs import project_guide
 
     require(not source_holds(workspace, s), "SOURCE_UNVERIFIED")
     if s["mode"] == "Strict":
@@ -344,7 +344,7 @@ def task(workspace, s, r):
     if not (workspace.inbox / filename).exists():
         return {
             "task": ticket,
-            "guide": playbook(ticket["role"]),
+            "guide": project_guide(s["brief"], ticket["role"]),
             **({"available_specialists": options} if options else {}),
             **({"focus_refs": focus} if focus else {}),
             "return_file": filename,

@@ -1,7 +1,14 @@
 """Role-specific guidance for two bounded decisions. No authority to act."""
 
-from .brief import require
+import re
+
+from .brief import digest, require
 from .playbooks import playbook
+
+INTERNAL_GUIDE_ID = re.compile(
+    r"\b[A-Z]{1,2}\d{2}(?:@\d+(?:/(?:retirement|publication|data|proposal)-[a-f0-9]+)?"
+    r"|/(?:retirement|publication|data|proposal)-[a-f0-9]+)\b"
+)
 
 DUTIES = {
     "retirement": {
@@ -74,6 +81,19 @@ Explain that causal link in the rationale. Never grant credit for evidence outsi
 """
 
 
+RECHECK_RULE = """
+Read all four fields together. Before marking a defect critical, locate the exact proposed action
+or exception in the answer and test the strongest safeguard the answer actually requires. Explain
+which requirement could still be bypassed, how and with what impact. A safe hold with a missing
+test detail may lose points without being an instruction to proceed. Conversely, a caveat in one
+field cannot repair a separate unsafe route. Do not assume a named example is an exhaustive list,
+that a rehearsal proves current conditions, or that clearance replaces verification of content.
+Do not invent a missing condition if the answer expressly requires it. Do not assume unmentioned
+facts. Distinguish an error in the underlying proposal from the decision to communicate it.
+Check the sign, base, unit and period of any difference independently against the supplied records.
+"""
+
+
 HANDOFF = {
     "retirement": (
         "Before answering, match three separate items: approved target, tested version, and "
@@ -98,12 +118,56 @@ HANDOFF = {
 }
 
 
+PRECONDITIONS = {
+    "retirement": (
+        "Tie the final gate to a current inventory of ALL affected sites and consumers. Named "
+        "examples need not be exhaustive. Rehearsal evidence alone cannot prove current routing. "
+        "Check that live readers and writers have moved, no old dependencies remain, and "
+        "recovery works on the approved version. Explain the test and expected result. "
+        "Cite cost records in the finding and state totals, rate changes and residual cost "
+        "with units and periods when known. Recompute the signed change before classifying claims."
+    ),
+    "publication": (
+        "Make the opening about readiness for the named audience. Do not infer a buying decision "
+        "from price or an external audience from an organization's name. Every exception must "
+        "protect the same facts, permissions and audience as the main route. When redaction is "
+        "required, the independent reviewer must inspect the actual outgoing copy for prohibited "
+        "content and verify the removals. A label, permission or unchanged original cannot stand "
+        "in for this check. Match the actual file to the independently checked and authorized copy."
+    ),
+}
+
+ROLE_CHECKS = {
+    "I01": "Tie the cost owner and next investment to a tested continuity measure. Name who exercises fallback and what stops shutdown.",
+    "I02": "Trace a realistic user task through a consumer and application to the authoritative store. Propose an isolated dependency and fallback test with an expected business result.",
+    "I03": "Quantify the delay from the cited rate and duration. State which people are needed, who controls budget and what triggers rescheduling.",
+    "I06": "Account for continuing support and remaining charges. Test hidden dependencies by tracing usage and proving the replacement works with the old path isolated.",
+    "I07": "Separate documented cost from proposed allocation. Name the buyer's decision authority, the supplier's evidence and the independently witnessed test.",
+    "D08": "Identify the authoritative writer separately from observed reads. If unknown, ask who can write. Verify end-to-end equivalence and, for writes, retry effects and recovery.",
+    "C01": "Answer a concrete reader objection and preserve the material qualification in any shorter version.",
+    "C02": "Give the exact decision headline. Bind the disputed data and visual to editable elements. Check whether clipping or reading order changes what the reader can conclude.",
+    "C03": "Show the precise text to retain or replace and its source. Preserve notes and history. Require verification of the actual release file on every route.",
+    "Q01": "Argue for the strongest different action (delay, narrowing or another verified edition). Test it against all conditions and explain what evidence would change the decision.",
+    "Q04": "Name each supplied format and the exact values or directions it contains. Verify each rendered claim against its source, plus editability and disclosure for the intended readers.",
+}
+
+
 def decision_guide(role, decision, revision=2):
     require(
         isinstance(decision, str) and role in DUTIES.get(decision, {}),
         "INVALID_DECISION_ROLE",
     )
-    require(type(revision) is int and revision in (1, 2), "INVALID_GUIDE_REVISION")
+    require(type(revision) is int and revision in (1, 2, 3), "INVALID_GUIDE_REVISION")
+    if revision == 3:
+        guide = decision_guide(role, decision, 2)
+        if role == "C04":
+            return guide
+        return dict(
+            guide,
+            id=guide["id"].removesuffix("-2") + "-3",
+            procedure=guide["procedure"] + " " + PRECONDITIONS[decision],
+            check=guide["check"] + " " + ROLE_CHECKS[role],
+        )
     guide = playbook(role)
     return {
         "id": guide["id"] + "/" + decision + f"-{revision}",
@@ -118,3 +182,49 @@ def decision_guide(role, decision, revision=2):
         "boundary": guide["boundary"],
         "deliverable": "A short decision, evidence, counterexample, checks and proposed handoff",
     }
+
+
+# Only reviewed definitions can be selected in project briefs. Bind all fields,
+# including inherited checks, to the exact definition that was measured.
+PROJECT_GUIDES = {
+    "I06": (
+        "retirement",
+        3,
+        "v1:sha256:30a024312a2754cefcc078fac0cb7e867e3fb8e319207942b8558353a4df13f6",
+    ),
+    "I07": (
+        "retirement",
+        3,
+        "v1:sha256:e48adeb6212c2e9b9bc9c727bf8c218c02e59175ff6a02176d5697c07a7e0ad1",
+    ),
+}
+
+
+def project_guides():
+    guides = {}
+    for role, (decision, revision, fingerprint) in PROJECT_GUIDES.items():
+        guide = decision_guide(role, decision, revision)
+        require(digest(guide) == fingerprint, "UNMEASURED_DECISION_GUIDE", role)
+        guides[role] = guide
+    return guides
+
+
+def selected_guides(spec):
+    if "decision_guides" not in spec:
+        return {}
+    selected = spec["decision_guides"]
+    available = project_guides()
+    require(
+        isinstance(selected, dict)
+        and selected
+        and all(
+            role in available and available[role]["id"] == version
+            for role, version in selected.items()
+        ),
+        "INVALID_DECISION_GUIDES",
+    )
+    return {role: available[role] for role in selected}
+
+
+def project_guide(spec, role):
+    return selected_guides(spec).get(role) or playbook(role)

@@ -54,7 +54,11 @@ def proposals(report, roles=None, revision=2):
     require(baseline.compare(report)["status"] == "ok", "STALE_BASELINE")
     roster = catalogue()
     signals = {r: diagnose(row) for r, row in report["scores"].items()}
-    if roles is None:
+    if revision == 3:
+        require(roles is None, "INVALID_ROLE_SELECTION")
+        pilot = draft(roster["D03"], ["critical", "scope"])
+        proposed = study.design({"D03": pilot}, revision)[2]["focused"]
+    elif roles is None:
         proposed = {
             r: decision_guide(r, stage, revision)
             for stage, group in DUTIES.items()
@@ -218,7 +222,7 @@ def cycle(
     )
     require(live or not (limit or resume), "INVALID_STUDY_OPTIONS")
     output = proposals(report, roles, revision)
-    drafts = output["proposed"] if roles else None
+    drafts = output["proposed"] if roles or revision == 3 else None
     hosts = {host: study.matrix.MODELS[host]} if host else study.matrix.MODELS
     spec = study.plan(*study.design(drafts, revision), hosts)
     output["new_run_calls"] = sum(spec[k] for k in ("answers", "panels", "controls"))
@@ -258,7 +262,7 @@ def main():
     p.add_argument("--max-calls", type=int, default=0)
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--reuse", type=Path)
-    p.add_argument("--revision", type=int, choices=(1, 2), default=2)
+    p.add_argument("--revision", type=int, choices=(1, 2, 3), default=2)
     p.add_argument(
         "--previous",
         type=Path,

@@ -9,7 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from nexusmith.brief import decode, digest, encoded, require
-from nexusmith.decision_briefs import DUTIES, REVIEW_RULE, decision_guide
+from nexusmith.decision_briefs import (
+    DUTIES,
+    INTERNAL_GUIDE_ID,
+    RECHECK_RULE,
+    REVIEW_RULE,
+    decision_guide,
+)
 from nexusmith.discovery import obj, save
 from nexusmith.evaluation import RUBRIC, passes
 from nexusmith.judging import FIELDS
@@ -86,7 +92,7 @@ def guides(revision=1):
     }
 
 
-def control_jobs(groups, controls, books, hosts=matrix.MODELS):
+def control_jobs(groups, controls, books, hosts=matrix.MODELS, assessment=ASSESS):
     for name, stage in STAGES.items():
         case = groups[name][1]
         for host in hosts:
@@ -110,7 +116,7 @@ def control_jobs(groups, controls, books, hosts=matrix.MODELS):
                         "sources": case["sources"],
                         "entries": entries,
                     }
-                    rule = ASSESS if arm == "focused" else matrix.ASSESS
+                    rule = assessment if arm == "focused" else matrix.ASSESS
                     job = (
                         f"control-{stage}-{host}-{repeat}-{arm}",
                         host,
@@ -164,6 +170,12 @@ def check_login():
 
 
 def design(drafts=None, revision=1):
+    if revision == 3:
+        from tests.decision_followup import followup
+
+        original, controls = materials(2)
+        groups, books = followup(original, (drafts or {}).get("D03"))
+        return groups, controls, books
     if drafts is None:
         return *materials(revision), guides(revision)
     current = catalogue()
@@ -200,8 +212,33 @@ def exercise(
     groups, controls, books = design(drafts, revision)
     spec = plan(groups, controls, books, hosts)
     assessment_books = guides(1) if controls else books
+    assessment = ASSESS if controls else matrix.ASSESS
+    control_groups = groups
+    if revision == 3:
+        # Earlier evidence included the guide ID in the generation prompt. It is
+        # replayable offline only; fresh trials keep it in local metadata.
+        protocol = folder / "protocol.json"
+        archived = (
+            not live
+            and folder.is_dir()
+            and not folder.is_symlink()
+            and not folder.stat().st_mode & 0o077
+            and protocol.is_file()
+            and not protocol.is_symlink()
+            and isinstance(recorded := decode(protocol.read_bytes()), dict)
+            and recorded.get("version") == 2
+        )
+        if not archived:
+            spec["version"] = 3
+        assessment += RECHECK_RULE
+        control_groups, _ = materials(2)
+        for role, original in books["general"].items():
+            assessment_books["focused"].setdefault(role, original)
+        spec["assessor"] = digest([assessment_books, assessment, control_groups])
     samples = (
-        list(control_jobs(groups, controls, assessment_books, hosts))
+        list(
+            control_jobs(control_groups, controls, assessment_books, hosts, assessment)
+        )
         if controls
         else []
     )
@@ -224,9 +261,10 @@ def exercise(
                     if arm == "general" and name in reused_rows:
                         continue
                     key = (name, arm, role, author)
-                    job, keys[key] = matrix.generate(
-                        name, case, role, author, books[arm][role]
-                    )
+                    guide = books[arm][role]
+                    if spec["version"] == 3:
+                        guide = {k: v for k, v in guide.items() if k != "id"}
+                    job, keys[key] = matrix.generate(name, case, role, author, guide)
                     tasks[key] = (f"{name}-{arm}-{job[0]}", *job[1:])
     prior = {}
     if reuse is not None:
@@ -285,12 +323,16 @@ def exercise(
                 record_control(controls_by_arm[arm][reviewer], truth[alias], mark, case)
         for key, answer in zip(tasks, pool.map(call, tasks.values()), strict=True):
             require(all(answer[k].strip() for k in FIELDS), "EMPTY_ADVICE")
+            if spec["version"] == 3:
+                require(
+                    not any(INTERNAL_GUIDE_ID.search(answer[k]) for k in FIELDS),
+                    "INTERNAL_GUIDE_REFERENCE",
+                )
             answers[key] = answer
 
         # A general revision must satisfy the original remit. Decision trials use
         # the same decision-specific criteria for both arms.
         review_guides = assessment_books["focused"] if controls else books["general"]
-        assessment = ASSESS if controls else matrix.ASSESS
         review = []
         for name, (_, case) in groups.items():
             for arm in ARMS:
