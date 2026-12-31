@@ -54,9 +54,9 @@ def proposals(report, roles=None, revision=2):
     require(baseline.compare(report)["status"] == "ok", "STALE_BASELINE")
     roster = catalogue()
     signals = {r: diagnose(row) for r, row in report["scores"].items()}
-    if revision == 4:
+    if revision in (4, 5):
         require(roles is None, "INVALID_ROLE_SELECTION")
-        proposed = study.design(revision=4)[2]["focused"]
+        proposed = study.design(revision=revision)[2]["focused"]
     elif revision == 3:
         require(roles is None, "INVALID_ROLE_SELECTION")
         pilot = draft(roster["D03"], ["critical", "scope"])
@@ -94,6 +94,17 @@ def changes(old, new):
         "critical",
     ):
         if new[key] > old[key]:
+            losses.append(key)
+    for key in (
+        "machine_hold",
+        "decision_errors",
+        "unrelated_quotes",
+        "unsupported_release",
+        "authority_errors",
+        "condition_errors",
+        "unnecessary_hold",
+    ):
+        if new.get(key, 0) > old.get(key, 0):
             losses.append(key)
     losses.extend(k for k in RUBRIC if new["axis_points"][k] < old["axis_points"][k])
     return losses
@@ -179,10 +190,15 @@ def decision_report(result):
                 ):
                     if candidate[metric]:
                         record["risks"].add(metric)
+                if candidate.get("machine_hold"):
+                    record["risks"].add("decision_evidence")
                 if not candidate["candidate"]:
                     record["risks"].add("panel_or_fact_hold")
     if "rechecks" in result:
-        from tests.decision_retest import REPEATS
+        if "decision_checks" in result:
+            from tests.decision_structured import REPEATS
+        else:
+            from tests.decision_retest import REPEATS
 
         rechecks = result["rechecks"]
         require(set(rechecks) == set(REPEATS), "INCOMPLETE_RECHECK")
@@ -279,7 +295,7 @@ def main():
     p.add_argument("--max-calls", type=int, default=0)
     p.add_argument("--jobs", type=int, default=4)
     p.add_argument("--reuse", type=Path)
-    p.add_argument("--revision", type=int, choices=(1, 2, 3, 4), default=2)
+    p.add_argument("--revision", type=int, choices=(1, 2, 3, 4, 5), default=2)
     p.add_argument(
         "--previous",
         type=Path,

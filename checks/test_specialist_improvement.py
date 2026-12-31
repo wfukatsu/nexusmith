@@ -78,11 +78,44 @@ class Improvement(unittest.TestCase):
             if score["status"] == "review_proposal"
             and role not in latest["rechecks"]["declines"]
         }
-        self.assertEqual(set(guides), set(first["project_guides"]))
         self.assertFalse(eligible)
+        evidence = decode(
+            (root / "decision-evidence-20261231/summary.json").read_bytes()
+        )
+        self.assertEqual(evidence["previous_receipt_digest"], latest["receipt_digest"])
+        self.assertEqual(evidence["overall"]["pairs"], 56)
+        self.assertEqual(evidence["rechecks"]["pairs"], 16)
+        self.assertEqual(set(evidence["roles"]), set(latest["roles"]))
+        self.assertEqual(
+            evidence["rechecks"]["previous_fresh"]["prior_critical"],
+            latest["overall"]["focused"]["critical"],
+        )
+        self.assertEqual(
+            evidence["rechecks"]["previous_rechecks"]["prior_critical"],
+            latest["rechecks"]["retested"]["critical"],
+        )
+        self.assertFalse(evidence["control_failures"])
+        for key in ("automatic_changes", "ai_approved", "human_reviews"):
+            self.assertEqual(evidence[key], 0)
+        self.assertEqual(evidence["post_hoc_context"]["formal_changes"], 0)
+        for arm in loop.study.ARMS:
+            metrics = evidence["overall"][arm]
+            checks = metrics["evidence"]
+            self.assertEqual(
+                metrics["candidate"] + checks["additional_holds"],
+                checks["before_extra_checks"],
+            )
+        eligible = {
+            role
+            for role, score in evidence["roles"].items()
+            if score["status"] == "review_proposal"
+            and role not in evidence["rechecks"]["declines"]
+        }
+        self.assertEqual(eligible, {"I02"})
+        self.assertEqual(set(guides), set(first["project_guides"]) | eligible)
         for role, guide in guides.items():
             with self.subTest(role=role):
-                report = first if role in first["project_guides"] else latest
+                report = first if role in first["project_guides"] else evidence
                 sample = report["roles"][role]
                 self.assertEqual(sample["guide_digest"], digest(guide))
                 self.assertEqual(sample["status"], "review_proposal")
@@ -91,7 +124,7 @@ class Improvement(unittest.TestCase):
                 self.assertLess(sample["baseline_candidates"], sample["new_candidates"])
                 self.assertEqual(sample["critical"], 0)
                 self.assertFalse(sample["declines"] or sample["risks"])
-        for report in (first, latest):
+        for report in (first, latest, evidence):
             self.check_totals(report)
 
     def check_totals(self, report):

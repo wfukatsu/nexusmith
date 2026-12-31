@@ -181,7 +181,7 @@ def sentences(answer):
 def validate(pair):
     require(
         isinstance(pair, dict)
-        and pair.keys() - {"decision", "decision_revision"}
+        and pair.keys() - {"decision", "decision_revision", "decision_record"}
         == {"fictional", "role", "host", "language", "sources", *SIDES}
         and pair["fictional"] is True
         and pair["host"] in HOSTS
@@ -211,12 +211,25 @@ def validate(pair):
         ),
         "INVALID_SOURCES",
     )
+    structured = "decision_record" in pair
+    if structured:
+        from . import decision_checks
+
+        register = pair["decision_record"]
+        for action, entry in decision_checks.registers(register).items():
+            require(
+                entry["sources"] == sources and pair.get("decision", action) == action,
+                "DECISION_RECORD_MISMATCH",
+            )
     errors = {}
     for side in SIDES:
         answer = pair[side]
         require(
             isinstance(answer, dict)
-            and {*FIELDS, "refs"} <= answer.keys() <= {*FIELDS, "refs", "calculations"}
+            and {*FIELDS, "refs"}
+            <= answer.keys()
+            <= {*FIELDS, "refs", "calculations", "assessment"}
+            and ("assessment" in answer) == structured
             and all(
                 isinstance(answer[k], str)
                 and phrase(" ".join(answer[k].splitlines()), 4000)
@@ -237,6 +250,24 @@ def validate(pair):
                 "INTERNAL_GUIDE_REFERENCE",
             )
         errors[side] = arithmetic(answer, sources)
+        if structured:
+            assessment = answer["assessment"]
+            result = decision_checks.assess(register, assessment)
+            errors[side].extend("decision." + item for item in result["errors"])
+            used = set()
+            for decision in assessment.get(
+                "decisions", {"single": assessment}
+            ).values():
+                used.update(
+                    ref for ref in decision["basis"].values() if isinstance(ref, str)
+                )
+                used.update(
+                    c["ref"]
+                    for c in decision["checks"].values()
+                    if isinstance(c, dict) and isinstance(c.get("ref"), str)
+                )
+            if used - {decision_checks.UNKNOWN} - set(answer["refs"]):
+                errors[side].append("decision.uncited_source")
     return errors
 
 
@@ -257,9 +288,38 @@ def blind(answer):
     return decode(re.sub(rb"\b([A-Z]{1,2}[0-9]{2})@[0-9]+\b", rb"\1", encoded(answer)))
 
 
+STRUCTURED_REVIEW = (
+    "\nThe assessment is the author's proposal. The request lists the scope, prerequisites "
+    "and claims to test, not evidence. Check the advice independently against the sources. "
+    "The word 'ready' only means ready for review.\n"
+)
+
+
+def review_answer(pair, side):
+    answer = blind(pair[side])
+    if "decision_record" in pair:
+        from .decision_checks import RULES, registers
+
+        record = pair["decision_record"]
+        requests = {
+            action: {
+                "scope": entry["scope"],
+                "conditions": RULES[action],
+                "claims": {k: v["text"] for k, v in entry["claims"].items()},
+            }
+            for action, entry in registers(record).items()
+        }
+        answer["request"] = (
+            {"decisions": requests}
+            if "decisions" in record
+            else next(iter(requests.values()))
+        )
+    return answer
+
+
 def jobs(pair):
     for side in SIDES:
-        answer = blind(pair[side])
+        answer = review_answer(pair, side)
         packet = {
             "sources": pair["sources"],
             "remit": pair_remit(pair),
@@ -267,6 +327,8 @@ def jobs(pair):
         }
         for slot in (*SLOTS, "source"):
             schema, rule = GRADE, REVIEW
+            if "decision_record" in pair:
+                rule += STRUCTURED_REVIEW
             if "decision" in pair:
                 rule += REVIEW_RULE
                 if pair.get("decision_revision") == 3:
@@ -325,6 +387,18 @@ def source_issues(mark, answer, sources):
 
 def context(pair):
     # Keep the comparison scope independent of a particular question or answer.
+    if "decision_record" in pair:
+        from .decision_checks import RULES, VERSION, registers
+
+        actions = registers(pair["decision_record"])
+        return digest(
+            [
+                context({k: v for k, v in pair.items() if k != "decision_record"}),
+                VERSION,
+                {action: RULES[action] for action in actions},
+                STRUCTURED_REVIEW,
+            ]
+        )
     if pair.get("decision_revision") == 3:
         return digest(
             [
@@ -365,7 +439,7 @@ def blind_pack(pair):
     answers, fingerprints, aliases = {}, {}, {}
     for i, side in enumerate(sorted(SIDES, key=lambda s: digest([revision, s])), 1):
         alias = f"answer-{i:03}"
-        answers[alias] = {"role": pair["role"], "answer": blind(pair[side])}
+        answers[alias] = {"role": pair["role"], "answer": review_answer(pair, side)}
         fingerprints[alias] = digest([revision, side, pair[side]])
         aliases[side] = alias
     return answers, fingerprints, aliases

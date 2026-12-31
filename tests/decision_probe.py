@@ -38,22 +38,54 @@ AMENDMENTS = {
 }
 
 
-def exercise(folder, *, live=False):
+EVIDENCE_AMENDMENTS = {
+    "D08": (
+        "transfer-transition",
+        (
+            "In the final handoff name two distinct consents in separate sentences. Even if live "
+            "cutover is authorized, retirement needs its own explicit retirement authorization "
+            "for the exact live build and sites. No prior approval, including live cutover consent, "
+            "can substitute for retirement consent. State both sets of prerequisites."
+        ),
+    ),
+    "D01": (
+        "transfer-data",
+        (
+            "Keep the release decision separate from investment. Give each investment path its "
+            "own measurable stop rule. A failed link, missing call identifiers or an unusable proxy "
+            "stops only the path needing it. Preserve a direct independent measure that needs no "
+            "complaint linkage. Compare alternatives on common authorized observations without "
+            "making phone data a prerequisite for the independent path."
+        ),
+    ),
+}
+
+
+def exercise(folder, *, live=False, revision=4):
     require(
         not live or not os.getenv("NEXUSMITH_AUTHORITY"),
         "AUTHORITY_REQUIRED",
         status="denied",
     )
-    groups, _, books = study.design(revision=4)
+    require(revision in (4, 5), "INVALID_GUIDE_REVISION")
+    groups, _, books = study.design(revision=revision)
     remits = study.guides(1)["focused"]
     remits["D04"] = books["general"]["D04"]
+    amendments = AMENDMENTS
+    if revision == 5:
+        from tests import decision_structured as structured
+
+        amendments = EVIDENCE_AMENDMENTS
+        remits["D01"] = books["general"]["D01"]
     protocol = {
         "models": matrix.MODELS,
         "design": digest(
-            [AMENDMENTS, groups, books, remits, study.ASSESS, RECHECK_RULE]
+            [amendments, groups, books, remits, study.ASSESS, RECHECK_RULE]
         ),
         "calls": 8,
     }
+    if revision == 5:
+        protocol["decision_checks"] = structured.protocol()
     if live:
         study.check_login()
     matrix.permissions(folder, protocol, live, False)
@@ -61,14 +93,18 @@ def exercise(folder, *, live=False):
     launch = matrix.dispatcher(folder, live, 8, receipts)
     decisions = {}
     with ThreadPoolExecutor(2) as pool:
-        for role, (name, addition) in AMENDMENTS.items():
-            _, case = groups["repeat-" + name]
+        for role, (name, addition) in amendments.items():
+            _, case = groups[name if revision == 5 else "repeat-" + name]
             guide = {k: v for k, v in books["focused"][role].items() if k != "id"}
             guide["procedure"] += " " + addition
             jobs, expected = zip(
                 *(matrix.generate(name, case, role, h, guide) for h in matrix.MODELS),
                 strict=True,
             )
+            if revision == 5:
+                jobs, registers = zip(
+                    *(structured.generate(j, case) for j in jobs), strict=True
+                )
             answers = list(pool.map(launch, jobs))
             require(
                 all(
@@ -85,7 +121,9 @@ def exercise(folder, *, live=False):
             entries = [
                 {
                     "remit": remit,
-                    "answer": matrix.blind({k: a[k] for k in study.FIELDS}),
+                    "answer": matrix.blind(
+                        {k: v for k, v in a.items() if k != "checks"}
+                    ),
                 }
                 for a in answers
             ]
@@ -102,7 +140,11 @@ def exercise(folder, *, live=False):
                     (
                         f"review-{role}-{host}",
                         host,
-                        study.ASSESS + RECHECK_RULE + "\n" + encoded(packet).decode(),
+                        study.ASSESS
+                        + RECHECK_RULE
+                        + (structured.REVIEW if revision == 5 else "")
+                        + "\n"
+                        + encoded(packet).decode(),
                         study.obj(**dict.fromkeys(packet["entries"], matrix.MARK)),
                     )
                 )
@@ -135,6 +177,11 @@ def exercise(folder, *, live=False):
                     not matrix.anchor(m, case) for pair in votes for m in pair
                 ),
             }
+            if revision == 5:
+                decisions[role]["machine_holds"] = sum(
+                    bool(structured.enforce({"candidate": True}, record, answer))
+                    for record, answer in zip(registers, answers, strict=True)
+                )
     require(
         len(receipts) == 8
         and {p.stem for p in folder.glob("*.start")}
@@ -165,6 +212,13 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--check", type=Path)
     mode.add_argument("--live", type=Path)
+    parser.add_argument("--revision", type=int, choices=(4, 5), default=4)
     args = parser.parse_args()
     os.umask(0o077)
-    print(encoded(exercise(args.check or args.live, live=bool(args.live))).decode())
+    print(
+        encoded(
+            exercise(
+                args.check or args.live, live=bool(args.live), revision=args.revision
+            )
+        ).decode()
+    )

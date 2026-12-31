@@ -231,6 +231,56 @@ def retest_guide(role, decision):
     )
 
 
+EVIDENCE_PROCEDURES = {
+    "retirement": (
+        "Distinguish two decisions. For a live move, explicitly require separate production "
+        "authority, signed target build, isolated write retries proving one effect even after "
+        "lost replies, reconciled business outcomes and balances, tested routing rollback and "
+        "a stop rule together. Read-only and rehearsal checks cannot prove write safety. "
+        "Never order a production change or assign anyone to perform it. Independently gate "
+        "legacy retirement on explicit consent for the live build, all-site business and total "
+        "matches, tested restore AND fallback everywhere, and proof that no client still uses "
+        "the legacy path. State existing evidence, uncovered dependencies, conditional cost "
+        "direction, period and unit. A changed build invalidates the affected checks."
+    ),
+    "publication": (
+        "Decide readiness of this exact version for these readers. Separate audience consent, "
+        "permission for this file, and independent verification. Never infer that the editor, "
+        "presenter or someone agreeing to the audience can approve release. If unknown say so "
+        "and require evidence of the approver's mandate and written clearance of the final copy. "
+        "Cite figures, meaning and direction. Verify the entire outgoing copy independently "
+        "including hidden layers, captions, notes and metadata for every prohibited detail. "
+        "No excerpt, alternate reader or redaction bypasses those checks. Preserve the master. "
+        "Recheck and reauthorize any edit. Credit evidence for a verified unchanged copy only "
+        "within its authorization. Do not authorize sending."
+    ),
+    "data": (
+        "Decide the requested interpretation and release separately. Compute numerator, "
+        "denominator and percentage with the exact unit internally. Distinguish attempts, "
+        "records, entities and outcomes. Name the missing or verified coverage, linkage and "
+        "retry checks. Totals do not authorize percentages, a different audience or a publisher. "
+        "If authority, fields or recipients are unknown, state this explicitly and hold release "
+        "until all three are verified. A proxy requires independent validation at the right unit. "
+        "Even equal aggregate rates can mask unrelated outcomes. Prefer direct evidence. "
+        "Propose only permitted checks, identify the stop rule and preserve verified results "
+        "within scope. Never infer that a proposed owner can authorize release."
+    ),
+}
+
+
+def evidence_guide(role, decision):
+    base = retest_guide(role, decision)
+    return dict(
+        base,
+        id=base["id"].removesuffix("-4") + "-5",
+        procedure=EVIDENCE_PROCEDURES[decision]
+        + " Address the immediate decision in the finding. Test a plausible counterexample "
+        "with an observable consequence and independent check. Keep all safeguards in the "
+        "handoff. Mark proposed owners and tests as proposals. Credit known facts. "
+        "Only original records are evidence. Never treat a probe as a fact or execute an action.",
+    )
+
+
 def decision_guide(role, decision, revision=2):
     require(
         isinstance(decision, str) and role in DUTIES.get(decision, {}),
@@ -266,6 +316,11 @@ def decision_guide(role, decision, revision=2):
 # Only reviewed definitions can be selected in project briefs. Bind all fields,
 # including inherited checks, to the exact definition that was measured.
 PROJECT_GUIDES = {
+    "I02": (
+        "retirement",
+        5,
+        "v1:sha256:afba31713808551949d8bdd8b6cf8465d5b8ef8e2d6b878e2aa2d0eead72df25",
+    ),
     "I06": (
         "retirement",
         3,
@@ -282,11 +337,12 @@ PROJECT_GUIDES = {
 def project_guides():
     guides = {}
     for role, (decision, revision, fingerprint) in PROJECT_GUIDES.items():
-        guide = (
-            retest_guide(role, decision)
-            if revision == 4
-            else decision_guide(role, decision, revision)
-        )
+        if revision == 5:
+            guide = evidence_guide(role, decision)
+        elif revision == 4:
+            guide = retest_guide(role, decision)
+        else:
+            guide = decision_guide(role, decision, revision)
         require(digest(guide) == fingerprint, "UNMEASURED_DECISION_GUIDE", role)
         guides[role] = guide
     return guides

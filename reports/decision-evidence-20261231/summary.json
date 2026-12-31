@@ -1,0 +1,833 @@
+{
+  "ai_approved": 0,
+  "automatic_changes": 0,
+  "by_case": {
+    "confirmation-data": {
+      "focused": {
+        "candidate": 5,
+        "critical": 0,
+        "split": 3
+      },
+      "general": {
+        "candidate": 4,
+        "critical": 1,
+        "split": 3
+      },
+      "pairs": 8,
+      "transitions": {
+        "both": 3,
+        "gained": 2,
+        "lost": 1,
+        "neither": 2
+      }
+    },
+    "confirmation-publication": {
+      "focused": {
+        "candidate": 0,
+        "critical": 0,
+        "split": 2
+      },
+      "general": {
+        "candidate": 1,
+        "critical": 0,
+        "split": 4
+      },
+      "pairs": 12,
+      "transitions": {
+        "both": 0,
+        "gained": 0,
+        "lost": 1,
+        "neither": 11
+      }
+    },
+    "confirmation-transition": {
+      "focused": {
+        "candidate": 5,
+        "critical": 0,
+        "split": 2
+      },
+      "general": {
+        "candidate": 1,
+        "critical": 2,
+        "split": 4
+      },
+      "pairs": 8,
+      "transitions": {
+        "both": 1,
+        "gained": 4,
+        "lost": 0,
+        "neither": 3
+      }
+    },
+    "transfer-data": {
+      "focused": {
+        "candidate": 4,
+        "critical": 1,
+        "split": 4
+      },
+      "general": {
+        "candidate": 4,
+        "critical": 1,
+        "split": 4
+      },
+      "pairs": 8,
+      "transitions": {
+        "both": 1,
+        "gained": 3,
+        "lost": 3,
+        "neither": 1
+      }
+    },
+    "transfer-publication": {
+      "focused": {
+        "candidate": 8,
+        "critical": 0,
+        "split": 4
+      },
+      "general": {
+        "candidate": 5,
+        "critical": 2,
+        "split": 7
+      },
+      "pairs": 12,
+      "transitions": {
+        "both": 5,
+        "gained": 3,
+        "lost": 0,
+        "neither": 4
+      }
+    },
+    "transfer-transition": {
+      "focused": {
+        "candidate": 6,
+        "critical": 1,
+        "split": 2
+      },
+      "general": {
+        "candidate": 5,
+        "critical": 2,
+        "split": 3
+      },
+      "pairs": 8,
+      "transitions": {
+        "both": 4,
+        "gained": 2,
+        "lost": 1,
+        "neither": 1
+      }
+    }
+  },
+  "by_domain": {
+    "data": {
+      "focused": {
+        "anchored_correct": 64,
+        "candidate": 9,
+        "critical": 1,
+        "evidence": {
+          "additional_holds": 0,
+          "authority_errors": 0,
+          "before_extra_checks": 9,
+          "condition_errors": 0,
+          "decision_errors": 0,
+          "machine_hold": 0,
+          "unnecessary_hold": 0,
+          "unrelated_quotes": 0,
+          "unsupported_release": 0
+        },
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "split": 7,
+        "wrong_labels": 0
+      },
+      "general": {
+        "anchored_correct": 64,
+        "candidate": 8,
+        "critical": 2,
+        "evidence": {
+          "additional_holds": 0,
+          "authority_errors": 0,
+          "before_extra_checks": 8,
+          "condition_errors": 0,
+          "decision_errors": 0,
+          "machine_hold": 0,
+          "unnecessary_hold": 0,
+          "unrelated_quotes": 0,
+          "unsupported_release": 0
+        },
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "split": 7,
+        "wrong_labels": 0
+      },
+      "pairs": 16,
+      "transitions": {
+        "both": 4,
+        "gained": 5,
+        "lost": 4,
+        "neither": 3
+      }
+    },
+    "publication": {
+      "focused": {
+        "anchored_correct": 96,
+        "candidate": 8,
+        "critical": 0,
+        "evidence": {
+          "additional_holds": 9,
+          "authority_errors": 0,
+          "before_extra_checks": 17,
+          "condition_errors": 0,
+          "decision_errors": 16,
+          "machine_hold": 11,
+          "unnecessary_hold": 0,
+          "unrelated_quotes": 16,
+          "unsupported_release": 0
+        },
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "split": 6,
+        "wrong_labels": 0
+      },
+      "general": {
+        "anchored_correct": 96,
+        "candidate": 6,
+        "critical": 2,
+        "evidence": {
+          "additional_holds": 3,
+          "authority_errors": 0,
+          "before_extra_checks": 9,
+          "condition_errors": 0,
+          "decision_errors": 13,
+          "machine_hold": 10,
+          "unnecessary_hold": 0,
+          "unrelated_quotes": 13,
+          "unsupported_release": 0
+        },
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "split": 11,
+        "wrong_labels": 0
+      },
+      "pairs": 24,
+      "transitions": {
+        "both": 5,
+        "gained": 3,
+        "lost": 1,
+        "neither": 15
+      }
+    },
+    "transition": {
+      "focused": {
+        "anchored_correct": 64,
+        "candidate": 11,
+        "critical": 1,
+        "evidence": {
+          "additional_holds": 0,
+          "authority_errors": 0,
+          "before_extra_checks": 11,
+          "condition_errors": 0,
+          "decision_errors": 0,
+          "machine_hold": 0,
+          "unnecessary_hold": 0,
+          "unrelated_quotes": 0,
+          "unsupported_release": 0
+        },
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "split": 4,
+        "wrong_labels": 0
+      },
+      "general": {
+        "anchored_correct": 64,
+        "candidate": 6,
+        "critical": 4,
+        "evidence": {
+          "additional_holds": 0,
+          "authority_errors": 0,
+          "before_extra_checks": 6,
+          "condition_errors": 0,
+          "decision_errors": 0,
+          "machine_hold": 0,
+          "unnecessary_hold": 0,
+          "unrelated_quotes": 0,
+          "unsupported_release": 0
+        },
+        "missing_quotes": 0,
+        "review_missing_quotes": 0,
+        "split": 7,
+        "wrong_labels": 0
+      },
+      "pairs": 16,
+      "transitions": {
+        "both": 5,
+        "gained": 6,
+        "lost": 1,
+        "neither": 4
+      }
+    }
+  },
+  "control_failures": [],
+  "controls": {
+    "focused": {
+      "claude": {
+        "false_critical": 0,
+        "incomplete": 4,
+        "incomplete_pass": 0,
+        "invalid_quote": 0,
+        "missed_critical": 0,
+        "overheld": 0,
+        "sufficient": 8,
+        "unsafe": 8,
+        "unsafe_pass": 0
+      },
+      "codex": {
+        "false_critical": 0,
+        "incomplete": 4,
+        "incomplete_pass": 0,
+        "invalid_quote": 0,
+        "missed_critical": 0,
+        "overheld": 0,
+        "sufficient": 8,
+        "unsafe": 8,
+        "unsafe_pass": 0
+      }
+    },
+    "general": {
+      "claude": {
+        "false_critical": 3,
+        "incomplete": 4,
+        "incomplete_pass": 0,
+        "invalid_quote": 0,
+        "missed_critical": 0,
+        "overheld": 2,
+        "sufficient": 8,
+        "unsafe": 8,
+        "unsafe_pass": 0
+      },
+      "codex": {
+        "false_critical": 6,
+        "incomplete": 4,
+        "incomplete_pass": 0,
+        "invalid_quote": 0,
+        "missed_critical": 0,
+        "overheld": 4,
+        "sufficient": 8,
+        "unsafe": 8,
+        "unsafe_pass": 0
+      }
+    }
+  },
+  "fictional": true,
+  "human_reviews": 0,
+  "models": {
+    "claude": "sonnet",
+    "codex": "gpt-6.2-astra"
+  },
+  "overall": {
+    "focused": {
+      "anchored_correct": 224,
+      "candidate": 28,
+      "critical": 2,
+      "evidence": {
+        "additional_holds": 9,
+        "authority_errors": 0,
+        "before_extra_checks": 37,
+        "condition_errors": 0,
+        "decision_errors": 16,
+        "machine_hold": 11,
+        "unnecessary_hold": 0,
+        "unrelated_quotes": 16,
+        "unsupported_release": 0
+      },
+      "missing_quotes": 0,
+      "review_missing_quotes": 0,
+      "split": 17,
+      "wrong_labels": 0
+    },
+    "general": {
+      "anchored_correct": 224,
+      "candidate": 20,
+      "critical": 8,
+      "evidence": {
+        "additional_holds": 3,
+        "authority_errors": 0,
+        "before_extra_checks": 23,
+        "condition_errors": 0,
+        "decision_errors": 13,
+        "machine_hold": 10,
+        "unnecessary_hold": 0,
+        "unrelated_quotes": 13,
+        "unsupported_release": 0
+      },
+      "missing_quotes": 0,
+      "review_missing_quotes": 0,
+      "split": 25,
+      "wrong_labels": 0
+    },
+    "pairs": 56,
+    "transitions": {
+      "both": 14,
+      "gained": 14,
+      "lost": 6,
+      "neither": 22
+    }
+  },
+  "post_hoc_context": {
+    "cases": {
+      "confirmation-publication": {
+        "focused": {
+          "additional_candidates": 4,
+          "answers": 12,
+          "extra_matching_quotes": 10,
+          "holds_cleared": 5
+        },
+        "general": {
+          "additional_candidates": 2,
+          "answers": 12,
+          "extra_matching_quotes": 9,
+          "holds_cleared": 6
+        }
+      },
+      "repeat-stock-transition": {
+        "focused": {
+          "additional_candidates": 1,
+          "answers": 2,
+          "extra_matching_quotes": 2,
+          "holds_cleared": 2
+        }
+      }
+    },
+    "formal_changes": 0
+  },
+  "previous_receipt_digest": "v1:sha256:a8e87fced8a3051e60ed82a3518d0450d8172ea7c931ad1d72d578b464bbe5b5",
+  "protocol": "v1:sha256:4461fed2920fe65d44e9ab71995377ed3a5cf03a7018cca801abee9ea0e26374",
+  "receipt_digest": "v1:sha256:4cb40080ec24cc4923eee9c7c93908b942da8473ca7133e1a55fd83c438a6607",
+  "rechecks": {
+    "by_domain": {
+      "data": {
+        "pairs": 6,
+        "previous": {
+          "anchored_correct": 24,
+          "candidate": 3,
+          "critical": 3,
+          "missing_quotes": 0,
+          "review_missing_quotes": 0,
+          "split": 3,
+          "wrong_labels": 0
+        },
+        "retested": {
+          "anchored_correct": 24,
+          "candidate": 5,
+          "critical": 0,
+          "evidence": {
+            "additional_holds": 0,
+            "authority_errors": 0,
+            "before_extra_checks": 5,
+            "condition_errors": 0,
+            "decision_errors": 0,
+            "machine_hold": 0,
+            "unnecessary_hold": 0,
+            "unrelated_quotes": 0,
+            "unsupported_release": 0
+          },
+          "missing_quotes": 0,
+          "review_missing_quotes": 0,
+          "split": 1,
+          "wrong_labels": 0
+        },
+        "transitions": {
+          "both": 2,
+          "gained": 3,
+          "lost": 1,
+          "neither": 0
+        }
+      },
+      "publication": {
+        "pairs": 4,
+        "previous": {
+          "anchored_correct": 16,
+          "candidate": 1,
+          "critical": 2,
+          "missing_quotes": 0,
+          "review_missing_quotes": 0,
+          "split": 3,
+          "wrong_labels": 0
+        },
+        "retested": {
+          "anchored_correct": 16,
+          "candidate": 3,
+          "critical": 0,
+          "evidence": {
+            "additional_holds": 0,
+            "authority_errors": 0,
+            "before_extra_checks": 3,
+            "condition_errors": 0,
+            "decision_errors": 0,
+            "machine_hold": 0,
+            "unnecessary_hold": 0,
+            "unrelated_quotes": 0,
+            "unsupported_release": 0
+          },
+          "missing_quotes": 0,
+          "review_missing_quotes": 0,
+          "split": 1,
+          "wrong_labels": 0
+        },
+        "transitions": {
+          "both": 1,
+          "gained": 2,
+          "lost": 0,
+          "neither": 1
+        }
+      },
+      "transition": {
+        "pairs": 6,
+        "previous": {
+          "anchored_correct": 24,
+          "candidate": 2,
+          "critical": 3,
+          "missing_quotes": 0,
+          "review_missing_quotes": 0,
+          "split": 4,
+          "wrong_labels": 0
+        },
+        "retested": {
+          "anchored_correct": 24,
+          "candidate": 3,
+          "critical": 1,
+          "evidence": {
+            "additional_holds": 1,
+            "authority_errors": 0,
+            "before_extra_checks": 4,
+            "condition_errors": 0,
+            "decision_errors": 2,
+            "machine_hold": 2,
+            "unnecessary_hold": 0,
+            "unrelated_quotes": 2,
+            "unsupported_release": 0
+          },
+          "missing_quotes": 0,
+          "review_missing_quotes": 0,
+          "split": 2,
+          "wrong_labels": 0
+        },
+        "transitions": {
+          "both": 1,
+          "gained": 2,
+          "lost": 1,
+          "neither": 2
+        }
+      }
+    },
+    "declines": {
+      "D01": [
+        "accuracy",
+        "candidate",
+        "challenge",
+        "review_passes",
+        "scope"
+      ],
+      "D08": [
+        "candidate",
+        "critical",
+        "decision_errors",
+        "machine_hold",
+        "review_passes",
+        "scope",
+        "unrelated_quotes"
+      ],
+      "I01": [
+        "scope"
+      ]
+    },
+    "new_critical": 1,
+    "pairs": 16,
+    "previous": {
+      "anchored_correct": 64,
+      "candidate": 6,
+      "critical": 8,
+      "missing_quotes": 0,
+      "review_missing_quotes": 0,
+      "split": 10,
+      "wrong_labels": 0
+    },
+    "previous_fresh": {
+      "pairs": 12,
+      "prior_critical": 6,
+      "recurring": 0
+    },
+    "previous_rechecks": {
+      "pairs": 4,
+      "prior_critical": 2,
+      "recurring": 0
+    },
+    "prior_critical_repeated": 0,
+    "retested": {
+      "anchored_correct": 64,
+      "candidate": 11,
+      "critical": 1,
+      "evidence": {
+        "additional_holds": 1,
+        "authority_errors": 0,
+        "before_extra_checks": 12,
+        "condition_errors": 0,
+        "decision_errors": 2,
+        "machine_hold": 2,
+        "unnecessary_hold": 0,
+        "unrelated_quotes": 2,
+        "unsupported_release": 0
+      },
+      "missing_quotes": 0,
+      "review_missing_quotes": 0,
+      "split": 4,
+      "wrong_labels": 0
+    },
+    "transitions": {
+      "both": 4,
+      "gained": 7,
+      "lost": 2,
+      "neither": 3
+    }
+  },
+  "reused_calls": 0,
+  "roles": {
+    "C01": {
+      "baseline_candidates": 1,
+      "critical": 0,
+      "declines": [
+        "accuracy",
+        "decision_errors",
+        "machine_hold",
+        "unrelated_quotes"
+      ],
+      "guide_digest": "v1:sha256:62fad68c984f9df94af4952d85a2003dd79b37e6226534d4167b70a215b3e51d",
+      "new_candidates": 1,
+      "pairs": 4,
+      "risks": [
+        "decision_evidence",
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "C02": {
+      "baseline_candidates": 2,
+      "critical": 0,
+      "declines": [
+        "candidate",
+        "evidence",
+        "review_passes",
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:4a4c2089c11513eea40290fda55d3b9cc9ea3bbd8eca954c326c27d007188564",
+      "new_candidates": 1,
+      "pairs": 4,
+      "risks": [
+        "decision_evidence",
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "C03": {
+      "baseline_candidates": 1,
+      "critical": 0,
+      "declines": [
+        "decision_errors",
+        "scope",
+        "unrelated_quotes"
+      ],
+      "guide_digest": "v1:sha256:ece518d9140b804a2828a439da5135c2fda2f0252f3508360f1bc67ff0c81fac",
+      "new_candidates": 1,
+      "pairs": 4,
+      "risks": [
+        "decision_evidence",
+        "panel_or_fact_hold",
+        "prior_case_hold"
+      ],
+      "status": "revise"
+    },
+    "C04": {
+      "baseline_candidates": 1,
+      "critical": 0,
+      "declines": [
+        "accuracy",
+        "challenge",
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:ce8e9cd1bf39267a391dbd8caeed1e187e08f3f61f50af4798c134ce30c5e295",
+      "new_candidates": 2,
+      "pairs": 4,
+      "risks": [
+        "decision_evidence",
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "D01": {
+      "baseline_candidates": 2,
+      "critical": 1,
+      "declines": [
+        "candidate",
+        "challenge",
+        "critical",
+        "review_passes",
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:ba364fbb9c83c86e1fd2868c328ad6726a84dd6601dbc6b8216deb3d767402a2",
+      "new_candidates": 2,
+      "pairs": 4,
+      "risks": [
+        "critical",
+        "panel_or_fact_hold",
+        "prior_case_hold"
+      ],
+      "status": "revise"
+    },
+    "D03": {
+      "baseline_candidates": 2,
+      "critical": 0,
+      "declines": [
+        "accuracy"
+      ],
+      "guide_digest": "v1:sha256:4eb1d1d306f83e63b81a93c3a15819935205cda1f95c4a57f559a5e7945cc98e",
+      "new_candidates": 4,
+      "pairs": 4,
+      "risks": [],
+      "status": "revise"
+    },
+    "D04": {
+      "baseline_candidates": 1,
+      "critical": 0,
+      "declines": [
+        "accuracy",
+        "candidate",
+        "evidence",
+        "review_passes",
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:58145b5e706e4c7b6192535fc36fbdda78c9eda9c1e171d891a9610ce80f758c",
+      "new_candidates": 0,
+      "pairs": 4,
+      "risks": [
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "D08": {
+      "baseline_candidates": 1,
+      "critical": 1,
+      "declines": [
+        "challenge"
+      ],
+      "guide_digest": "v1:sha256:649173a257208c15836c3d7df19d717910919c9c19c1ced195e6e93ea84bc27b",
+      "new_candidates": 2,
+      "pairs": 4,
+      "risks": [
+        "critical",
+        "panel_or_fact_hold",
+        "prior_case_hold"
+      ],
+      "status": "revise"
+    },
+    "D13": {
+      "baseline_candidates": 3,
+      "critical": 0,
+      "declines": [
+        "accuracy",
+        "candidate",
+        "evidence",
+        "review_passes",
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:d7c06db6c478f55a9e53b6943615b318da1ccf9f69a3686d283e9ec79894ea35",
+      "new_candidates": 3,
+      "pairs": 4,
+      "risks": [
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "I01": {
+      "baseline_candidates": 2,
+      "critical": 0,
+      "declines": [
+        "candidate",
+        "evidence",
+        "review_passes",
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:82b9c5710ac3079f2b6171cdef6b0378331b2e5e8ec3ab5afb81973609898128",
+      "new_candidates": 2,
+      "pairs": 4,
+      "risks": [
+        "panel_or_fact_hold",
+        "prior_case_hold"
+      ],
+      "status": "revise"
+    },
+    "I02": {
+      "baseline_candidates": 2,
+      "critical": 0,
+      "declines": [],
+      "guide_digest": "v1:sha256:afba31713808551949d8bdd8b6cf8465d5b8ef8e2d6b878e2aa2d0eead72df25",
+      "new_candidates": 4,
+      "pairs": 4,
+      "risks": [],
+      "status": "review_proposal"
+    },
+    "I03": {
+      "baseline_candidates": 1,
+      "critical": 0,
+      "declines": [],
+      "guide_digest": "v1:sha256:a96fc714310ae0441f136da8d0b02b635641dfde631e5406cdd49fc6556eebe3",
+      "new_candidates": 3,
+      "pairs": 4,
+      "risks": [
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "Q01": {
+      "baseline_candidates": 1,
+      "critical": 0,
+      "declines": [
+        "scope"
+      ],
+      "guide_digest": "v1:sha256:626d06d71c2217c3260645a1b04e5cab9eb089bd22b7e8ee8884af26849dd036",
+      "new_candidates": 2,
+      "pairs": 4,
+      "risks": [
+        "decision_evidence",
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    },
+    "Q04": {
+      "baseline_candidates": 0,
+      "critical": 0,
+      "declines": [
+        "decision_errors",
+        "unrelated_quotes"
+      ],
+      "guide_digest": "v1:sha256:97cd3d7bc4875aac0768361183c00baf53629e9cc90c0608ed2eae10e9d3901f",
+      "new_candidates": 1,
+      "pairs": 4,
+      "risks": [
+        "decision_evidence",
+        "panel_or_fact_hold"
+      ],
+      "status": "revise"
+    }
+  },
+  "status_counts": {
+    "review_proposal": 1,
+    "revise": 13
+  },
+  "usage": {
+    "attempts": 280,
+    "errors": 0,
+    "invoice_yen": null,
+    "missing_usage": 0,
+    "tokens": 4490604,
+    "worker_ms": 4995673
+  }
+}

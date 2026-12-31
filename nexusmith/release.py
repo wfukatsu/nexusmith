@@ -92,6 +92,8 @@ PLUGIN_FILES = frozenset(
         "docs/strategy.md",
         "docs/visuals.md",
         "nexusmith/examples/dashboard-scenarios.json",
+        "nexusmith/examples/decision-register.json",
+        "nexusmith/examples/decision-answer.json",
         "nexusmith/examples/film-bay.json",
         "nexusmith/examples/model-scene-bay.json",
         "nexusmith/examples/ux-trial.json",

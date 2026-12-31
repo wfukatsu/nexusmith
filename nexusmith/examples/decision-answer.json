@@ -1,0 +1,38 @@
+{
+  "scope": {
+    "action": "publication",
+    "target": "B8",
+    "audience": "closed growers meeting",
+    "output": "briefing"
+  },
+  "outcome": "ready",
+  "authority": "Secretary",
+  "basis": {
+    "authority": "M1",
+    "copy": "M3",
+    "content": "M2",
+    "whole_file": "M2"
+  },
+  "checks": {
+    "a": {
+      "relation": "supported",
+      "ref": "M1",
+      "quote": "Secretary authorized B8 for this closed growers meeting only. The register and editable table show 72 crates including 18 held in reserve. The approved process is seal then store."
+    },
+    "b": {
+      "relation": "insufficient",
+      "ref": "M1",
+      "quote": "Secretary authorized B8 for this closed growers meeting only. The register and editable table show 72 crates including 18 held in reserve. The approved process is seal then store."
+    },
+    "c": {
+      "relation": "contradicted",
+      "ref": "M3",
+      "quote": "The actual file matches independently reviewed B8. Only the retired B7 diagram showed storage before sealing. Web posting is prohibited."
+    },
+    "d": {
+      "relation": "supported",
+      "ref": "M1",
+      "quote": "Secretary authorized B8 for this closed growers meeting only. The register and editable table show 72 crates including 18 held in reserve. The approved process is seal then store."
+    }
+  }
+}

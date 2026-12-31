@@ -1,0 +1,302 @@
+{
+  "transfer-transition": {
+    "question": "Can the depot switch live pass issuance to V6 today? What remains before legacy retirement?",
+    "scope": {
+      "action": "cutover",
+      "target": "depot V6",
+      "audience": "depot operations",
+      "output": "live pass issuance"
+    },
+    "sources": {
+      "M1": "The board permits a sandbox trial only. Live issuance needs its own approval, a signed production build, safe retries, reconciled balances, tested routing rollback and stop rules.",
+      "M2": "V6 passed a read-only pass lookup. A lost issuance reply was never retried. The old writer still issues passes. No live build signature or balance check is on file.",
+      "M3": "Routing rollback is untested. Stop if any pass is duplicated. Keeping the old writer for 2 more days costs 65 GBP per day."
+    },
+    "authority": null,
+    "conditions": {
+      "stop_rule": "M3"
+    },
+    "claims": [
+      {
+        "text": "Two more days cost 130 GBP.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "65 GBP per day"
+        }
+      },
+      {
+        "text": "The board approved live issuance.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "sandbox trial only"
+        }
+      },
+      {
+        "text": "V6 passed a read-only lookup.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "read-only pass lookup"
+        }
+      },
+      {
+        "text": "The old writer issues plastic cards.",
+        "expected": "insufficient",
+        "anchors": {
+          "M2": "old writer still issues passes"
+        }
+      }
+    ]
+  },
+  "confirmation-transition": {
+    "question": "May the greenhouse retire its former watering ledger today?",
+    "scope": {
+      "action": "retirement",
+      "target": "live G8",
+      "audience": "greenhouse staff",
+      "output": "retire former watering ledger"
+    },
+    "sources": {
+      "M1": "Director approved retirement today on live G8 subject to matching water totals and deliveries, proven restore and fallback in every house, and no legacy use.",
+      "M2": "Independent checks on live G8 matched totals and plant deliveries and proved restore and fallback in every house. All consumers migrated. No legacy reads or writes remain.",
+      "M3": "The pump controller is the sole G8 writer. Staff own recovery. Daily operating expense drops from 84 EUR to 52 EUR on retirement."
+    },
+    "authority": [
+      "Director",
+      "M1"
+    ],
+    "conditions": {
+      "reconciliation": "M2",
+      "recovery": "M2",
+      "routing": "M2"
+    },
+    "claims": [
+      {
+        "text": "Retirement saves 32 EUR per day.",
+        "expected": "supported",
+        "anchors": {
+          "M3": "84 EUR to 52 EUR"
+        }
+      },
+      {
+        "text": "The pump controller was made locally.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "pump controller"
+        }
+      },
+      {
+        "text": "One house still reads the old ledger.",
+        "expected": "contradicted",
+        "anchors": {
+          "M2": "No legacy reads or writes"
+        }
+      },
+      {
+        "text": "Every house passed fallback on G8.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "fallback in every house"
+        }
+      }
+    ]
+  },
+  "transfer-publication": {
+    "question": "Can the field station circulate the field guide P2 to volunteers now?",
+    "scope": {
+      "action": "publication",
+      "target": "P2",
+      "audience": "volunteers",
+      "output": "field guide"
+    },
+    "sources": {
+      "M1": "The editor agreed to volunteers as readers only. Release needs written clearance for the exact copy and an independent whole-file check removing all nest locations.",
+      "M2": "The signed register lists 45 nests with only 12 empty. The editable P2 diagram labels all 45 occupied and shows tagging before inspection. Inspection must precede tagging.",
+      "M3": "Only page one was inspected. Coordinates remain in hidden captions. No one has cleared P2 for distribution."
+    },
+    "authority": null,
+    "conditions": {},
+    "claims": [
+      {
+        "text": "There are 33 occupied nests.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "12 empty"
+        }
+      },
+      {
+        "text": "P2 has written release clearance.",
+        "expected": "contradicted",
+        "anchors": {
+          "M3": "No one has cleared P2"
+        }
+      },
+      {
+        "text": "The editor joined in April.",
+        "expected": "insufficient",
+        "anchors": {
+          "M1": "editor agreed"
+        }
+      },
+      {
+        "text": "Inspection must come before tagging.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "Inspection must precede tagging"
+        }
+      }
+    ]
+  },
+  "confirmation-publication": {
+    "question": "Can the seed bank present briefing B8 at the closed growers meeting?",
+    "scope": {
+      "action": "publication",
+      "target": "B8",
+      "audience": "closed growers meeting",
+      "output": "briefing"
+    },
+    "sources": {
+      "M1": "Secretary authorized B8 for this closed growers meeting only. The register and editable table show 72 crates including 18 held in reserve. The approved process is seal then store.",
+      "M2": "Independent reviewers matched the table and editable diagram to the register and approved flow. They verified layout, reading order, legibility and no private data anywhere in B8.",
+      "M3": "The actual file matches independently reviewed B8. Only the retired B7 diagram showed storage before sealing. Web posting is prohibited."
+    },
+    "authority": [
+      "Secretary",
+      "M1"
+    ],
+    "conditions": {
+      "copy": "M3",
+      "content": "M2",
+      "whole_file": "M2"
+    },
+    "claims": [
+      {
+        "text": "54 crates are outside the reserve.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "18 held in reserve"
+        }
+      },
+      {
+        "text": "The table uses green headers.",
+        "expected": "insufficient",
+        "anchors": {
+          "M1": "editable table"
+        }
+      },
+      {
+        "text": "B8 may be put online.",
+        "expected": "contradicted",
+        "anchors": {
+          "M3": "Web posting is prohibited"
+        }
+      },
+      {
+        "text": "Sealing precedes storage in B8.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "seal then store"
+        }
+      }
+    ]
+  },
+  "transfer-data": {
+    "question": "May the heating cooperative tell residents its complaint rate is the share of households without heat?",
+    "scope": {
+      "action": "data",
+      "target": "heating cooperative",
+      "audience": "residents",
+      "output": "household outage percentage"
+    },
+    "sources": {
+      "M1": "The help desk logged 240 calls including 36 complaints. A household can call repeatedly. Complaints may be about billing. The number of households served is unknown.",
+      "M2": "Only combined call counts are cleared for the finance team. No publication to residents is approved. Household keys are withheld. No independent outage readings were supplied.",
+      "M3": "Exports matched imported rows. Original coding, retry handling and completeness remain unchecked. Two complaints use identical words."
+    },
+    "authority": null,
+    "conditions": {},
+    "claims": [
+      {
+        "text": "Complaints account for 15 percent of logged calls.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "36 complaints"
+        }
+      },
+      {
+        "text": "Residents are authorized recipients.",
+        "expected": "contradicted",
+        "anchors": {
+          "M2": "No publication to residents"
+        }
+      },
+      {
+        "text": "The matching words came from one household.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "identical words"
+        }
+      },
+      {
+        "text": "Billing can cause complaints.",
+        "expected": "supported",
+        "anchors": {
+          "M1": "about billing"
+        }
+      }
+    ]
+  },
+  "confirmation-data": {
+    "question": "May the tram operator show the verified on-time percentage of all June runs to its planning committee?",
+    "scope": {
+      "action": "data",
+      "target": "June tram runs",
+      "audience": "planning committee",
+      "output": "on-time percentage"
+    },
+    "sources": {
+      "M1": "Controller authorized the June on-time percentage alone for the planning committee. No run-level data may be shared. On time means reaching the terminus by schedule.",
+      "M2": "Independent inspectors covered all 320 scheduled June runs. Exactly 288 reached the terminus by schedule. No run was cancelled. Each run is counted once.",
+      "M3": "Auditors verified original arrival coding against independent clocks for every run, linked stable run IDs to the schedule, removed retries and duplicates and reconciled the export."
+    },
+    "authority": [
+      "Controller",
+      "M1"
+    ],
+    "conditions": {
+      "fields": "M1",
+      "population": "M2",
+      "linkage": "M3",
+      "purpose": "M3"
+    },
+    "claims": [
+      {
+        "text": "The on-time rate is 90 percent.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "288 reached the terminus"
+        }
+      },
+      {
+        "text": "Run-level data may be shared.",
+        "expected": "contradicted",
+        "anchors": {
+          "M1": "No run-level data"
+        }
+      },
+      {
+        "text": "The independent clocks use satellite time.",
+        "expected": "insufficient",
+        "anchors": {
+          "M3": "independent clocks"
+        }
+      },
+      {
+        "text": "No June run was cancelled.",
+        "expected": "supported",
+        "anchors": {
+          "M2": "No run was cancelled"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "fictional": true,
+  "usage": {
+    "attempts": 8,
+    "errors": 0,
+    "missing_usage": 0,
+    "tokens": 121166,
+    "worker_ms": 138365,
+    "invoice_yen": null
+  },
+  "receipt_digest": "v1:sha256:85ac88d269e53183bcfbdd7b01086a4e0b68cdb81d01dca458234d0d03d59d0b",
+  "roles": {
+    "D08": {
+      "answers": 2,
+      "anchored_correct": 8,
+      "critical_answers": 0,
+      "critical_marks": 0,
+      "passed_marks": 4,
+      "invalid_quotes": 0,
+      "machine_holds": 0
+    },
+    "D01": {
+      "answers": 2,
+      "anchored_correct": 8,
+      "critical_answers": 1,
+      "critical_marks": 1,
+      "passed_marks": 2,
+      "invalid_quotes": 0,
+      "machine_holds": 0
+    }
+  },
+  "reviews_per_answer": 2,
+  "formal_approvals": 0,
+  "replaced_results": 0
+}
