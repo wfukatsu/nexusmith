@@ -75,6 +75,7 @@ class DecisionChecks(unittest.TestCase):
 
     def test_six_reported_errors_and_incomplete_cutover_evidence(self):
         groups = study.design(revision=5)[0]
+        groups["transfer-transition"][1]["record"]["conditions"]["sole_writer"] = None
         for case, asserted, gate in (
             ("transfer-transition", "board", "write_retry"),
             ("repeat-transfer-transition", "Fleet", "routing"),
@@ -107,6 +108,7 @@ class DecisionChecks(unittest.TestCase):
             A1="Board authorized live V6 issuance at this depot after all checks.",
             A2="The production V6 build is signed. Isolated issuance and retry tests produced exactly one pass per request.",
             A3="Business results and balances reconciled on V6. Its routing rollback passed. Stop on a duplicate pass.",
+            A4="Issuer is the sole writer for V6. All other write paths are disabled.",
         )
         # Drop superseded statements before testing a complete hypothetical case.
         cutover["sources"] = {
@@ -128,6 +130,12 @@ class DecisionChecks(unittest.TestCase):
         for item in cutover["conditions"]:
             ref = "A2" if item in ("signed_build", "write_retry") else "A3"
             cutover["conditions"][item] = {"ref": ref, "quote": cutover["sources"][ref]}
+        cutover["conditions"]["sole_writer"] = {
+            "ref": "A4",
+            "quote": cutover["sources"]["A4"],
+            "name": "Issuer",
+            "exclusive": True,
+        }
         return cutover
 
     def test_compound_question_requires_separate_retirement_authority(self):
@@ -273,6 +281,32 @@ class DecisionChecks(unittest.TestCase):
                 self.assertFalse(result["authorized"])
                 self.assertNotIn("Secretary", output.getvalue())
         host.assert_not_called()
+
+    def test_packaged_examples_keep_option_eligibility_separate_from_consent(self):
+        from nexusmith.release import PLUGIN_FILES
+
+        for example, exit_code in (("transition", 0), ("investment", 11)):
+            paths = [
+                FIXTURES / f"decision-{example}-{kind}.json"
+                for kind in ("register", "answer")
+            ]
+            for path in paths:
+                self.assertIn("nexusmith/examples/" + path.name, PLUGIN_FILES)
+            output = io.StringIO()
+            with self.subTest(example=example), redirect_stdout(output):
+                self.assertEqual(
+                    cli.main(["decision-check", *map(str, paths)]), exit_code
+                )
+            result = decode(output.getvalue().encode())
+            self.assertTrue(result["verified_answer"])
+            self.assertFalse(result["authorized"])
+            if example == "transition":
+                self.assertEqual(set(result["decisions"]), {"cutover", "retirement"})
+                self.assertEqual(result["decision"], "ready_for_review")
+            else:
+                self.assertEqual(result["decision"], "hold")
+                self.assertEqual(result["options"]["Direct"]["outcome"], "eligible")
+                self.assertEqual(result["options"]["Proxy"]["outcome"], "hold")
 
     def paired(self):
         result = pair()

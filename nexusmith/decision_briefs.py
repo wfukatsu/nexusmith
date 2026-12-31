@@ -281,6 +281,49 @@ def evidence_guide(role, decision):
     )
 
 
+REVISION_SIX = {
+    "retirement": (
+        "Give two distinct decisions when both are requested. Explicitly name separate "
+        "production cutover consent and retirement consent in the handoff. Neither can stand "
+        "in for the other. Before ANY move require proof of exactly one named authoritative "
+        "writer for the target, with every competing write route excluded. Two stores could "
+        "each apply the same request once. Test lost replies, retries and recovery in isolation "
+        "and reconcile effects across both paths. Preserve the full cutover and exit conditions."
+    ),
+    "publication": (
+        "Use the exact source-backed labels, units and flow endpoints. Distinguish current and "
+        "superseded versions. Cite the review scope and say whether the actual copy matches. "
+        "Keep any remedy conditional on fresh permission and whole-file verification. "
+        "Do not demand a new review for an already verified unchanged version."
+    ),
+    "data": (
+        "Separate release of the requested statistic from evaluation of each investment. "
+        "For every option require the accuracy AND coverage floors AND the cost ceiling on "
+        "the same scope and period. Missing evidence holds only the affected path. "
+        "Apply common failures only to options that share the failed prerequisite. "
+        "Preserve an independent direct measure without a proxy join. Eligibility grants "
+        "neither funding nor publication. Preserve the requested outcome's unit."
+    ),
+}
+
+
+def scoped_guide(role, decision):
+    base = evidence_guide(role, decision)
+    require(role != "I02", "INVALID_DECISION_ROLE")
+    extra = {
+        "D01": " Define a shared independent test set, an owner and explicit accuracy, coverage and cost acceptance rules at every investment decision. A cheaper but less accurate option must not pass. Preserve no investment.",
+        "D08": " In the handoff, block cutover until the single authoritative writer is proven. State each consent in its own sentence. Never authorize migration based on read evidence.",
+        "D13": " Compare trust and known blind spots for the present record, an independent log and an unverified ledger candidate. Do not assert untested vendor capabilities.",
+        "D04": " Challenge proxy validity even when totals match and require authorized validation at the correct unit. Give an independent stop condition for each inference.",
+    }
+    return dict(
+        base,
+        id=base["id"].removesuffix("-5") + "-6",
+        procedure=base["procedure"] + " " + REVISION_SIX[decision],
+        check=base["check"] + extra.get(role, ""),
+    )
+
+
 def decision_guide(role, decision, revision=2):
     require(
         isinstance(decision, str) and role in DUTIES.get(decision, {}),
@@ -316,6 +359,16 @@ def decision_guide(role, decision, revision=2):
 # Only reviewed definitions can be selected in project briefs. Bind all fields,
 # including inherited checks, to the exact definition that was measured.
 PROJECT_GUIDES = {
+    "C01": (
+        "publication",
+        6,
+        "v1:sha256:14318d2c2903a9f6679cd8f4c59c4357781d5ed43600e5088a4b7c46c00b644f",
+    ),
+    "C04": (
+        "publication",
+        6,
+        "v1:sha256:189c3ca63d552c6377e68f88fa4c5d4bc05fda8bba41b801c2778fb93de35923",
+    ),
     "I02": (
         "retirement",
         5,
@@ -337,7 +390,9 @@ PROJECT_GUIDES = {
 def project_guides():
     guides = {}
     for role, (decision, revision, fingerprint) in PROJECT_GUIDES.items():
-        if revision == 5:
+        if revision == 6:
+            guide = scoped_guide(role, decision)
+        elif revision == 5:
             guide = evidence_guide(role, decision)
         elif revision == 4:
             guide = retest_guide(role, decision)

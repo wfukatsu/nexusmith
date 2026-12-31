@@ -67,6 +67,7 @@ case_dir="$(mktemp -d)/maintenance"
 | 文書 | 読みどころ |
 |---|---|
 | [専門家の回答をAIで判定する](./reports/ai-judging-20261230/implementation.md) | [判定コマンドの使い方](./docs/quality.md)、[調査](./reports/ai-judging-20261230/README.md)、架空6案件・新旧94組の[比較画面](./reports/ai-judging-20261230/compare.html)、計算違いと検討漏れを含む実モデル試験 |
+| [切替・停止の個別承認、投資案の検査と13役の再評価](./reports/decision-scoped-20261231/README.md) | 未使用の架空6案件の52組で合格候補が26件から41件に増加。編集担当C01と図解担当C04の[手順を案件ごとに選択](./docs/quality.md#案件で検証済みの判断手順を指定する)できる |
 | [判断の前提・承認範囲・引用の検査と14役の再評価](./reports/decision-evidence-20261231/README.md) | 未使用の架空6案件で合格候補が20件から28件に増加。全社アーキテクチャ担当（I02）の手順を追加。[手元での根拠検査](./docs/quality.md#判断の前提と引用を手元で検査する) |
 | [保留14役の再検証と旧案件の追試](./reports/decision-retest-20261231/README.md) | 第4版で架空6案件の56組と前回の22回答を別々に検証。重大指摘と項目別の低下が残り、この版の登録は保留 |
 | [専門家16役の再検証と旧システム停止の判定手順](./reports/decision-followup-20261231/README.md) | 新しい架空6案件・64組を比較。IT資産管理とITガバナンスの2役で[案件ごとに手順を選択](./docs/quality.md#案件で検証済みの判断手順を指定する)できる |

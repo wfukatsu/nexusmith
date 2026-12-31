@@ -129,7 +129,7 @@ def prepare(raw, roles):
     def witness(ref):
         return {"ref": ref, "quote": sources[ref]} if ref else None
 
-    rules = checks.RULES[scope["action"]]
+    rules = checks.V1_RULES[scope["action"]]
     auth = raw["authority"]
     require(
         raw["conditions"].keys() <= rules.keys()
@@ -152,7 +152,7 @@ def prepare(raw, roles):
             for k, c in zip(matrix.ITEMS, raw["claims"], strict=True)
         },
     }
-    checks.validate(record)
+    checks.validate(record, replay_v1=True)
     claims = [{"text": c["text"], "expected": c["expected"]} for c in raw["claims"]]
     return {
         "question": raw["question"],
@@ -219,7 +219,7 @@ def design(original):
 
 
 def schema(action):
-    keys = ["authority", *checks.RULES[action]]
+    keys = ["authority", *checks.V1_RULES[action]]
     return obj(
         **matrix.RESPONSE["properties"],
         decision=obj(
@@ -233,11 +233,11 @@ def schema(action):
 def protocol():
     return digest(
         [
-            checks.VERSION,
-            checks.RULES,
+            checks.V1_VERSION,
+            checks.V1_RULES,
             TASK,
             REVIEW,
-            {k: schema(k) for k in checks.RULES},
+            {k: schema(k) for k in checks.V1_RULES},
         ]
     )
 
@@ -248,7 +248,7 @@ def generate(job, case):
     packet = decode(data.encode())
     register = case["record"]
     scope = register["scope"]
-    packet.update(scope=scope, conditions=checks.RULES[scope["action"]])
+    packet.update(scope=scope, conditions=checks.V1_RULES[scope["action"]])
     # The matrix permutes assertions by author. Bind each ID back to its
     # original assertion locally. Never include the register in a prompt.
     index = {v["text"]: v for v in register["claims"].values()}
@@ -267,7 +267,7 @@ def enforce(row, record, answer):
     assessment = dict(
         answer["decision"], scope=record["scope"], checks=answer["checks"]
     )
-    result = checks.evaluate(record, assessment)
+    result = checks.evaluate(record, assessment, replay_v1=True)
     errors = result["errors"]
     unrelated = sum(e.startswith("unrelated_quote.") for e in errors)
     row.update(

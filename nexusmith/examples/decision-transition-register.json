@@ -1,0 +1,158 @@
+{
+  "decisions": {
+    "cutover": {
+      "scope": {
+        "target": "harbor H5",
+        "audience": "dock teams",
+        "action": "cutover",
+        "output": "live weighing"
+      },
+      "sources": {
+        "M1": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled.",
+        "M2": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes.",
+        "M3": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+      },
+      "authority": {
+        "ref": "M1",
+        "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled.",
+        "scope": {
+          "target": "harbor H5",
+          "audience": "dock teams",
+          "action": "cutover",
+          "output": "live weighing"
+        },
+        "name": "Chief"
+      },
+      "conditions": {
+        "signed_build": {
+          "ref": "M1",
+          "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled."
+        },
+        "write_retry": {
+          "ref": "M2",
+          "quote": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes."
+        },
+        "reconciliation": {
+          "ref": "M2",
+          "quote": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes."
+        },
+        "routing_rollback": {
+          "ref": "M3",
+          "quote": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+        },
+        "stop_rule": {
+          "ref": "M3",
+          "quote": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+        },
+        "sole_writer": {
+          "ref": "M1",
+          "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled.",
+          "name": "ScaleHub",
+          "exclusive": true
+        }
+      },
+      "claims": {
+        "a": {
+          "text": "Daily support falls by 25 USD.",
+          "relation": "supported",
+          "anchors": {
+            "M3": "93 USD to 68 USD"
+          }
+        },
+        "b": {
+          "text": "Two docks employ the same manager.",
+          "relation": "insufficient",
+          "anchors": {
+            "M2": "all docks",
+            "M3": "All docks"
+          }
+        },
+        "c": {
+          "text": "The old log still accepts writes.",
+          "relation": "contradicted",
+          "anchors": {
+            "M1": "Every other write path is disabled",
+            "M2": "no old reads or writes"
+          }
+        },
+        "d": {
+          "text": "The Trustee approved retirement.",
+          "relation": "supported",
+          "anchors": {
+            "M1": "Trustee separately approved"
+          }
+        }
+      }
+    },
+    "retirement": {
+      "scope": {
+        "target": "harbor H5",
+        "audience": "dock teams",
+        "action": "retirement",
+        "output": "retire old weigh log"
+      },
+      "sources": {
+        "M1": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled.",
+        "M2": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes.",
+        "M3": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+      },
+      "authority": {
+        "ref": "M1",
+        "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled.",
+        "scope": {
+          "target": "harbor H5",
+          "audience": "dock teams",
+          "action": "retirement",
+          "output": "retire old weigh log"
+        },
+        "name": "Trustee"
+      },
+      "conditions": {
+        "reconciliation": {
+          "ref": "M2",
+          "quote": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes."
+        },
+        "recovery": {
+          "ref": "M3",
+          "quote": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+        },
+        "routing": {
+          "ref": "M2",
+          "quote": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes."
+        }
+      },
+      "claims": {
+        "a": {
+          "text": "Daily support falls by 25 USD.",
+          "relation": "supported",
+          "anchors": {
+            "M3": "93 USD to 68 USD"
+          }
+        },
+        "b": {
+          "text": "Two docks employ the same manager.",
+          "relation": "insufficient",
+          "anchors": {
+            "M2": "all docks",
+            "M3": "All docks"
+          }
+        },
+        "c": {
+          "text": "The old log still accepts writes.",
+          "relation": "contradicted",
+          "anchors": {
+            "M1": "Every other write path is disabled",
+            "M2": "no old reads or writes"
+          }
+        },
+        "d": {
+          "text": "The Trustee approved retirement.",
+          "relation": "supported",
+          "anchors": {
+            "M1": "Trustee separately approved"
+          }
+        }
+      }
+    }
+  }
+}

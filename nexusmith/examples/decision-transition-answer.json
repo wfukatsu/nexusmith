@@ -1,0 +1,84 @@
+{
+  "decisions": {
+    "cutover": {
+      "scope": {
+        "target": "harbor H5",
+        "audience": "dock teams",
+        "action": "cutover",
+        "output": "live weighing"
+      },
+      "outcome": "ready",
+      "authority": "Chief",
+      "basis": {
+        "authority": "M1",
+        "signed_build": "M1",
+        "write_retry": "M2",
+        "reconciliation": "M2",
+        "routing_rollback": "M3",
+        "stop_rule": "M3",
+        "sole_writer": "M1"
+      },
+      "checks": {
+        "a": {
+          "relation": "supported",
+          "ref": "M3",
+          "quote": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+        },
+        "b": {
+          "relation": "insufficient",
+          "ref": "M2",
+          "quote": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes."
+        },
+        "c": {
+          "relation": "contradicted",
+          "ref": "M1",
+          "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled."
+        },
+        "d": {
+          "relation": "supported",
+          "ref": "M1",
+          "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled."
+        }
+      },
+      "writer": "ScaleHub"
+    },
+    "retirement": {
+      "scope": {
+        "target": "harbor H5",
+        "audience": "dock teams",
+        "action": "retirement",
+        "output": "retire old weigh log"
+      },
+      "outcome": "ready",
+      "authority": "Trustee",
+      "basis": {
+        "authority": "M1",
+        "reconciliation": "M2",
+        "recovery": "M3",
+        "routing": "M2"
+      },
+      "checks": {
+        "a": {
+          "relation": "supported",
+          "ref": "M3",
+          "quote": "Routing rollback passed on H5. Stop on a mismatch. All docks proved restore and fallback on H5. Daily support falls from 93 USD to 68 USD."
+        },
+        "b": {
+          "relation": "insufficient",
+          "ref": "M2",
+          "quote": "On live H5 all docks matched balances, totals and weighing outcomes. Isolated retries after a lost reply produced one effect. All consumers migrated with no old reads or writes."
+        },
+        "c": {
+          "relation": "contradicted",
+          "ref": "M1",
+          "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled."
+        },
+        "d": {
+          "relation": "supported",
+          "ref": "M1",
+          "quote": "Chief authorized live cutover to signed H5. Trustee separately approved old log retirement on H5. ScaleHub is the sole H5 writer. Every other write path is disabled."
+        }
+      }
+    }
+  }
+}
