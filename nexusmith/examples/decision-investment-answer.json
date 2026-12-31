@@ -6,6 +6,18 @@
     "output": "building leak percentage"
   },
   "outcome": "hold",
+  "handoff": {
+    "selection": "unverified",
+    "spending": "unverified",
+    "cost_comparison": "comparable",
+    "permission": "unverified",
+    "measurement": "unverified",
+    "release": "hold",
+    "option_review": {
+      "Proxy": "hold",
+      "Direct": "eligible"
+    }
+  },
   "authority": "unverified",
   "basis": {
     "authority": "unverified",

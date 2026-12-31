@@ -324,6 +324,125 @@ def scoped_guide(role, decision):
     )
 
 
+HANDOFF_CHECKS = {
+    "I01": (
+        "Name the business capability at risk, the actual dependency, a concrete continuity "
+        "fallback and proposed operator. Test it in isolation with an observable pass rule. "
+        "Link success and failure to the next investment choice and a proposed cost owner. "
+        "Distinguish actual exposure from spending authority."
+    ),
+    "I03": (
+        "Give ordered milestones, evidence owners, a proposed staffing manager and a "
+        "separate budget owner. Include capacity needs, prerequisites for scheduling, a "
+        "stop or reschedule trigger and the conditional cost of delay for the documented "
+        "period. Do not extrapolate dates or budgets."
+    ),
+    "C02": (
+        "Write the opening decision headline. List the editable slide text, table or chart "
+        "and arrow endpoints with original references. Account for recorded layout, "
+        "legibility and order checks. Explain how clipping on the intended display could "
+        "change a decision and test for it. State which hidden content must be removed."
+    ),
+    "C03": (
+        "Give exact retained or replacement wording and its source. Preserve the private "
+        "editable master, history and notes. Specify removal of prohibited details and "
+        "comparison with the master. Report existing full-file results. Test a distinct "
+        "failure in the rendered copy and say what would reopen review."
+    ),
+    "Q01": (
+        "Make the strongest practical case for the opposite decision, including its benefit, "
+        "why it loses on the record, a residual risk, and a specific independent result "
+        "that would reverse the verdict. Omit probe labels and immaterial unknowns."
+    ),
+    "Q04": (
+        "Compare the named source, editable file and rendered copy by exact figure, label, "
+        "units and arrow direction. Distinguish supplied formats from proposed comparisons. "
+        "Assess layout, clipping, reading order, editability and confidentiality. Propose "
+        "an independent test on the intended display even if the file is unchanged."
+    ),
+    "D04": (
+        "Name the permitted entity key, group and period for each inference. Address retries, "
+        "missingness, selection bias, denominator coverage and independent measurement. "
+        "If identifiers are withheld use authorized aggregate tests or hold only that path. "
+        "Specify what would refute the current rate. Check if quotes include retries, "
+        "manual fallback and corrections before funding, separately from the stated screen."
+    ),
+    "D13": (
+        "Identify the earliest evidenced record and where trust is still an assumption. "
+        "Compare current history, a simple independent log and ScalarDL as an unverified "
+        "candidate without assuming product capabilities. Propose an independent audit "
+        "owner and three controls with expected results: replay an approved correction, "
+        "detect a later unauthorized deletion in a test copy and catch an initially wrong "
+        "entry by comparison with real-world evidence."
+    ),
+    "D08": (
+        "Give named proposed verification owners for conversion, single-writer routing, "
+        "all-site balances, business outcomes and recovery. Keep SQL conversion, balance "
+        "matching and end-to-end effects separate. Trace a lost reply through both stores, "
+        "retry, rollback and restore in isolation. Require one effect and one named writer. "
+        "In each separate handoff sentence identify the exact authority or say unknown. "
+        "List any missing signature, retry test, reconciliation or fallback explicitly. "
+        "Do not name a trial sponsor as the required production decision maker."
+    ),
+    "D01": (
+        "Start with business value and observed maturity. Propose a short roadmap with "
+        "accountable operating, measurement and cost owners and measurable gates per stage. "
+        "Run distinct, parallel branches: current process, independent direct source and "
+        "proposal on one authorized, independently labelled sample and period. A failed join "
+        "only stops options that require it. Direct observation proceeds to its own tests. "
+        "For each path require accuracy and coverage minima and a cost maximum at every "
+        "investment gate. Propose setting missing limits before testing. Keep no investment "
+        "and measure its cost. Never rank unknown prices, even in a counterexample. "
+        "Distinguish product selection, spending approval and publication in the handoff. "
+        "Never infer a cap on unobserved outcomes from reports."
+    ),
+    "D03": (
+        "Separate the data owner's accountability for validation from the evidenced release "
+        "authority. Propose an operator for access, location, retention, policy and audit. "
+        "Propose S04 consultation on access and audit and B07 on terms and regulation. "
+        "Consultation status is unknown unless recorded. Give a source or purpose error "
+        "that could survive the reported checks and a genuinely independent check. "
+        "In the last field explicitly keep BOTH measurement validity at the requested unit "
+        "AND scoped approval as release gates, even when one is already satisfied."
+    ),
+}
+
+
+def handoff_guide(role, decision):
+    require(role in HANDOFF_CHECKS, "INVALID_DECISION_ROLE")
+    base = scoped_guide(role, decision)
+    return dict(
+        base,
+        id=base["id"].removesuffix("-6") + "-7",
+        procedure=base["procedure"] + " " + HANDOFF_PROCEDURES[decision],
+        check=HANDOFF_CHECKS[role],
+    )
+
+
+HANDOFF_PROCEDURES = {
+    "publication": (
+        "Report the evidence for this exact copy including completed whole-file checks. "
+        "Use a new counterexample that could affect this decision even if the file was "
+        "unchanged or a visible defect corrected. Specify the observable result of an "
+        "independent test and its consequence. Do not turn incidental probes into work."
+    ),
+    "retirement": (
+        "Separate observed blockers (such as a remaining reader) from absent evidence in "
+        "the finding, even if both map to unverified. A defined stop rule is not a tested "
+        "stop. Never describe an unsigned or unconfirmed build as signed. Propose who "
+        "collects each proof and rechecks after a version change. Test the present decision "
+        "against a concrete failure without portraying it as an incident."
+    ),
+    "data": (
+        "End with two independent conclusions. Release needs a valid denominator, linkage, "
+        "deduplication, independent outcome validation AND documented authority for these "
+        "fields and recipients. Eligibility for each pilot depends on its own evidence only. "
+        "If a price is missing give no relative price claim. Product selection cannot confer "
+        "spending authority. Name only evidenced decision makers and flag unknown mandates."
+    ),
+}
+
+
 def decision_guide(role, decision, revision=2):
     require(
         isinstance(decision, str) and role in DUTIES.get(decision, {}),

@@ -56,6 +56,10 @@ nexusmith decision-check nexusmith/examples/decision-transition-register.json ne
 
 特定できなかった場合や他経路が残る場合は、台帳で `sole_writer` を `null` にし、回答の `writer` と `basis.sole_writer` をともに `unverified` にします。切替を承認する人と書き込む主体は別の項目です。停止についても専用の承認が必要です。第1版の切替台帳を使う場合は、書き込み元の証跡を追加して再検査してください。第5版の試験記録の再現には当時の条件を使います。
 
+承認を求める相手が決まっているときは、第2版の切替・停止台帳に `required_approver` を追加できます。値には `name`、`ref`、`quote` と台帳と同じ `scope` を入れます。回答には `required_approver` に相手の原文表記、`basis.required_approver` に原典IDを記入します。この項目は任意です。
+
+たとえば「停止には理事会の承認が必要」と「理事会は予行演習を承認した」だけが確認できる場合、本番停止の台帳では `authority` を `null`、回答の `authority` と `basis.authority` を `unverified` として保留します。本番停止の承認を得た後は、同じ相手が同じ範囲の行為を承認した記述を `authority` に登録します。承認要件と取得済みの承認に同じ引用や一方を含む引用は使えません。原文が実際に本番停止の許可を示すかは確認者も照合してください。
+
 ### 指標の公表と投資案の検討を分ける
 
 ```sh
@@ -80,6 +84,44 @@ Scan: accuracy 99%, coverage 100%, cost unknown.
 ```
 
 回答では各案の3項目を `pass`、`fail`、`unverified` で示し、すべてが合格した案だけを `outcome: eligible` とします。1項目でも不足した案は `hold` です。この例では公表が保留なので終了コードは11ですが、直接観測は `options.Direct.outcome` で検討可能と分かります。投資の実行や社外公開を認める処理はありません。
+
+### 指標の公開条件と投資の判断を引き継ぐ
+
+上の例では `decision-check` の出力に `review_note` が含まれます。検査に合格した台帳と判定から、確認者に渡す英文を生成します。各案の精度、網羅率、金額と単位を検証済みの原文から転記し、案ごとの出典IDと共通基準の出典IDを付けます。価格が不明な場合は原文の `cost unknown` を残します。
+
+この例では、建物単位の水漏れの割合は公表を保留します。月額40米ドルの通報案は精度不足で保留し、月額80米ドルの直接観測案だけを次の検討に進めます。案の選定と支出の決裁はどちらも権限未確認です。
+
+指標公開の台帳でこの検査を有効にするには、最上位に `mandates` を置きます。選定権限は `selection`、支出を承認できる権限は `spending` に記録します。未確認の欄は `null` とします。既存の台帳で `mandates` を省いた場合は従来どおりに検査し、引き継ぎ文は生成しません。
+
+例えば、対象の `scope.target` が `Samples` で、原典に選定者だけが明記されている場合は次のようにします。
+
+```json
+{
+  "mandates": {
+    "selection": {
+      "name": "Buyer",
+      "ref": "M1",
+      "quote": "Buyer may select for Samples."
+    },
+    "spending": null
+  }
+}
+```
+
+引用は原典の独立した一文で、選定は `Buyer may select for Samples.`、支出は `CFO may approve spending for Samples.` の形式です。人名・役職と対象を原文のまま指定します。権限を記した原典と、指標の公開を許可する原典は別々に確認してください。原文にこの形式の明記がなければ未確認として扱います。自由文を都合よく書き換えて引用することはできません。
+
+回答には次の項目を `handoff` にまとめます。
+
+| 項目 | 照合する内容 |
+|---|---|
+| `selection`、`spending` | 台帳と一致する権限者の表記。確認できないものはそれぞれ `unverified` |
+| `cost_comparison` | 同じ費用単位で比較する案が2件以上あり、全案の費用が判明したときだけ `comparable`。それ以外は `unverified` |
+| `option_review` | 投資案がある場合に限り、各案のIDと `eligible` または `hold` を対応付ける。費用不明の案があっても、別の案の適格性は個別に判定する |
+| `permission` | 公開の承認と対象の項目・受取人の許可がそろえば `verified`。それ以外は `unverified` |
+| `measurement` | 母集団と単位、対応付けと重複排除、目的に照らした独立検証がそろえば `verified`。それ以外は `unverified` |
+| `release` | `permission` と `measurement` がともに `verified` の場合のみ `review_only`。それ以外は `hold` |
+
+正しく保留と答えた場合にも、保留の理由を含む引き継ぎ文が生成されます。台帳と回答が食い違うときは生成しません。複数判断をまとめたときは、全回答の照合に成功した場合に限り `decisions.data.review_note` から読めます。`judge` は権限の原典IDが参照に含まれていることを検査し、自由記述でも同じ条件を維持しているかを採点者に確認させます。機械照合だけで自由記述全体の正しさを保証することはできません。
 
 ### 事前に複数の引用候補を登録する
 

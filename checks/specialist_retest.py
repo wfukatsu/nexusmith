@@ -10,6 +10,7 @@ from pathlib import Path
 from checks import specialist_improvement as loop
 from nexusmith.brief import Problem, decode, digest, require
 from tests import decision_study as study
+from tests.decision_handoff import REPEATS as HANDOFF_REPEATS
 from tests.decision_retest import REPEATS
 from tests.decision_scoped import REPEATS as SCOPED_REPEATS
 from tests.decision_scoped import enforce as enforce_scoped
@@ -33,6 +34,8 @@ def evidence_counts(samples):
     metrics = METRICS
     if any("writer_errors" in s or "option_errors" in s for s in samples):
         metrics += ("writer_errors", "option_errors")
+    if any("handoff_errors" in s for s in samples):
+        metrics += ("handoff_errors",)
     for sample in samples:
         require(
             all(type(sample.get(k)) is int and sample[k] >= 0 for k in metrics),
@@ -88,7 +91,15 @@ def compare_rechecks(previous, current):
     structured = "decision_checks" in current
     previous_rows = {k: v["focused"] for k, v in previous["rows"].items()}
     repeats = STRUCTURED_REPEATS if structured else REPEATS
-    if current.get("study_revision") == 6:
+    handoff = current.get("study_revision") == 7
+    if handoff:
+        repeats = HANDOFF_REPEATS
+        require(
+            previous.get("study_revision") == 6 and structured, "INVALID_PREVIOUS_RUN"
+        )
+        for key, rows in previous["rechecks"].items():
+            previous_rows["prior-" + key] = rows
+    elif current.get("study_revision") == 6:
         repeats = SCOPED_REPEATS
         require("decision_checks" in previous, "INVALID_PREVIOUS_RUN")
         for key, rows in previous["rechecks"].items():
@@ -145,7 +156,12 @@ def compare_rechecks(previous, current):
     if structured:
         for group, fresh in (("previous_fresh", True), ("previous_rechecks", False)):
             subset = {
-                k: v for k, v in matched.items() if k.startswith("transfer-") == fresh
+                k: v
+                for k, v in matched.items()
+                if (
+                    not k.startswith("prior-") if handoff else k.startswith("transfer-")
+                )
+                == fresh
             }
             result[group] = {
                 "pairs": sum(
@@ -192,7 +208,7 @@ def report(previous, current, guides):
             "declines": values["declines"],
             "guide_digest": digest(guides[role]),
         }
-    return {
+    result = {
         "fictional": True,
         "models": current["models"],
         "protocol": current["protocol"],
@@ -214,6 +230,16 @@ def report(previous, current, guides):
         "ai_approved": current["ai_approved"],
         "automatic_changes": assessment["automatic_changes"],
     }
+    if current.get("study_revision") == 7:
+        # A trial alone cannot see changes since the previous matched rechecks.
+        # This is a shortlist for reading the answers, never an approval list.
+        result["review_shortlist"] = sorted(
+            role
+            for role, values in roles.items()
+            if values["status"] == "review_proposal"
+            and role not in repeated["declines"]
+        )
+    return result
 
 
 ALTERNATIVES = {
@@ -281,22 +307,24 @@ def scope_counts(totals, name, arm, records, answer, qualified):
         single_anchor_candidates=int(restricted["candidate"]),
         registered_anchor_candidates=int(actual["candidate"]),
     )
+    if "mandates" in records.get("data", {}):
+        counters["data_handoffs"] += 1
 
 
 def reproduce(earlier, recent, revision=4):
     baseline = decode(loop.baseline.BASELINE.read_bytes())
-    if revision == 6:
-        previous = study.exercise(earlier, revision=5)
+    if revision in (6, 7):
+        previous = study.exercise(earlier, revision=revision - 1)
         counts = {}
         current = study.exercise(
             recent,
-            revision=6,
+            revision=revision,
             inspect_evidence=lambda *args: scope_counts(counts, *args),
         )
         result = report(
-            previous, current, loop.proposals(baseline, revision=6)["proposed"]
+            previous, current, loop.proposals(baseline, revision=revision)["proposed"]
         )
-        result["study_revision"] = 6
+        result["study_revision"] = revision
         result["evidence_protocol"] = current["decision_checks"]
         result["scope_counts"] = counts
         for arm, values in counts.items():
@@ -335,7 +363,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("earlier", type=Path)
     parser.add_argument("recent", type=Path)
-    parser.add_argument("--revision", type=int, choices=(4, 5, 6), default=4)
+    parser.add_argument("--revision", type=int, choices=(4, 5, 6, 7), default=4)
     args = parser.parse_args()
     print(
         json.dumps(

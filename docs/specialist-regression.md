@@ -264,3 +264,51 @@ python -m checks.specialist_retest --revision 6 "$private/evidence" "$private/sc
 予定は生成110回、匿名採点120回、既知の例16回の計246回です。上限には再試行8回分を含めています。最後の比較には第5版と第6版の非公開記録を使います。第5版の記録は当時の検査条件で再現します。
 
 匿名集計の `scope_counts` は、同じ回答と採点票で引用候補だけを変えた場合の差を示します。比較用に原典IDの昇順で先頭の原典を選び、その最初の語句だけに絞ります。事前登録した全候補を使うと、引用の一致が何件増えるかを `more_matching_quotes`、機械検査での保留が何回答減るかを `fewer_machine_holds` に記録します。採点者が保留した回答は引用が一致しても合格候補にはなりません。役の登録には全候補での判定を使い、旧案件の再発や項目ごとの低下も確認します。
+
+## 第7版で引き継ぎ文まで判断条件を確認する
+
+[検証結果と登録判断](../reports/decision-handoff-20261231/README.md) · [匿名集計](../reports/decision-handoff-20261231/summary.json) · [新規6案件の原典と判定条件](../tests/fixtures/decision-handoff.json)
+
+第6版で保留した11役を対象に、同じ案件、役、生成元で通常手順と改訂案を比較します。切替と停止の3役で12組、資料公開の4役で16組、指標公開と投資判断の4役で16組、計44組です。案件ごとの主張とその正解、権限の裏付け、引用の対応表は事前に固定します。生成側には分類すべき主張を渡し、正解や台帳は渡しません。
+
+指標公開では[引き継ぎ内容の照合](./quality.md#指標の公開条件と投資の判断を引き継ぐ)を両条件に追加しました。例えば、公表の許可があっても測定単位が違うときは保留し、一案の価格が不明でも別案が3条件を満たしていれば個別に検討できます。機械照合に合格しても、自由記述でこの判断を覆したり、製品を選定する権限から支出の承認権限を推定したりすれば採点で指摘できます。手元で台帳から生成する `review_note` はモデルの回答や採点票に混ぜません。
+
+第6版で重大指摘のあった回答を含む旧案件の追試は、次の12回答を新規の44組から分けて集計します。
+
+| 第6版での区分 | 第7版の追試キー | 担当 | 回答数 |
+|---|---|---|---:|
+| 新規 | `transfer-data` | D01・D03 | 4 |
+| 新規 | `confirmation-data` | D01 | 2 |
+| 追試 | `prior-transfer-data` | D01 | 2 |
+| 追試 | `prior-transfer-transition`・`prior-stock-transition` | D08 | 4 |
+
+同じ識別名を使った過去の別案件を混同しないよう、前回の追試を参照するときは `prior-` を付けます。D08は旧案件で正確性、根拠、担当範囲の得点が下がったため、重大指摘がなかった回答も再確認します。過去の採点票は書き換えません。
+
+```sh
+python -m checks.specialist_improvement --revision 7 --plan
+python -m checks.specialist_improvement --revision 7 --live "$private/handoff" \
+  --jobs 6 --max-calls 260 --out "$private/handoff-review"
+python -m checks.specialist_improvement --revision 7 --check "$private/handoff" \
+  --out "$private/handoff-replay"
+cmp "$private/handoff-review/review.json" "$private/handoff-replay/review.json"
+python -m checks.specialist_retest --revision 7 "$private/scoped" "$private/handoff" \
+  > "$private/handoff-summary.json"
+```
+
+予定は生成100回、匿名採点136回、既知の例16回の計252回です。上限には再試行8回分を含めます。`--check` と新旧比較では、保存した記録から再計算します。手順の登録には新規4回答が全件合格候補であること、候補数が増えたこと、重大指摘や項目別の低下がないこと、対象の追試にも合格していることが必要です。集計の `review_proposal` だけで登録せず、`rechecks.declines` と実際の回答も確認します。
+
+`review_shortlist` は新規案件の条件を満たし、旧案件の追試で低下した項目がない役を列挙します。対象の原典と回答を照合してから、採用する手順の識別子と内容のハッシュを固定します。候補が空の場合も判定条件を維持します。
+
+### 承認要件と業務継続を追加で調べる
+
+第7版の本試験で指摘された2例を別の保存先で再実行できます。D08は停止に必要な承認者と取得済みの承認を別々に記録します。I03は切替前に、経路の切り戻しと、障害発生中も代替手段で業務を継続できるかを別々に確認します。
+
+```sh
+python -m tests.decision_probe --revision 7 --live "$private/handoff-probe" \
+  > "$private/handoff-probe.json"
+python -m tests.decision_probe --revision 7 --check "$private/handoff-probe" \
+  > "$private/handoff-probe-replay.json"
+cmp "$private/handoff-probe.json" "$private/handoff-probe-replay.json"
+```
+
+この追加試験では生成4回と採点4回の計8回を使います。各回答に対する採点は2票で、同じ案件での修正の確認に限ります。[追加試験の匿名集計](../reports/decision-handoff-20261231/probe.json)は本試験の比較、追試、登録判断から除外します。

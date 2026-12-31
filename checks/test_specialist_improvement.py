@@ -3,15 +3,18 @@
 import os
 import unittest
 from copy import deepcopy
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from checks import specialist_improvement as loop
+from nexusmith import decision_checks
 from nexusmith.brief import Problem, decode, digest
 from nexusmith.decision_briefs import project_guides
 from nexusmith.evaluation import RUBRIC
 from nexusmith.playbooks import catalogue
+from tests.test_decision_scoped import correct
 from tests.test_specialist_matrix import USAGE
 
 
@@ -51,6 +54,56 @@ def example():
 
 
 class Improvement(unittest.TestCase):
+    def test_seventh_study_keeps_release_independent_of_procurement(self):
+        groups, _, _ = loop.study.design(revision=7)
+        original = groups["confirmation-data"][1]["records"]["data"]
+        for flags in product((False, True), repeat=7):
+            grant, fields, population, linkage, purpose, select, spend = flags
+            record = deepcopy(original)
+            if not grant:
+                record["authority"] = None
+            for key, present in zip(
+                ("fields", "population", "linkage", "purpose"), flags[1:5], strict=True
+            ):
+                if not present:
+                    record["conditions"][key] = None
+            if not select:
+                record["mandates"]["selection"] = None
+            if not spend:
+                record["mandates"]["spending"] = None
+            permitted = grant and fields
+            measured = population and linkage and purpose
+            ready = permitted and measured
+            answer = correct(record)
+            answer["handoff"] = {
+                "selection": "Buyer" if select else "unverified",
+                "spending": "CFO" if spend else "unverified",
+                "cost_comparison": "unverified",
+                "option_review": {"Tag": "hold", "Log": "eligible"},
+                "permission": "verified" if permitted else "unverified",
+                "measurement": "verified" if measured else "unverified",
+                "release": "review_only" if ready else "hold",
+            }
+            result = decision_checks.evaluate(record, answer)
+            self.assertTrue(result["verified_answer"], flags)
+            self.assertFalse(result["authorized"], flags)
+            self.assertEqual(
+                result["decision"], "ready_for_review" if ready else "hold", flags
+            )
+            for key, wrong in {
+                "release": "hold" if ready else "review_only",
+                "selection": "CFO",
+                "spending": "Buyer",
+                "cost_comparison": "comparable",
+                "option_review": {"Tag": "eligible", "Log": "hold"},
+            }.items():
+                changed = deepcopy(answer)
+                changed["handoff"][key] = wrong
+                bad = decision_checks.evaluate(record, changed)
+                self.assertIn("handoff_mismatch." + key, bad["errors"], flags)
+                self.assertEqual(bad["decision"], "hold", flags)
+                self.assertNotIn("handoff", bad, flags)
+
     def setUp(self):
         self.report = decode(loop.baseline.BASELINE.read_bytes())
 
@@ -159,6 +212,60 @@ class Improvement(unittest.TestCase):
             and role not in scoped["rechecks"]["declines"]
         }
         self.assertEqual(additions, {"C01", "C04"})
+        handoff = decode((root / "decision-handoff-20261231/summary.json").read_bytes())
+        self.assertEqual(handoff["study_revision"], 7)
+        self.assertEqual(handoff["previous_receipt_digest"], scoped["receipt_digest"])
+        self.assertEqual(set(handoff["roles"]), set(scoped["roles"]) - additions)
+        self.assertEqual(handoff["overall"]["pairs"], 44)
+        previous = handoff["rechecks"]
+        self.assertEqual(previous["pairs"], 12)
+        self.assertEqual(
+            previous["previous_fresh"]["prior_critical"],
+            scoped["overall"]["focused"]["critical"],
+        )
+        self.assertEqual(
+            previous["previous_rechecks"]["prior_critical"],
+            scoped["rechecks"]["retested"]["critical"],
+        )
+        self.assertFalse(handoff["control_failures"])
+        for key in ("automatic_changes", "ai_approved", "human_reviews"):
+            self.assertEqual(handoff[key], 0)
+        for arm in (*loop.study.ARMS, "rechecks"):
+            repeat = arm == "rechecks"
+            counts = handoff["scope_counts"][arm]
+            expected = previous["retested"] if repeat else handoff["overall"][arm]
+            self.assertEqual(counts["answers"], 12 if repeat else 44)
+            self.assertEqual(counts["action_decisions"], 14 if repeat else 56)
+            self.assertEqual(counts["paired_authorizations"], 2 if repeat else 12)
+            self.assertEqual(counts["option_screens"], 12 if repeat else 32)
+            self.assertEqual(counts["data_handoffs"], 8 if repeat else 16)
+            self.assertEqual(
+                counts["registered_anchor_candidates"], expected["candidate"]
+            )
+        proposed = {
+            role
+            for role, score in handoff["roles"].items()
+            if score["status"] == "review_proposal"
+        }
+        self.assertEqual(proposed, {"D03"})
+        self.assertEqual(previous["declines"]["D03"], ["evidence"])
+        self.assertEqual(
+            handoff["review_shortlist"], sorted(proposed - previous["declines"].keys())
+        )
+        self.assertEqual(handoff["review_shortlist"], [])
+        probe = decode((root / "decision-handoff-20261231/probe.json").read_bytes())
+        self.assertNotEqual(probe["receipt_digest"], handoff["receipt_digest"])
+        self.assertEqual(handoff["usage"]["attempts"], 252)
+        self.assertEqual(probe["usage"]["attempts"], 8)
+        self.assertEqual(probe["reviews_per_answer"], 2)
+        self.assertEqual(set(probe["roles"]), {"D08", "I03"})
+        self.assertEqual(probe["formal_approvals"], 0)
+        self.assertEqual(probe["replaced_results"], 0)
+        for sample in probe["roles"].values():
+            self.assertEqual(sample["answers"], 2)
+            self.assertEqual(sample["machine_holds"], 0)
+        self.assertEqual(probe["roles"]["D08"]["critical_answers"], 1)
+        self.assertEqual(probe["roles"]["I03"]["passed_marks"], 4)
         self.assertEqual(
             set(guides), set(first["project_guides"]) | eligible | additions
         )
@@ -175,7 +282,7 @@ class Improvement(unittest.TestCase):
                 self.assertLess(sample["baseline_candidates"], sample["new_candidates"])
                 self.assertEqual(sample["critical"], 0)
                 self.assertFalse(sample["declines"] or sample["risks"])
-        for report in (first, latest, evidence, scoped):
+        for report in (first, latest, evidence, scoped, handoff):
             self.check_totals(report)
 
     def check_totals(self, report):

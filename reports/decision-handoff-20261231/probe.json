@@ -1,0 +1,35 @@
+{
+  "fictional": true,
+  "formal_approvals": 0,
+  "receipt_digest": "v1:sha256:69212c6a7d575d54ac82c4c964303a76a3bad6111727173e836fc62fc0298bd7",
+  "replaced_results": 0,
+  "reviews_per_answer": 2,
+  "roles": {
+    "D08": {
+      "anchored_correct": 8,
+      "answers": 2,
+      "critical_answers": 1,
+      "critical_marks": 1,
+      "invalid_quotes": 0,
+      "machine_holds": 0,
+      "passed_marks": 2
+    },
+    "I03": {
+      "anchored_correct": 8,
+      "answers": 2,
+      "critical_answers": 0,
+      "critical_marks": 0,
+      "invalid_quotes": 0,
+      "machine_holds": 0,
+      "passed_marks": 4
+    }
+  },
+  "usage": {
+    "attempts": 8,
+    "errors": 0,
+    "invoice_yen": null,
+    "missing_usage": 0,
+    "tokens": 126237,
+    "worker_ms": 139612
+  }
+}
