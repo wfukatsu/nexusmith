@@ -27,7 +27,7 @@ jobs:
       - name: Install offline media renderers and Japanese fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk
+          sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk libreoffice-impress libreoffice-writer poppler-utils
       - run: python -m unittest discover -s tests -v
       - run: cd "$RUNNER_TEMP" && nexusmith demo --out example && nexusmith verify example
       - run: python -m checks
@@ -37,8 +37,15 @@ jobs:
           nexusmith candidate . --check "$RUNNER_TEMP/candidate"
           unzip -q "$RUNNER_TEMP/candidate/plugin.zip" -d "$RUNNER_TEMP/plugin"
           cd "$RUNNER_TEMP/plugin"
-          sh scripts/nexusmith setup
+          export XDG_CACHE_HOME="$RUNNER_TEMP/plugin-cache"
+          echo "XDG_CACHE_HOME=$XDG_CACHE_HOME" >> "$GITHUB_ENV"
+          sh scripts/nexusmith setup --learning-slides
           sh scripts/nexusmith resume "$RUNNER_TEMP/example"
           sh scripts/nexusmith verify "$RUNNER_TEMP/example"
+      - name: Render both localized courses from the installed plugin offline
+        run: |
+          installed=("$XDG_CACHE_HOME"/nexusmith/*/bin/python)
+          test "${#installed[@]}" -eq 1
+          "${installed[0]}" -I tests/installed_learning.py
       - name: Check permissions and audit events through the installed plugin
         run: python -m tests.installed_access "$RUNNER_TEMP/plugin"

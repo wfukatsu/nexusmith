@@ -37,6 +37,18 @@ case_dir="$(mktemp -d)/maintenance"
 
 [架空案件3件の通し検証](./reports/fictional-portfolio-20261227/README.md)では、保守契約の見積、パン店の利益率、基幹刷新の移行期間を変えて提案を再計算します。外部モデルを呼び出さずに、3件の判断と根拠を1つの画面で比較できます。
 
+### 図とクイズを使った自己学習教材を作る
+
+Claude Code と Codex で「nexusmith の learning-slides で、動画と実装を調べて初学者向けの教材を作って」と依頼できます。テーマごとに全体図、用語の初出解説、章ごとの実例、指示例、まとめ、クイズと解答を組み立てます。出典はスピーカーノートに記載します。
+
+```sh
+course="$(mktemp -d)/course"
+.venv/bin/nexusmith learning-slides docs/examples/learning-slides.ja.json --out "$course"
+.venv/bin/nexusmith learning-slides docs/examples/learning-slides.ja.json --check "$course"
+```
+
+[教材作成ガイド](./docs/learning-slides.md)では、未指定のマスター・デザイン・画風の確認、教材設計、全ページの3観点レビュー、PDF・学習ノート・配布ZIPの作成を説明しています。インストール後は手元の資料でオフライン制作が可能です。Google スライド出力は必要に応じて有効にできます。
+
 ### 専門家を並列に実行する
 
 ```sh

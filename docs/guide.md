@@ -2,6 +2,8 @@
 
 [README の手順](../README.md)で導入した後、リポジトリのルートで `source .venv/bin/activate` を実行すると、以下の `nexusmith` コマンドを使えます。プラグイン内では `sh scripts/nexusmith setup` で用意した環境を使います。Python を指定する場合は `NEXUSMITH_PYTHON=python3.11` を setup と実行の両方で指定します。
 
+動画や実装から研修教材を作る場合は、[自己学習用のスライドを作る](./learning-slides.md)を参照してください。
+
 ## 架空案件の訂正から再開まで
 
 ```sh

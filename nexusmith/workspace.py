@@ -14,6 +14,13 @@ from .brief import Problem, digest, require
 
 def read_local(directory, name, limit=32_000_000):
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}", name), "INVALID_REFERENCE")
+    return read_input_file(Path(directory) / name, limit)
+
+
+def read_input_file(path, limit=32_000_000):
+    """Allow localized filenames only for explicit input paths, never embedded references."""
+    directory, name = path.parent, path.name
+    require(name and name not in (".", ".."), "INVALID_REFERENCE")
     fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd), "rb") as src:
