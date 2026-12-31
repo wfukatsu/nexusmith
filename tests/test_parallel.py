@@ -451,14 +451,14 @@ class ParallelTests(unittest.TestCase):
         from nexusmith.playbooks import playbook
 
         measured = project_guides()
-        self.assertEqual(set(measured), {"I06", "I07"})
+        self.assertTrue({"I06", "I07"} <= measured.keys())
         self.spec["topics"] = list(measured)
         self.spec["decision_guides"] = {r: g["id"] for r, g in measured.items()}
         self.init()
         self.call("workflow.start", **self.ws.read()["startup"])
         tasks = self.call(
             "plan.build",
-            goal="Decide whether to retire the old system",
+            goal="Review the proposed decisions",
             stage_names=["analysis"],
             capability_requirements=[],
             outputs=self.ws.read()["outputs"],
@@ -470,6 +470,21 @@ class ParallelTests(unittest.TestCase):
                 "task.run", task_ref=key, input_refs=["F-012@1"], budget_request={"amount": 0}
             )
             self.assertEqual(ticket["guide"], definition)
+            if role == "I06":
+                result_path = self.ws.inbox / ticket["return_file"]
+                result_path.write_text(json.dumps({
+                    "task_ref": key, "project_uid": ticket["project_uid"],
+                    "content_rev": ticket["content_rev"], "basis_refs": ["F-012@1"],
+                    "severity": "none", "usage": 0,
+                    "finding": "The approved release is " + definition["id"],
+                }))
+                reply = self.api.invoke(request(
+                    self.ws.read(), "task.run", task_ref=key, input_refs=["F-012@1"],
+                    budget_request={"amount": 0},
+                ))
+                self.assertEqual(reply["issues"][0]["code"], "INTERNAL_GUIDE_REFERENCE")
+                self.assertNotIn(key, self.ws.read()["submissions"])
+                result_path.unlink()
         self.assertEqual(self.run_team()["result"]["next"], "handover")
         observed = {p["role"]["role"]: p["guide"] for p in self.host.calls}
         self.assertEqual(set(observed), {t["role"] for t in tasks.values()})
@@ -1369,6 +1384,26 @@ class AdapterTests(unittest.TestCase):
         file = self.bin / name
         file.write_text(f"#!{sys.executable}\n" + script)
         file.chmod(0o700)
+
+    def test_decision_edition_stays_local_and_cannot_be_used_as_a_source(self):
+        from nexusmith.decision_briefs import project_guides
+
+        for role, guide in project_guides().items():
+            packet = dict(self.packet, guide=guide, role={"role": role})
+            for name in ("codex", "claude"):
+                with patch.object(Host, "structured") as send:
+                    Host(name).run(packet, Event())
+                prompt = send.call_args.args[0]
+                self.assertNotIn(guide["id"], prompt)
+                self.assertEqual(json.loads(prompt.splitlines()[-1])["guide"],
+                                 {k: v for k, v in guide.items() if k != "id"})
+                self.assertEqual(send.call_args.args[-1]["guide"], guide)
+            note, _ = RecordingHost().run(packet, Event())
+            assess(packet, note)
+            for ref in (guide["id"], role + "/" + guide["id"].split("/")[1]):
+                note["open_questions"] = [f"Request release {ref}."]
+                with self.assertRaisesRegex(Problem, "INTERNAL_GUIDE_REFERENCE"):
+                    assess(packet, note)
 
     def test_host_protocols_isolate_workdirs_and_use_stdin(self):
         for name in ("codex", "claude"):

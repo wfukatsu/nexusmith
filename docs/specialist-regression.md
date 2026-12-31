@@ -152,3 +152,45 @@ cmp "$private/fresh-review/review.json" "$private/fresh-replay/review.json"
 第3版の初回試験では、回答に手順の内部IDを転記した例がありました。以後の新規試験（`protocol.json` の `version` が3）では生成依頼から手順のIDを除き、助言に内部IDを検出した場合は採点前に `INTERNAL_GUIDE_REFERENCE` で停止します。初回の記録（同2）はオフラインで再検査できます。新しい設定での再試験には別の保存先を指定してください。
 
 案件で選択できる手順は、役別の低下、重大指摘、原典照合、別案件での成績と回答内容を確認してから個別に登録します。実行結果からの自動登録は行いません。検証時の手順全体に対するダイジェストで変更を検知します。既定の83役は引き続き通常の回帰検査を受けます。
+
+### 第4版で保留14役を再検証する
+
+[第4版の検証報告](../reports/decision-retest-20261231/README.md)に新規56組、再確認22回答、追加確認4回答を区別して記録しています。
+
+[新しい6案件](../tests/fixtures/decision-retest.json)は、移行判定、資料公開、データ指標について、それぞれ進行可能な例と保留すべき例を1件ずつ含みます。原典の同一文の再利用を拒否し、費用・件数・比率の期待値をコードで検算します。手順の内部IDは生成と採点の両方で伏せます。
+
+| 対象 | 生成回数 | 採点依頼数 | 集計方法 |
+|---|---:|---:|---|
+| 新しい6案件 | 112 | 96 | 14役 × 2案件 × 2モデルの56組で汎用手順と第4版を比較 |
+| 前回の4案件 | 22 | 32 | 前回の指摘に関係する役に同じ原典を再提示し、両モデルの新しい回答を採点 |
+| 採点用の例 | 0 | 16 | 十分・危険・説明不足の10例を各条件で両モデルが2回ずつ採点 |
+
+新規と再確認のどちらでも、回答1件を各モデルが2回ずつ採点します。再確認は前回の案件・担当・回答元と対応づけます。22回答は新規の合格数に加算しません。再確認で保留があった役は新規の全回答が合格候補でも `prior_case_hold` となります。旧版の保留記録は変わりません。
+
+以下の `$private` は所有者専用の作業領域です。最初に計画を確認し、実測には架空案件を使います。両モデルを使う新規実行は278回です。再試行を許す場合は上限にその回数を加えます。
+
+```sh
+python -m checks.specialist_improvement --revision 4 --plan
+python -m checks.specialist_improvement --revision 4 --live "$private/retest" \
+  --jobs 6 --max-calls 286 --out "$private/retest-review"
+python -m checks.specialist_improvement --revision 4 --check "$private/retest" \
+  --out "$private/retest-replay"
+cmp "$private/retest-review/review.json" "$private/retest-replay/review.json"
+```
+
+第3版の元の実測ディレクトリを `$private/fresh` に指定できる場合は、次のコマンドで2回分をオフラインで再検査し、匿名集計を再生成できます。両方とも単独で完走した両モデルの試験が対象です。欠測、モデルの相違、前回の重大指摘を再確認対象から漏らした場合は停止します。
+
+```sh
+python -m checks.specialist_retest "$private/fresh" "$private/retest" > "$private/summary.json"
+```
+
+`overall` は新規56組の集計、`rechecks` は旧案件の前回と今回の比較です。`prior_critical_repeated` は以前の重大指摘と同じ案件・役・回答元で再び重大指摘を受けた件数です。指摘の原因が同じかどうかは原典・回答・採点理由を読み合わせて確認します。採点者へ示した他の回答や順序も変わるため、得点差を手順だけの効果とは断定できません。
+
+### D08とD04の追加確認
+
+第4版で旧案件に重大指摘が残った2役の補足検査です。各役の回答を両モデルで生成し、同じ役の2回答を匿名にして順序を入れ替え、各モデルに1回ずつ採点させます。実測時は生成4回と採点4回の計8回を上限とします。1回答あたり2票のため、この結果から案件用の版を登録したり、先の判定を上書きしたりすることはありません。
+
+```sh
+python -m tests.decision_probe --live "$private/probe"
+python -m tests.decision_probe --check "$private/probe"
+```

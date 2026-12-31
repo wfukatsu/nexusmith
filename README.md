@@ -67,6 +67,7 @@ case_dir="$(mktemp -d)/maintenance"
 | 文書 | 読みどころ |
 |---|---|
 | [専門家の回答をAIで判定する](./reports/ai-judging-20261230/implementation.md) | [判定コマンドの使い方](./docs/quality.md)、[調査](./reports/ai-judging-20261230/README.md)、架空6案件・新旧94組の[比較画面](./reports/ai-judging-20261230/compare.html)、計算違いと検討漏れを含む実モデル試験 |
+| [保留14役の再検証と旧案件の追試](./reports/decision-retest-20261231/README.md) | 架空6案件の56組と前回の22回答を別々に検証。合格候補が増えた一方で重大指摘と項目別の低下が残り、手順の追加は保留 |
 | [専門家16役の再検証と旧システム停止の判定手順](./reports/decision-followup-20261231/README.md) | 新しい架空6案件・64組を比較。IT資産管理とITガバナンスの2役で[案件ごとに手順を選択](./docs/quality.md#案件で検証済みの判断手順を指定する)できる |
 | [移行判定と資料公開の助言を12役で比較](./reports/decision-briefs-20261230/dual.md) | CodexとClaudeで架空6案件・72組を比較。合格候補は18件から56件に増加。[改訂案の作成から再評価まで](./docs/specialist-regression.md#判断用の手順と自動作成した改訂案を試す)を自動化 |
 | [83役の実モデル検証](./reports/specialist-matrix-20261230/README.md) | 架空16案件での主張の分類、166回答の採点、権限取消の追試、[役割定義を変更したときの再評価手順](./docs/specialist-regression.md) |
