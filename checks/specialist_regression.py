@@ -1,4 +1,4 @@
-"""Compare the two-host fictional measurements without sending data or grading people."""
+"""Compare fictional specialist measurements offline or refresh with a call budget."""
 
 import argparse
 import json
@@ -7,6 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
+from checks.specialist_report import markdown
 from nexusmith.brief import Problem, decode, digest, require
 from nexusmith.evaluation import RUBRIC
 from nexusmith.playbooks import catalogue
@@ -37,7 +38,10 @@ def aggregate(rows):
 
 
 def export(run):
-    results = exercise(run)
+    return snapshot(exercise(run))
+
+
+def snapshot(results):
     plan = protocol(cases(), catalogue())
     require(results["protocol"] == digest(plan), "STUDY_PROTOCOL_CHANGED")
     return {
@@ -155,10 +159,12 @@ def prior_revision(sha):
     return decode(git("show", f"{sha}:{BASELINE.as_posix()}"))
 
 
-def affected(previous):
+def affected(previous, *, all_roles=False):
     stale = set(compare(previous)["stale"])
     # Peer answers share blind review batches. Rebuild whole affected batches.
-    groups = {k: v for k, v in cases().items() if stale.intersection(v["roles"])}
+    groups = {
+        k: v for k, v in cases().items() if all_roles or stale.intersection(v["roles"])
+    }
     roles = sorted(r for case in groups.values() for r in case["roles"])
     return {
         "cases": sorted(groups),
@@ -168,8 +174,8 @@ def affected(previous):
     }
 
 
-def refresh(previous, run, *, limit=0, resume=False):
-    selection = affected(previous)
+def refresh(previous, run, *, limit=0, resume=False, all_roles=False):
+    selection = affected(previous, all_roles=all_roles)
     if not selection["cases"]:
         return previous
     results = exercise(
@@ -186,17 +192,18 @@ def refresh(previous, run, *, limit=0, resume=False):
         "STUDY_PROTOCOL_CHANGED",
     )
     scores = {role: aggregate(rows) for role, rows in results["by_role"].items()}
+    receipts = results["receipt_digest"]
+    if not all_roles:
+        receipts = digest([previous["receipts"], receipts, selection])
     return {
         "schema": 1,
         "protocol": protocol(data, guides),
-        "receipts": digest(
-            [previous["receipts"], results["receipt_digest"], selection]
-        ),
+        "receipts": receipts,
         "scores": {**previous["scores"], **scores},
     }
 
 
-def main():
+def main(argv=None):
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group()
@@ -214,6 +221,14 @@ def main():
         help="Replay affected cases offline, or run them with an explicit call budget",
     )
     parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Include unchanged roles in --plan or --refresh",
+    )
+    parser.add_argument(
+        "--markdown", action="store_true", help="Print a quality report instead of JSON"
+    )
+    parser.add_argument(
         "--max-calls", type=int, default=0, help="Opt into live calls for --refresh"
     )
     parser.add_argument("--resume", action="store_true")
@@ -221,7 +236,11 @@ def main():
     ref = parser.add_mutually_exclusive_group()
     ref.add_argument("--previous", type=Path)
     ref.add_argument("--base-sha")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.all and not (args.plan or args.refresh):
+        parser.error("--all requires --plan or --refresh")
+    if args.plan and args.markdown:
+        parser.error("--plan only produces JSON")
     if bool(args.export or args.refresh) != bool(args.out):
         parser.error("--export or --refresh requires --out")
     if (
@@ -245,10 +264,14 @@ def main():
     if args.plan or args.refresh:
         require(previous is not None, "BASELINE_REQUIRED")
         if args.plan:
-            print(json.dumps(affected(previous), sort_keys=True))
+            print(json.dumps(affected(previous, all_roles=args.all), sort_keys=True))
             return 0
         current = refresh(
-            previous, args.refresh, limit=args.max_calls, resume=args.resume
+            previous,
+            args.refresh,
+            limit=args.max_calls,
+            resume=args.resume,
+            all_roles=args.all,
         )
     else:
         current = (
@@ -259,7 +282,20 @@ def main():
         with args.out.open("x", encoding="utf-8") as stream:
             json.dump(current, stream, indent=2, sort_keys=True)
             stream.write("\n")
-    print(json.dumps(report, sort_keys=True))
+    if args.markdown:
+        origin = "Saved scores only"
+        if args.refresh:
+            count = len(affected(previous, all_roles=args.all)["roles"])
+            if count:
+                mode = "Live study" if args.max_calls else "Offline replay"
+                origin = (
+                    f"{mode} for {count} roles, {report['roles'] - count} carried over"
+                )
+        elif args.export:
+            origin = "Offline replay for all roles"
+        print(markdown(current["scores"], report, origin))
+    else:
+        print(json.dumps(report, sort_keys=True))
     return int(report["status"] != "ok")
 
 

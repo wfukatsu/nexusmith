@@ -23,7 +23,10 @@ jobs:
       - name: Check measured specialist quality against the base revision offline
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python -m checks.specialist_regression --base-sha "$BASE_SHA"
+        shell: bash
+        run: |
+          python -m checks.specialist_regression --base-sha "$BASE_SHA" --markdown \
+            | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Install media renderers, spreadsheet recalculation tools and Japanese fonts
         run: |
           sudo apt-get update

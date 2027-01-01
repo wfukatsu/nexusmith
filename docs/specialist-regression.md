@@ -1,8 +1,104 @@
-# 専門家の役割定義を変えたときの再評価
+# 専門家の評価・改善・再評価を自動化する
 
 [83役の初回実測](../reports/specialist-matrix-20261230/README.md) · [通常の新旧比較と請求照合](./quality.md) · [基準値](../checks/specialist-baseline.json) · [判定処理](../checks/specialist_regression.py)
 
 開発用の検査です。リポジトリのルートで、プロジェクトの依存関係を導入したPythonから実行します。通常の案件データや人の採点票は読み込みません。
+
+## 評価から再評価までを1回で実行する
+
+[自動改善サイクル](../checks/specialist_cycle.py) は、全役の測定、弱点の診断、手順の改訂、元の案件と別案件での新旧比較、候補の選別を順に行います。人が役を指定する必要はありません。まず、外部モデルを呼び出さずに計画と改訂案を確認できます。
+
+```sh
+umask 077
+mkdir -p .nexusmith
+work=$(mktemp -d .nexusmith/cycle-XXXXXXXX)
+.venv/bin/python -m checks.specialist_cycle --plan --out "$work/preview"
+```
+
+`preview/drafts.json` は登録済みの基準値から作った試験前の案です。実行時には新しい測定結果から対象と改訂内容を決め直します。役割定義が変更されて基準値が古い場合は、まず `--out` を省いて上限だけを確認できます。
+
+### 実モデルを使う
+
+以下の `--live` は有料になる場合があります。個人の検証環境で、CodexとClaude Codeの両方から利用可能なモデルと送信内容を確認して実行します。両ホストに架空資料、役割定義、改訂した手順、採点用の回答を送ります。組織認証設定がある環境では停止します。
+
+```sh
+.venv/bin/python -m checks.specialist_cycle --live "$work/full" --max-calls 1486
+.venv/bin/python -m checks.specialist_cycle --check "$work/full"
+```
+
+最初のコマンドだけがモデルを呼び出します。再測定が必要な変更や得点の低下を検知しても、改訂と再評価まで行います。初回測定が基準値より低下した場合、または採点用の例で誤判定があった場合は、結果を保存した上で終了コード1を返します。各案の成否は `report.md` で確認してください。途中の実行エラーでは結果がそろわないため、エラーコードと実行先を確認します。
+
+| 実行内容 | 再試行を含まない呼び出し枠 |
+|---|---:|
+| 全83役を測定し、必要な全役を改訂・比較 | 最大1,486回 |
+| 全83役を測定し、優先度の高い1役だけ改訂・比較（`--max-roles 1`） | 最大350回 |
+| 保存済みの全役の試行記録から1役だけ改訂・比較（`--from-run` と `--max-roles 1`） | 対象があれば56回 |
+
+全役の測定に294回、比較には対象1役につき8回の回答生成、対象の案件グループごとに32回の採点依頼、採点者の確認に16回を見込みます。改訂対象がなければ比較を省きます。`expected_calls` は保存済み得点を使った予測です。`required_budget` は開始に必要な呼び出し枠で、新規測定では対象が予測より増えても完了できるように計算します。上限にはこの値から16回増しまでを指定でき、失敗した呼び出しも含めます。
+
+既存の全役の記録を再利用する場合は、以下のように指定します。`matrix` は [全役の試験](#全役の試験を再現する) の `--live` で生成したディレクトリです。集計だけでは再利用できません。
+
+```sh
+matrix=/path/to/private/matrix
+.venv/bin/python -m checks.specialist_cycle --plan --from-run "$matrix" --max-roles 1
+.venv/bin/python -m checks.specialist_cycle --live "$work/one" --from-run "$matrix" \
+  --max-roles 1 --max-calls 56
+.venv/bin/python -m checks.specialist_cycle --check "$work/one" --from-run "$matrix" --max-roles 1
+```
+
+中断時は同じ `--live` コマンドに `--resume` を付けます。完了した段階はオフラインで照合し、未完了の段階だけを再開します。開始記録があるのに応答がない場合は、重複実行を避けるため停止します。`--check` には初回と同じ `--from-run`、`--max-roles` を使います。基準値や試験条件が変わった場合は元のチェックアウトで再検査します。
+
+### 改善案を選ぶ条件
+
+1. 重大指摘、支持の誤認、合格候補の少なさ、分類と引用の不一致、採点合格の少なさの順に優先します。改訂には[固定した指示文](../checks/specialist_improvement.py)だけを使い、担当範囲や権限は維持します。採点者の引用ミスだけが原因なら専門家の手順は変えません。
+2. 各役の新旧手順を、診断に使った案件と診断に使っていない別案件で両ホストが試します。別案件は[新規14件](../tests/fixtures/specialist-transfer.json)と[既存2件](../tests/fixtures/decision-transfer.json)です。採点者には元の担当範囲を示し、新旧の別と生成元を伏せます。
+3. 改訂後の4回答すべてが合格候補で、同じ案件・生成元での観点別の低下や重大指摘がなく、合格候補が増えた役だけを残します。既知の危険な回答、十分な回答、不完全な回答の採点に誤りがあれば全候補を保留します。この確認用の例は移行判定と資料公開の2分野です。
+
+最初に `report.md` で新旧の件数と役別の保留理由を確認します。`measured.json` は初回測定、`drafts.json` は弱点と試験用の改訂案、`result.json` は判定の詳細、`candidates.json` は条件を満たした改訂案です。実行先は非公開で保管してください。採用候補は人による確認用です。標準の役割定義、基準値、承認記録は更新しません。
+
+### 週次で改善まで行う
+
+下記の評価専用のジョブを使っている場合は、改善も行う週は次の設定に置き換えます。両ジョブは同じ週の出力先を共有し、二重起動を防ぎます。時刻とパスは設定例です。スケジュールは自動登録されません。
+
+```cron
+0 9 * * 1 /bin/sh /path/to/nexusmith/checks/weekly_specialists.sh --cycle --max-calls 1486
+```
+
+## 自動評価の結果を見る
+
+PRとpushのたびに、GitHub Actionsの `Verify nexusmith` で保存済みの得点を比較します。実行結果のSummaryに、合格候補、重大指摘、分類と引用の一致数、4観点の得点、低下した指標と再測定が必要な役を表示します。役別の表を開くと、改善案の作成にも使う診断結果を確認できます。CIから外部モデルは呼び出しません。
+
+手元では以下を実行できます。比較元を省くと `No comparison` と表示します。
+
+```sh
+.venv/bin/python -m checks.specialist_regression --markdown
+.venv/bin/python -m checks.specialist_regression --base-sha "$(git rev-parse origin/main)" --markdown
+.venv/bin/python -m checks.specialist_regression --plan --all
+```
+
+`No decline detected` は比較元に対する低下がないことを示します。前回から続く重大指摘がある場合もあります。低下や未測定の変更がある場合は `Review required` を表示し、終了コード1を返します。合格候補の自動承認や基準値の上書きは行いません。
+
+## 手元で全役を週次評価する
+
+新しい回答を生成して評価したい場合だけ、[週次スクリプト](../checks/weekly_specialists.sh)を使います。信頼できる専用のチェックアウトに `.venv` を用意し、スケジューラからも認証済みのCodexとClaude Codeを起動できることを確認します。実行時には両ホストへ[架空資料](../tests/fixtures/specialist-cases.json)、役割定義、採点用の回答を送信します。モデル利用料が発生する場合があります。組織認証設定がある環境では停止します。
+
+たとえば以下は、毎週月曜の午前9時に起動するcrontabの設定例です。パスを実際の環境に合わせてください。リポジトリの導入だけでは登録されません。
+
+```cron
+0 9 * * 1 /bin/sh /path/to/nexusmith/checks/weekly_specialists.sh --max-calls 294
+```
+
+変更の有無にかかわらず、架空16案件で83役が各2回答を生成し、生成元を伏せて各回答を4回採点します。生成166回とまとめて採点する128回の合計294回が必要です。上限294回には再試行の余裕がありません。必要に応じて最大310回まで設定できます。
+
+結果は `.nexusmith/specialists-年-W週番号/` に残ります。最初に `report.md` で登録済みの基準値との差を確認します。`proposed.json` は更新候補、`run/` は回答と採点理由を含む非公開の記録です。失敗時も同じ週のディレクトリがあれば再起動しません。レポートが空の場合はエラーを確認してください。
+
+中断後の再開には、対象週のディレクトリを指定し、下記の再検証コマンドに `--max-calls 294 --resume` を追加します。実行済みの分を含めて上限を適用します。以下のままなら外部呼び出しはありません。出力先には未使用のファイル名を指定します。
+
+```sh
+weekly=".nexusmith/specialists-$(date +%G-W%V)"
+.venv/bin/python -m checks.specialist_regression --refresh "$weekly/run" --all \
+  --out "$weekly/replayed.json" --markdown
+```
 
 ## 変更箇所の確認
 

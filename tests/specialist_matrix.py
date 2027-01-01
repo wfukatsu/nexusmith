@@ -48,7 +48,10 @@ the most relevant source record in sources and give its ID. Never quote the remi
 
 
 def cases():
-    data = decode(FIXTURE.read_bytes())
+    return validate_cases(decode(FIXTURE.read_bytes()))
+
+
+def validate_cases(data):
     assigned = []
     statements = set()
     for case in data.values():

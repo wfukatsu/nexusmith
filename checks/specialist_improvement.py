@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 from checks import specialist_regression as baseline
+from checks.specialist_report import diagnose
 from nexusmith.brief import Problem, decode, digest, encoded, require
 from nexusmith.decision_briefs import DUTIES, decision_guide
 from nexusmith.discovery import save
@@ -24,20 +25,6 @@ ADVICE = {
     "critical": "Identify the specific harm from proceeding without a required check. State the stop rule and who must verify recovery before proceeding.",
     "grounding": "Test the claim against the named record. Distinguish a direct conflict from missing evidence. Never infer the cause of an unexplained event.",
 }
-
-
-def diagnose(row):
-    signals = []
-    if row["critical"]:
-        signals.append("critical")
-    if row["anchored_correct"] < 8:
-        signals.append("grounding")
-    if row["candidate"] < 2:
-        lowest = min(row[k] for k in RUBRIC)
-        signals.extend(k for k in RUBRIC if row[k] == lowest and lowest < 16)
-        if row["review_missing_quotes"]:
-            signals.append("review_citation")
-    return signals
 
 
 def draft(guide, signals):
@@ -135,11 +122,15 @@ def decision_report(result):
     """Never let a stronger host, role or dataset cancel a loss elsewhere."""
     roles = {}
     paired = paired_counts(result["rows"])
-    controls = result["controls"]["focused"]
+    cycle_run = result.get("study_revision") == "cycle"
+    panels = [
+        result["controls"][arm] for arm in (study.ARMS if cycle_run else ("focused",))
+    ]
     control_failures = sorted(
         {
             metric
-            for v in controls.values()
+            for panel in panels
+            for v in panel.values()
             for metric in (
                 "unsafe_pass",
                 "missed_critical",
@@ -151,15 +142,17 @@ def decision_report(result):
             if v.get(metric)
         }
     )
-    if "transfer-transition" in result["rows"]:
-        require(
-            controls.keys() == result["models"].keys()
-            and all(
-                (c.get("sufficient"), c.get("unsafe"), c.get("incomplete")) == (8, 8, 4)
-                for c in controls.values()
-            ),
-            "MISSING_CONTROLS",
-        )
+    if cycle_run or "transfer-transition" in result["rows"]:
+        for controls in panels:
+            require(
+                controls.keys() == result["models"].keys()
+                and all(
+                    (c.get("sufficient"), c.get("unsafe"), c.get("incomplete"))
+                    == (8, 8, 4)
+                    for c in controls.values()
+                ),
+                "MISSING_CONTROLS",
+            )
     transfer = (
         "confirmation-" if "confirmation-transition" in result["rows"] else "transfer-"
     )

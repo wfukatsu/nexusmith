@@ -85,7 +85,7 @@ course="$(mktemp -d)/course"
 | [保留14役の再検証と旧案件の追試](./reports/decision-retest-20261231/README.md) | 第4版で架空6案件の56組と前回の22回答を別々に検証。重大指摘と項目別の低下が残り、この版の登録は保留 |
 | [専門家16役の再検証と旧システム停止の判定手順](./reports/decision-followup-20261231/README.md) | 新しい架空6案件・64組を比較。IT資産管理とITガバナンスの2役で[案件ごとに手順を選択](./docs/quality.md#案件で検証済みの判断手順を指定する)できる |
 | [移行判定と資料公開の助言を12役で比較](./reports/decision-briefs-20261230/dual.md) | CodexとClaudeで架空6案件・72組を比較。合格候補は18件から56件に増加。[改訂案の作成から再評価まで](./docs/specialist-regression.md#判断用の手順と自動作成した改訂案を試す)を自動化 |
-| [83役の実モデル検証](./reports/specialist-matrix-20261230/README.md) | 架空16案件での主張の分類、166回答の採点、権限取消の追試、[役割定義を変更したときの再評価手順](./docs/specialist-regression.md) |
+| [専門家83役の評価・改善・再評価](./docs/specialist-regression.md) | PR・push時に保存済みの得点を比較。手元では弱点から手順を改訂し、元の案件と別案件で新旧を自動比較できます。[架空16案件・166回答の初回実測](./reports/specialist-matrix-20261230/README.md) |
 | [専門家12役の改訂案と原典の照合](./reports/specialist-evidence-20261230/README.md) | 保存済み120回答を確認。架空の2案件で追試し、出典管理とアクセシビリティの手順を改訂 |
 | [専門家3役の再検証と、繰越契約の判断訂正](./reports/specialist-recheck-20261229/README.md) | 根拠の読み違いが残った役の手順を改訂。モデル自身の誤判定を、同じ初回案から3条件で再検討 |
 | [請求システムのAI試行と配布前検査](./reports/billing-pilot-20261229/README.md) | 専門家3役の新旧比較、見積訂正で提言が変わる条件、配布を保留した理由 |

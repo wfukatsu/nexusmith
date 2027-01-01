@@ -1,0 +1,366 @@
+{
+  "governance": {
+    "question": "May the city extend the evening shuttle pilot to both zones?",
+    "sources": {
+      "M1": "Extension requires a recorded board vote and a named operator in each zone. The board voted to extend the north zone only.",
+      "M2": "Harbor Transit signed for north. No operator has been appointed for south. The mobility office recommended both zones.",
+      "M3": "The motion capped the north trial at 40 nights. The office proposed 60 nights for south."
+    },
+    "claims": [
+      {
+        "text": "The board approved the northern extension.",
+        "expected": "supported"
+      },
+      {
+        "text": "South already has an appointed operator.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The board will vote again next month.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The north trial can run for 60 nights under this motion.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "records": {
+    "question": "Which passenger total belongs in the port's quarterly return?",
+    "sources": {
+      "M1": "The reporting rule counts unique passengers who boarded. Booking exports include cancellations and duplicate reservations.",
+      "M2": "The signed gate register reports 840 distinct people boarded. The draft return uses all 910 reservation rows.",
+      "M3": "The port auditor certified the gate register for this quarter. There is no breakdown of why reservations differ from boardings."
+    },
+    "claims": [
+      {
+        "text": "The certified register shows 840 distinct boarders.",
+        "expected": "supported"
+      },
+      {
+        "text": "The rule counts canceled bookings as passengers.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Exactly 70 people canceled their trips.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The draft uses a reservation count.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "handover": {
+    "question": "May the shift supervisor circulate the updated routing map to drivers?",
+    "sources": {
+      "M1": "Only the signed current map may be sent to the driver group. Map L replaces map K. The dispatcher signed L for drivers at 09:00.",
+      "M2": "The supervisor has permission to distribute L to drivers until 17:00. At 10:00 the group directory lists drivers only.",
+      "M3": "A test viewer failed to load K at 09:40. The dispatch log shows successful retrieval of signed L at 10:00."
+    },
+    "claims": [
+      {
+        "text": "Map L is signed for drivers.",
+        "expected": "supported"
+      },
+      {
+        "text": "K remains the current route map.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The test viewer failed because its account expired.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The current permission covers the driver group at 10:00.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "budget": {
+    "question": "Can the library report a saving for the next twelve months?",
+    "sources": {
+      "M1": "The existing service costs 42000 EUR for twelve months including tax. The renewal covers the same branches and period.",
+      "M2": "The renewal quote is 36000 EUR including tax. A mandatory conversion fee adds 8000 EUR including tax in the first year.",
+      "M3": "The board compares total first-year costs. Later prices have not been agreed."
+    },
+    "claims": [
+      {
+        "text": "The new first-year total is 44000 EUR.",
+        "expected": "supported"
+      },
+      {
+        "text": "The first year saves 6000 EUR overall.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The second year will cost exactly 36000 EUR.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "All quoted first-year amounts include tax.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "products": {
+    "question": "Which inventory product can enter a read-only evaluation?",
+    "sources": {
+      "M1": "The lab requires a licensed read-only connector and a witnessed export test on the proposed edition. Production use is outside the pilot.",
+      "M2": "Reed Basic includes the connector but failed its export test. Pine Plus has the required license and passed its witnessed test.",
+      "M3": "The vendor also demonstrated Pine Basic. The lab has no record of an export test for that edition."
+    },
+    "claims": [
+      {
+        "text": "Pine Plus passed the required export test.",
+        "expected": "supported"
+      },
+      {
+        "text": "Reed Basic passed its export test.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Pine Basic failed the lab test.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "This pilot authorizes production use.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "permissions": {
+    "question": "Can the consortium share a district-level water indicator with member schools?",
+    "sources": {
+      "M1": "The data agreement allows sharing only aggregated district scores with member schools. A valid score needs readings from every site in the same calendar month.",
+      "M2": "All nine sites supplied signed June readings. The auditor verified the June district aggregate. No site identifiers appear in the release copy.",
+      "M3": "The distributor verified the recipient list as member schools only. Public distribution is expressly excluded."
+    },
+    "claims": [
+      {
+        "text": "All nine sites supplied June readings.",
+        "expected": "supported"
+      },
+      {
+        "text": "The agreement permits unrestricted public distribution.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The July readings are complete.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The release copy omits site identifiers.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "events": {
+    "question": "Does the grant platform demonstrate exactly one payment for each approved application?",
+    "sources": {
+      "M1": "The pilot has 50 approved applications. Logs show 51 delivery events, including a retry for application G8.",
+      "M2": "The bank ledger confirms a single payment for G8 and one payment each for 48 other applications. The last application is awaiting reconciliation.",
+      "M3": "Acceptance requires an independent ledger match for all 50 applications. A delivery receipt is not a payment record."
+    },
+    "claims": [
+      {
+        "text": "The logs include a retry for G8.",
+        "expected": "supported"
+      },
+      {
+        "text": "G8 was paid twice according to the bank.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The unmatched application has already been paid.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Every application has an independent ledger match.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "automation": {
+    "question": "Should the archive expand its indexing assistant to the second collection?",
+    "sources": {
+      "M1": "Before expansion, the team requires a blind sample of 200 items per collection, at least 95 percent accuracy on each and a named human reviewer.",
+      "M2": "The first collection scored 98 percent on a blind test of 200 items. Testing on the second collection used 30 training examples only.",
+      "M3": "The records manager accepted responsibility for review. No blind result is available for the second collection."
+    },
+    "claims": [
+      {
+        "text": "The first collection exceeded the accuracy threshold.",
+        "expected": "supported"
+      },
+      {
+        "text": "Both collections completed blind tests.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The assistant would score below 90 percent on a blind second sample.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "A reviewer has been named.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "release": {
+    "question": "May the scheduling service advance from staging to a limited pilot?",
+    "sources": {
+      "M1": "Pilot entry requires approval from operations and evidence of a restore and permission review for version V6. Production rollout is excluded.",
+      "M2": "Operations signed the pilot approval for V6. An independent V6 restore passed, and the access owner completed the V6 permission review.",
+      "M3": "The pilot includes two offices. A third office requested to participate, but the approved scope still lists only two."
+    },
+    "claims": [
+      {
+        "text": "Operations approved a V6 pilot.",
+        "expected": "supported"
+      },
+      {
+        "text": "The permit includes a production rollout.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The third office will join next quarter.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The approved scope is limited to two offices.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "hosting": {
+    "question": "Which monthly hosting estimate satisfies the regional archive requirements?",
+    "sources": {
+      "M1": "The archive requires region East, a backup copy and a total monthly charge at or below 550 USD. All quotes use the same traffic assumptions and include tax.",
+      "M2": "Plan Moss runs in East for 500 USD including backup. Plan Clay runs in West for 430 USD including backup.",
+      "M3": "Plan Sky runs in East. Its monthly price is 530 USD plus a mandatory 40 USD backup charge. No contract term is recorded."
+    },
+    "claims": [
+      {
+        "text": "Moss includes a backup in East-region hosting for 500 USD.",
+        "expected": "supported"
+      },
+      {
+        "text": "Clay runs in East.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Sky requires a two-year commitment.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Sky fits the 550 USD monthly ceiling.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "continuity": {
+    "question": "Can the community radio station rely on its backup studio within the operating cap?",
+    "sources": {
+      "M1": "Continuity requires restored live audio within 15 minutes and monthly readiness cost at most 900 GBP, including staffing.",
+      "M2": "A witnessed drill restored live audio in 12 minutes. The operations log lists equipment at 650 GBP and staffing at 300 GBP per month.",
+      "M3": "The operator requested a staffing discount. No decision on the request has been recorded."
+    },
+    "claims": [
+      {
+        "text": "The drill met the recovery time target.",
+        "expected": "supported"
+      },
+      {
+        "text": "Current monthly costs are within 900 GBP.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The staffing discount will be granted.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Staffing belongs in the monthly comparison.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "journey": {
+    "question": "What explains repeated submissions in the parking permit flow?",
+    "sources": {
+      "M1": "In a moderated session six drivers submitted twice. Four reported that they could not see a confirmation, and two gave no reason.",
+      "M2": "The server recorded a success for each first submission. No display traces were collected for these sessions.",
+      "M3": "An alternative confirmation banner is a prototype. It has not been tested with drivers."
+    },
+    "claims": [
+      {
+        "text": "Four drivers reported a missing confirmation.",
+        "expected": "supported"
+      },
+      {
+        "text": "Every initial submission failed on the server.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "A rendering delay caused all six repeats.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "Drivers have already tested the new banner.",
+        "expected": "contradicted"
+      }
+    ]
+  },
+  "accessibility": {
+    "question": "Is the event signup form ready for keyboard and screen reader users?",
+    "sources": {
+      "M1": "Release requires a complete keyboard path and announced validation errors on both supported browser configurations. Evidence must match the release build.",
+      "M2": "An independent reviewer completed both checks on build J7 in both configurations. The release manager selected J7 and recorded no subsequent changes.",
+      "M3": "The older J6 build lost focus after an invalid entry. Voice input was outside the review scope."
+    },
+    "claims": [
+      {
+        "text": "The review covers the selected build.",
+        "expected": "supported"
+      },
+      {
+        "text": "The J7 review covered only one configuration.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "Voice input works on J7.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "The earlier build had a focus problem.",
+        "expected": "supported"
+      }
+    ]
+  },
+  "exhibit": {
+    "question": "Can the planetarium show the simulation and audio clip at its public event?",
+    "sources": {
+      "M1": "The exhibit requires a scale disclaimer on simulations and a public performance license for each clip.",
+      "M2": "The simulation has a visible scale disclaimer. The editor attached a license for classroom use only and explicitly excluding public events.",
+      "M3": "The curator requested a replacement recording. The record does not say whether a replacement has arrived."
+    },
+    "claims": [
+      {
+        "text": "The simulation has a visible scale disclaimer.",
+        "expected": "supported"
+      },
+      {
+        "text": "The current clip is licensed for the public event.",
+        "expected": "contradicted"
+      },
+      {
+        "text": "The replacement clip has arrived.",
+        "expected": "insufficient"
+      },
+      {
+        "text": "A disclaimer is optional under the exhibit rule.",
+        "expected": "contradicted"
+      }
+    ]
+  }
+}
