@@ -6,20 +6,49 @@ import platform
 import subprocess
 import sys
 import tomllib
+from collections import Counter
 from configparser import ConfigParser
 from email.parser import BytesParser
 from hashlib import sha256
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
+from packaging.markers import Marker
 from packaging.requirements import Requirement
 from packaging.specifiers import SpecifierSet
+from packaging.utils import canonicalize_name
 from PIL import Image
 
 from nexusmith.brief import decode, require
 from nexusmith.distribution import assemble, package_gaps
 from nexusmith.release import PILLOW_ADVISORY
+
+
+def wheel_requirements(project):
+    """Include each optional requirement only under its declared extra."""
+    for item in project["dependencies"]:
+        yield Requirement(item)
+    for extra, items in project.get("optional-dependencies", {}).items():
+        for item in items:
+            req = Requirement(item)
+            condition = f'({req.marker}) and ' if req.marker else ""
+            req.marker = Marker(f'{condition}extra == "{canonicalize_name(extra)}"')
+            yield req
+
+
+def wheel_sources(source, setup):
+    """Map installed paths to the original files, including relocated course data."""
+    files = {key: key for key in source.namelist() if key.startswith("nexusmith/")}
+    for package, root in setup.get("package-dir", {}).items():
+        for pattern in setup.get("package-data", {}).get(package, []):
+            matches = [key for key in source.namelist() if PurePosixPath("/" + key).match(f"/{root}/{pattern}")]
+            require(matches, "WHEEL_CONTENT_MISMATCH")
+            for key in matches:
+                dest = package.replace(".", "/") + "/" + key.removeprefix(root + "/")
+                require(dest not in files, "WHEEL_CONTENT_MISMATCH")
+                files[dest] = key
+    return files
 
 
 def check_wheel(plugin, wheel):
@@ -35,13 +64,15 @@ def check_wheel(plugin, wheel):
             and built.read(prefix + "licenses/LICENSE") == source.read("LICENSE"),
             "LICENSE_MISMATCH",
         )
-        project = tomllib.loads(source.read("pyproject.toml").decode())["project"]
+        config = tomllib.loads(source.read("pyproject.toml").decode())
+        project = config["project"]
         require(
             info.get_all("Version") == [project["version"]]
             and len(info.get_all("Requires-Python", [])) == 1
             and SpecifierSet(info["Requires-Python"]) == SpecifierSet(project["requires-python"])
-            and {Requirement(item) for item in info.get_all("Requires-Dist", [])}
-            == {Requirement(item) for item in project["dependencies"]},
+            and sorted(info.get_all("Provides-Extra", []))
+            == sorted(map(canonicalize_name, project.get("optional-dependencies", {})))
+            and Counter(map(Requirement, info.get_all("Requires-Dist", []))) == Counter(wheel_requirements(project)),
             "WHEEL_METADATA_MISMATCH",
         )
         entry = prefix + "entry_points.txt"
@@ -54,10 +85,10 @@ def check_wheel(plugin, wheel):
             and dict(commands["console_scripts"]) == project["scripts"],
             "WHEEL_ENTRY_POINT_MISMATCH",
         )
-        files = {key for key in source.namelist() if key.startswith("nexusmith/")}
+        files = wheel_sources(source, config.get("tool", {}).get("setuptools", {}))
         require(
-            files == {key for key in names if not key.startswith(prefix)}
-            and all(source.read(name) == built.read(name) for name in files),
+            files.keys() == {key for key in names if not key.startswith(prefix)}
+            and all(source.read(original) == built.read(name) for name, original in files.items()),
             "WHEEL_CONTENT_MISMATCH",
         )
 
