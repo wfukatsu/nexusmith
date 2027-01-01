@@ -177,7 +177,40 @@ def check_login():
     )
 
 
+def transfer_cases():
+    """A second fictional case per group, kept out of draft selection."""
+    original = matrix.cases()
+    extra = decode((ROOT / "specialist-transfer.json").read_bytes())
+    existing = decode((ROOT / "decision-transfer.json").read_bytes())
+    require(extra.keys() == original.keys() - STAGES.keys(), "INVALID_TRANSFER_CASE")
+    extra.update({name: existing[stage] for name, stage in STAGES.items()})
+    seen = {digest(case["sources"]) for case in original.values()}
+    claims = {c["text"] for case in original.values() for c in case["claims"]}
+    for name, case in extra.items():
+        require(
+            case.keys() == {"question", "claims", "sources"}
+            and digest(case["sources"]) not in seen
+            and all(c["text"] not in claims for c in case["claims"]),
+            "INVALID_TRANSFER_CASE",
+        )
+        seen.add(digest(case["sources"]))
+        case["roles"] = original[name]["roles"]
+    return matrix.validate_cases(extra)
+
+
 def design(drafts=None, revision=1):
+    if revision == "cycle":
+        require(drafts, "INVALID_ROLE_SELECTION")
+        groups, _, books = design(drafts)
+        transfer = transfer_cases()
+        _, controls = materials(1)
+        groups.update(
+            {
+                "transfer-" + name: (None, dict(transfer[name], roles=case["roles"]))
+                for name, (_, case) in groups.items()
+            }
+        )
+        return groups, controls, books
     if revision == 7:
         from tests.decision_handoff import design as handoff
 
@@ -252,6 +285,15 @@ def exercise(
     assessment_books = guides(1) if controls else books
     assessment = ASSESS if controls else matrix.ASSESS
     control_groups = groups
+    if revision == "cycle":
+        # Judge both variants against the original remit, including calibration.
+        # The generation requests must not reveal a proposal ID.
+        require(host is None and reuse is None, "INVALID_STUDY_OPTIONS")
+        assessment_books = dict.fromkeys(ARMS, catalogue())
+        assessment = matrix.ASSESS
+        control_groups, _ = materials(1)
+        spec["version"] = 3
+        spec["cycle"] = digest([assessment_books, assessment, control_groups])
     if revision in (3, 4, 5, 6, 7):
         # Earlier evidence included the guide ID in the generation prompt. It is
         # replayable offline only; fresh trials keep it in local metadata.
@@ -451,7 +493,7 @@ def exercise(
         "human_reviews": 0,
         "ai_approved": 0,
     }
-    if revision in (6, 7):
+    if revision in (6, 7, "cycle"):
         result["study_revision"] = revision
     if revision in (5, 6, 7):
         result["decision_checks"] = spec["decision_checks"]
