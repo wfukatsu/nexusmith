@@ -1,6 +1,8 @@
+import json
 import os
 import unittest
-from io import BytesIO
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler
@@ -71,3 +73,22 @@ class ReleaseWatch(unittest.TestCase):
                 inspect(dict(self.advisory, vulnerabilities=entries), self.project)
         with self.assertRaises(KeyError):
             inspect(self.advisory, {})
+
+    def test_published_fix_requires_reinspection_in_both_runtimes(self):
+        self.entry["first_patched_version"] = "13.0.1"
+        self.project["info"]["version"] = "13.0.1"
+        self.project["urls"] = [
+            {"packagetype": "bdist_wheel", "yanked": False, "filename": f"pillow-13.0.1-{tag}-test.whl"}
+            for tag in ("cp311", "cp314")
+        ]
+        output = StringIO()
+        with (
+            patch("checks.pillow_watch.fetch", side_effect=[self.advisory, self.project]),
+            redirect_stdout(output),
+            self.assertRaisesRegex(SystemExit, "Review #50"),
+        ):
+            main()
+        result = json.loads(output.getvalue())
+        self.assertTrue(result["review_required"])
+        self.assertEqual(result["wheel_tags_seen"], ["cp311", "cp314"])
+        self.assertEqual(result["distribution"], "held")

@@ -120,7 +120,7 @@ def portable(decks, raw, topics):
     for i, (topic, scene) in enumerate(rows):
         if scene.kind in ("cover", "section", "term", "summary", "practice"):
             parent = None if scene.kind == "cover" else deck_root if scene.kind == "section" else chapter
-            bookmark = writer.add_outline_item(scene.title, i, parent=parent)
+            bookmark = writer.add_outline_item(title=scene.title, page_number=i, parent=parent)
             outlines.append((scene.title, i))
             if scene.kind == "cover":
                 deck_root = chapter = bookmark

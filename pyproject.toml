@@ -20,7 +20,7 @@ dependencies = [
     "lxml>=5",
     "cryptography>=44",
     "packaging>=24",
-    "pypdf>=6.10,<7",
+    "pypdf==7.4.2",
 ]
 
 [project.optional-dependencies]
